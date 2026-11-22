@@ -54,9 +54,38 @@ class AiTextGuardTest {
         assertEquals("ähm also Geschenk für ⟦1⟧ besorgen", masked.textWithoutTrailing)
         assertEquals(
             "Geschenk für #lena besorgen #familie 📅 2026-11-30",
-            AiTextGuard.restore("Geschenk für ⟦1⟧ besorgen", masked, trailingOmitted = true),
+            AiTextGuard.restore("Geschenk für ⟦1⟧ besorgen", masked, masked.trailing),
         )
-        assertNull(AiTextGuard.restore("Geschenk besorgen", masked, trailingOmitted = true))
+        assertNull(AiTextGuard.restore("Geschenk besorgen", masked, masked.trailing))
+    }
+
+    @Test
+    fun `models that see no placeholder get all parts back at the end`() {
+        val masked = AiTextGuard.mask("Michael #person/michael werkzeugkasten werkzeugkasten gefunden und ähm in der Garage aufräumen")
+        assertEquals("Michael werkzeugkasten werkzeugkasten gefunden und ähm in der Garage aufräumen", masked.textWithout(masked.allTokens))
+        assertEquals(
+            "Werkzeugkasten in der Garage aufräumen #person/michael",
+            AiTextGuard.restore("Werkzeugkasten in der Garage aufräumen.", masked, masked.allTokens),
+        )
+    }
+
+    @Test
+    fun `extra ranges are protected like tags`() {
+        val text = "ähm Werkzeugkasten aufräumen Energie niedrig"
+        val start = text.indexOf("Energie")
+        val masked = AiTextGuard.mask(text, extra = listOf(start until text.length))
+        assertEquals(listOf("Energie niedrig"), masked.tokens)
+        assertEquals("ähm Werkzeugkasten aufräumen ⟦1⟧", masked.text)
+        assertEquals("Werkzeugkasten aufräumen Energie niedrig", AiTextGuard.restore("Werkzeugkasten aufräumen", masked, masked.allTokens))
+    }
+
+    @Test
+    fun `rejection says why`() {
+        val masked = AiTextGuard.mask("Kinderarzt anrufen #kinder")
+        assertEquals(
+            AiTextGuard.Restored.Rejected(AiTextGuard.Rejection.PLACEHOLDERS),
+            AiTextGuard.check("Kinderarzt anrufen", masked),
+        )
     }
 
     @Test
