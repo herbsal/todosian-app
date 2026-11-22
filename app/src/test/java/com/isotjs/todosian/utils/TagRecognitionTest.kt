@@ -73,9 +73,9 @@ class TagRecognitionTest {
 
     @Test
     fun settleKeepsPeoplesNamesAndTheCursor() {
-        val done = settle("Michael anrufen", cursor = 5)!!
+        val done = settle("Michael anrufen", cursor = 8)!!
         assertEquals("Michael #person/michael anrufen", done.text)
-        assertEquals(5 + " #person/michael".length, done.cursor)
+        assertEquals(8 + " #person/michael".length, done.cursor)
         // Cursor before the words: it stays where it is.
         val early = settle("Müll 5 Minuten jetzt", cursor = 2)!!
         assertEquals("Müll #5min jetzt", early.text)
