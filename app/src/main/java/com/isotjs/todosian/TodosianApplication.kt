@@ -4,6 +4,7 @@ import android.app.Application
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.PreferencesManager
 import com.isotjs.todosian.data.SafFileRepository
+import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
 import com.isotjs.todosian.notifications.DueReminderScheduler
@@ -15,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -48,16 +50,18 @@ class TodosianApplication : Application() {
         appScope.launch {
             // Re-plan ⏰ alarms on start and whenever a setting that affects them changes.
             appSettingsRepository.settings
-                .map { listOf(it.reminderRepeat, it.includeSubfolders, it.toTaskMarkers(), it.profileRemindersEnabled) }
+                .map { listOf(it.reminderRepeat, it.toTaskMarkers(), it.profileRemindersEnabled) }
                 .distinctUntilChanged()
+                .combine(VaultSettings.get(this@TodosianApplication).version) { values, version -> values to version }
                 .collect { TaskReminderScheduler.sync(applicationContext) }
         }
 
         appScope.launch {
             // Notice notes changed by other apps: 15-minute check, plus the watch service if chosen.
             appSettingsRepository.settings
-                .map { it.folderWatchMode to it.includeSubfolders }
+                .map { it.folderWatchMode }
                 .distinctUntilChanged()
+                .combine(VaultSettings.get(this@TodosianApplication).version) { mode, version -> mode to version }
                 .collect { (mode, _) -> FolderWatchScheduler.apply(applicationContext, mode) }
         }
 

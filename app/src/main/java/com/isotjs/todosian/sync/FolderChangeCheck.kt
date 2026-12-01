@@ -6,11 +6,10 @@ import android.util.Log
 import androidx.core.content.edit
 import com.isotjs.todosian.data.PreferencesManager
 import com.isotjs.todosian.data.VaultSync
-import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
+import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.ui.widget.WidgetRefresher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -31,9 +30,9 @@ object FolderChangeCheck {
     private val mutex = Mutex()
 
     /** Lists every folder; returns true when the notes changed since the last check. */
-    suspend fun run(context: Context): Boolean = check(context.applicationContext) { sync, folders, recursive ->
+    suspend fun run(context: Context): Boolean = check(context.applicationContext) { sync, folders ->
         folders.forEach { folder ->
-            runCatching { sync.notes(folder, recursive) }.onFailure { Log.w(TAG, "Folder check failed", it) }
+            runCatching { sync.notes(folder) }.onFailure { Log.w(TAG, "Folder check failed", it) }
         }
     }
 
@@ -44,9 +43,9 @@ object FolderChangeCheck {
     suspend fun runForFiles(context: Context, files: Map<Uri, Set<String>>): Boolean {
         if (files.values.sumOf { it.size } > MAX_SINGLE_FILES) return run(context)
         var needsFullLook = false
-        val changed = check(context.applicationContext) { sync, folders, recursive ->
+        val changed = check(context.applicationContext) { sync, folders ->
             files.filterKeys { it in folders }.forEach { (folder, paths) ->
-                val result = runCatching { sync.checkFiles(folder, paths, recursive) }
+                val result = runCatching { sync.checkFiles(folder, paths) }
                     .onFailure { Log.w(TAG, "File check failed", it) }
                     .getOrNull()
                 if (result == null) needsFullLook = true
@@ -58,7 +57,7 @@ object FolderChangeCheck {
     /** Reads every note again; returns how many the index had wrong. */
     suspend fun deepCheck(context: Context): Int {
         var fixed = 0
-        check(context.applicationContext) { sync, folders, recursive -> fixed = sync.deepCheck(folders, recursive) }
+        check(context.applicationContext) { sync, folders -> fixed = sync.deepCheck(folders) }
         Log.d(TAG, "Deep check: $fixed note(s) corrected")
         return fixed
     }
@@ -71,16 +70,16 @@ object FolderChangeCheck {
 
     private suspend fun check(
         appContext: Context,
-        update: (sync: VaultSync, folders: List<Uri>, recursive: Boolean) -> Unit,
+        update: (sync: VaultSync, folders: List<Uri>) -> Unit,
     ): Boolean = mutex.withLock {
         withContext(Dispatchers.IO) {
             val preferences = PreferencesManager(appContext)
-            val settings = SharedPrefsAppSettingsRepository(appContext).settings.first()
+            val vaultSettings = VaultSettings.get(appContext)
             val folders = (listOfNotNull(preferences.getFolderUri()) + preferences.getExtraFolderUris()).distinct()
             val sync = VaultSync.get(appContext)
-            update(sync, folders, settings.includeSubfolders)
+            update(sync, folders)
             // The app may have read the changes already (lists); the fingerprint still tells.
-            val fingerprint = sync.fingerprint(folders) * 31 + settings.includeSubfolders.hashCode()
+            val fingerprint = sync.fingerprint(folders) * 31 + folders.map { vaultSettings.scope(it) }.hashCode()
             val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val changed = !prefs.contains(KEY_FINGERPRINT) || prefs.getLong(KEY_FINGERPRINT, 0L) != fingerprint
             if (changed) {

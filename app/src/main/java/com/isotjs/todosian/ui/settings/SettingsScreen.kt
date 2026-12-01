@@ -253,7 +253,7 @@ fun SettingsScreen(
     var showReminderRepeatDialog by remember { mutableStateOf(false) }
     var showFolderWatchDialog by remember { mutableStateOf(false) }
     var showIndexDialog by remember { mutableStateOf(false) }
-    var showExcludedFoldersDialog by remember { mutableStateOf(false) }
+    var vaultContentTarget by remember { mutableStateOf<Pair<Uri, String>?>(null) }
     var showDeletedNoteDialog by remember { mutableStateOf(false) }
     var showTaskIdDialog by remember { mutableStateOf(false) }
     var showConflictModeDialog by remember { mutableStateOf(false) }
@@ -430,11 +430,14 @@ fun SettingsScreen(
         )
     }
 
-    if (showExcludedFoldersDialog) {
-        ExcludedFoldersDialog(
-            folders = settings.excludedFolders,
-            onChange = { appSettingsRepository.setExcludedFolders(it) },
-            onDismiss = { showExcludedFoldersDialog = false },
+    vaultContentTarget?.let { (folder, name) ->
+        VaultContentDialog(
+            folder = folder,
+            folderName = name,
+            onDismiss = {
+                vaultContentTarget = null
+                viewModel.refreshStorageStatus()
+            },
         )
     }
 
@@ -825,6 +828,16 @@ fun SettingsScreen(
                             subtitleMaxLines = 2,
                         )
 
+                        storageState.folderUri?.let { folder ->
+                            SettingsDivider()
+                            SettingsNavRow(
+                                icon = Icons.Filled.FolderOff,
+                                title = stringResource(R.string.vault_content),
+                                subtitle = vaultContentSummary(folder),
+                                onClick = { vaultContentTarget = folder to folderText },
+                            )
+                        }
+
                         SettingsDivider()
 
                         SettingsNavRow(
@@ -854,6 +867,15 @@ fun SettingsScreen(
                                     }
                                 },
                             )
+
+                            SettingsDivider()
+
+                            SettingsNavRow(
+                                icon = Icons.Filled.FolderOff,
+                                title = stringResource(R.string.vault_content),
+                                subtitle = vaultContentSummary(extra.uri),
+                                onClick = { vaultContentTarget = extra.uri to extra.displayName },
+                            )
                         }
 
                         SettingsDivider()
@@ -864,19 +886,6 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.settings_add_extra_folder_subtitle),
                             enabled = storageState.folderUri != null,
                             onClick = { extraFolderLauncher.launch(null) },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.Folder,
-                            title = stringResource(R.string.settings_include_subfolders),
-                            subtitle = stringResource(R.string.settings_include_subfolders_subtitle),
-                            checked = settings.includeSubfolders,
-                            onCheckedChange = {
-                                appSettingsRepository.setIncludeSubfolders(it)
-                                viewModel.refreshStorageStatus()
-                            },
                         )
 
                         SettingsDivider()
@@ -940,18 +949,6 @@ fun SettingsScreen(
                             onClick = { showVaultNameDialog = true },
                         )
 
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.FolderOff,
-                            title = stringResource(R.string.settings_excluded_folders),
-                            subtitle = if (settings.excludedFolders.isEmpty()) {
-                                stringResource(R.string.settings_excluded_folders_none)
-                            } else {
-                                settings.excludedFolders.sortedBy { it.lowercase() }.joinToString(", ")
-                            },
-                            onClick = { showExcludedFoldersDialog = true },
-                        )
                     }
                 }
                     }
