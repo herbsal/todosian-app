@@ -764,4 +764,11 @@
     <string name="vault_remove_subtitle">The files stay where they are.</string>
     <string name="vault_remove_only_one">The only vault cannot be removed. Use “Reset folder” instead.</string>
     <string name="vault_remove_default_body">Todosian no longer shows the notes of this vault. The next vault becomes the default. The files stay where they are.</string>
+    <string name="vault_all">All vaults</string>
+    <string name="vault_default_short">default</string>
+    <string name="vault_manage">Manage vaults</string>
+    <plurals name="vault_open_count">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d open</item>
+    </plurals>
 </resources>

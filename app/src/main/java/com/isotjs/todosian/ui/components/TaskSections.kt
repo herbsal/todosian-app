@@ -2,7 +2,10 @@ package com.isotjs.todosian.ui.components
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -21,17 +24,24 @@ import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplaySettings
 
 /** A task with the list it belongs to, for views across lists (lists tab, agenda, daily focus). */
-data class TaskItem(val todo: Todo, val listUri: Uri, val listName: String)
+data class TaskItem(val todo: Todo, val listUri: Uri, val listName: String, val vault: Uri? = null)
 
 /** The heading of a section of tasks: a list, a day or an agenda bucket. */
 @Composable
-fun TaskSectionHeader(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = color,
+fun TaskSectionHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    vaultColor: Int? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
-    )
+    ) {
+        if (vaultColor != null) VaultDot(vaultColor, size = 8.dp)
+        Text(text = text, style = MaterialTheme.typography.titleSmall, color = color)
+    }
 }
 
 /**
@@ -76,12 +86,20 @@ fun GroupedTaskRow(
             showDivider = index > 0,
         )
         if (showListName) {
-            Text(
-                text = item.listName,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // With several vaults a dot in the vault's color tells where the task comes from.
+            val vaultColor = item.vault?.let { LocalVaultColors.current[it] }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.padding(start = 40.dp, bottom = 6.dp),
-            )
+            ) {
+                if (vaultColor != null) VaultDot(vaultColor, size = 8.dp)
+                Text(
+                    text = item.listName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
