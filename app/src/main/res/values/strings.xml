@@ -556,7 +556,6 @@
     <string name="settings_index_rebuild_done">Index rebuilt from your notes.</string>
     <string name="settings_index_failed">That did not work. Please try again.</string>
     <string name="settings_excluded_folders">Exclude folders</string>
-    <string name="settings_excluded_folders_none">None; all notes are read</string>
     <string name="settings_excluded_folders_hint">Notes in these folders do not appear in lists, the calendar, widgets or reminders. Paths are relative to the notes folder, e.g. Archive or Journal/2024.</string>
     <string name="settings_excluded_folders_placeholder">Folder, e.g. Archive</string>
     <string name="settings_excluded_folders_add">Add folder</string>
@@ -748,4 +747,12 @@
     <string name="recurrence_apply">Apply</string>
     <string name="recurrence_summary_every">Every %1$d %2$s</string>
     <string name="recurrence_when_done_short">when done</string>
+    <string name="vault_content">Notes shown</string>
+    <string name="vault_content_title">Notes from %1$s</string>
+    <string name="vault_content_subfolders_on">Subfolders included</string>
+    <string name="vault_content_subfolders_off">Only notes at the top level</string>
+    <string name="vault_content_summary_hidden">%1$s · hidden: %2$s</string>
+    <string name="vault_content_hide_templates">Hide template folder</string>
+    <string name="vault_content_templates_none">No template folder found in the Obsidian settings of this folder.</string>
+    <string name="vault_content_templates_found">Found in the Obsidian settings: %1$s</string>
 </resources>

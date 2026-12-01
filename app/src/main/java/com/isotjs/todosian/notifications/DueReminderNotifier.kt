@@ -66,7 +66,6 @@ object DueReminderNotifier {
                 folderUri,
                 extraFolderUris,
                 settings.toTaskMarkers(),
-                settings.includeSubfolders,
                 TagDisplaySettings.decode(settings.tagDisplay),
             )
         }
@@ -166,7 +165,6 @@ object DueReminderNotifier {
         folderUri: Uri,
         extraFolderUris: List<Uri>,
         markers: TaskMarkers,
-        includeSubfolders: Boolean,
         tagDisplay: TagDisplaySettings,
     ): List<DueTodo> {
         val today = LocalDate.now()
@@ -179,10 +177,10 @@ object DueReminderNotifier {
         }
         // An extra folder that went missing must not hide the reminders of the others.
         val extraTodos = extraFolderUris.flatMap { uri ->
-            todosIn(uri, runCatching { sync.notes(uri, includeSubfolders) }.getOrDefault(emptyList()))
+            todosIn(uri, runCatching { sync.notes(uri) }.getOrDefault(emptyList()))
         }
 
-        val all = todosIn(folderUri, sync.notes(folderUri, includeSubfolders)) + extraTodos
+        val all = todosIn(folderUri, sync.notes(folderUri)) + extraTodos
         return all
             .asSequence()
             .sortedWith(compareBy<DueTodo> { it.dueDate }.thenBy { it.text.lowercase() })

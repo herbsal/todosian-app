@@ -12,7 +12,6 @@ import com.isotjs.todosian.data.index.NoteState
 import com.isotjs.todosian.data.index.ReconcileResult
 import com.isotjs.todosian.data.index.Reconciler
 import com.isotjs.todosian.data.index.VaultIndex
-import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
 import com.isotjs.todosian.data.settings.isInExcludedFolder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,24 +66,24 @@ internal data class IndexStats(
  * consumer. Editing and saving never use this: they always read the file itself.
  */
 internal class VaultSync(private val context: Context, private val index: VaultIndex) {
+    private val vaultSettings = VaultSettings.get(context)
     private val reconciler = Reconciler(index)
     private val lock = Any()
 
     /** All Markdown notes of [folder]. Throws when the folder itself cannot be listed. */
     fun notes(
         folder: Uri,
-        recursive: Boolean,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-    ): List<SyncedNote> = sync(folder, recursive, readAll = false, onProgress = onProgress).first
+    ): List<SyncedNote> = sync(folder, readAll = false, onProgress = onProgress).first
 
     /**
      * The deep check: reads every note of [folders] again and returns how many the index had
      * wrong (or that changed without being noticed). Folders that cannot be listed are skipped.
      */
-    fun deepCheck(folders: Collection<Uri>, recursive: Boolean): Int {
+    fun deepCheck(folders: Collection<Uri>): Int {
         var fixed = 0
         folders.forEach { folder ->
-            runCatching { sync(folder, recursive, readAll = true).second }
+            runCatching { sync(folder, readAll = true).second }
                 .onSuccess { fixed += it.added.size + it.changed.size + it.removed.size + it.renamed.size }
                 .onFailure { Log.w(TAG, "Deep check of $folder failed", it) }
         }
@@ -168,22 +167,23 @@ internal class VaultSync(private val context: Context, private val index: VaultI
      */
     fun indexedNotes(folder: Uri): List<SyncedNote> {
         val key = folder.toString()
-        val excluded = SharedPrefsAppSettingsRepository.excludedFolders(context)
+        val scope = vaultSettings.scope(folder)
         return index.notes()
-            .filter { it.folder == key && !isInExcludedFolder(it.relPath, excluded) }
+            .filter { it.folder == key && scope.includes(it.relPath) }
             .map { SyncedNote(MarkdownEntry(Uri.parse(it.uri), it.relPath), it) }
     }
 
     private fun sync(
         folder: Uri,
-        recursive: Boolean,
         readAll: Boolean,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Pair<List<SyncedNote>, ReconcileResult> {
         val started = System.currentTimeMillis()
         val key = folder.toString()
-        val excluded = SharedPrefsAppSettingsRepository.excludedFolders(context)
-        val scanned = scanMarkdownTree(context, folder, recursive)
+        vaultSettings.refreshTemplateFolders(folder)
+        val scope = vaultSettings.scope(folder)
+        val excluded = scope.excluded
+        val scanned = scanMarkdownTree(context, folder, scope.recursive)
         // Notes in excluded folders do not exist for the app: not listed, not indexed, no reminders.
         val tree = scanned.copy(
             files = scanned.files.filter { !isInExcludedFolder(it.relativePath, excluded) },
@@ -206,9 +206,8 @@ internal class VaultSync(private val context: Context, private val index: VaultI
                 _progress.value = null
             }
             noteRenames(result.renamed)
-            // Gone from the vault, not just left out by an excluded folder.
-            val excludedUris = scanned.files.filter { isInExcludedFolder(it.relativePath, excluded) }.mapTo(HashSet()) { it.ref.toString() }
-            noteDeletions(result.removed.filter { it !in excludedUris }.associateWith { before[it].orEmpty() })
+            // Gone from the vault, not just left out by an excluded folder or a subfolder no longer read.
+            noteDeletions(result.removed.filter { scope.includes(before[it].orEmpty()) }.associateWith { before[it].orEmpty() })
         }
         updateConflicts(key, tree.conflictPaths, tree.conflictDocs)
         lastSync = System.currentTimeMillis()
@@ -331,15 +330,15 @@ internal class VaultSync(private val context: Context, private val index: VaultI
      * Checks only the notes [paths] (relative to [folder], with `.md`) that the folder watch
      * reported, without listing the folder. Returns null when a full look is needed instead.
      */
-    fun checkFiles(folder: Uri, paths: Collection<String>, recursive: Boolean): ReconcileResult? {
+    fun checkFiles(folder: Uri, paths: Collection<String>): ReconcileResult? {
         if (paths.any { it.contains("sync-conflict", ignoreCase = true) }) return null
         // The same notes a folder listing would yield: no hidden folders, not Todosian's own notes.
-        val excluded = SharedPrefsAppSettingsRepository.excludedFolders(context)
+        val vaultScope = vaultSettings.scope(folder)
         val notes = paths.filter { path ->
             val folders = path.split('/').dropLast(1)
-            (recursive || folders.isEmpty()) && folders.none { it.startsWith('.') } &&
+            folders.none { it.startsWith('.') } &&
                 folders.firstOrNull()?.equals(CONFIG_FOLDER_NAME, ignoreCase = true) != true &&
-                !isInExcludedFolder(path, excluded)
+                vaultScope.includes(path)
         }
         if (notes.isEmpty()) return ReconcileResult()
         val treeId = DocumentsContract.getTreeDocumentId(folder)

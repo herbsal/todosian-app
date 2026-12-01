@@ -103,7 +103,7 @@ object TaskReminderScheduler {
         val sync = VaultSync.get(context)
         sync.retainFolders(folders)
         val candidates = folders.flatMap { folder ->
-            val notes = runCatching { sync.notes(folder, settings.includeSubfolders) }
+            val notes = runCatching { sync.notes(folder) }
                 .getOrElse { emptyList() }
             val profile = if (settings.profileRemindersEnabled) loadProfile(context, preferences, folder) else null
             val personScope = preferences.getPersonScope(folder)
