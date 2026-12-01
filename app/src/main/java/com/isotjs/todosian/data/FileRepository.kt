@@ -107,6 +107,9 @@ interface FileRepository {
     /** Forgets the extra folder [uri] and releases its permission. Its files are not touched. */
     suspend fun removeExtraFolder(uri: Uri): Result<Unit>
 
+    /** Makes the vault [uri] the default one (the main folder); the previous default becomes an extra folder. */
+    suspend fun setDefaultVault(uri: Uri): Result<Unit> = Result.failure(UnsupportedOperationException())
+
     fun isCategoryUri(uri: Uri): Boolean
 
     fun clearFolderUri()
@@ -127,6 +130,7 @@ interface FileRepository {
 
     suspend fun getDisplayName(uri: Uri): Result<String>
 
+    /** The vault's name in the app: the one the user gave it, else the folder's name. */
     suspend fun getFolderDisplayName(folderUri: Uri): Result<String>
 
     suspend fun writeLines(uri: Uri, lines: List<String>): Result<Unit>
@@ -294,6 +298,23 @@ class SafFileRepository(
         }
     }
 
+    override suspend fun setDefaultVault(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val main = getFolderUri() ?: throw IllegalStateException("No folder selected")
+            if (uri == main) return@runCatching
+            val extras = preferencesManager.getExtraFolderUris()
+            require(uri in extras) { "Not a selected folder" }
+            // The default list for new tasks may lie in any vault, so it survives the swap.
+            val defaultFile = preferencesManager.getDefaultAddTaskFileUri()
+            preferencesManager.saveExtraFolderUris(extras.map { if (it == uri) main else it })
+            preferencesManager.saveFolderUri(uri)
+            defaultFile?.let(preferencesManager::saveDefaultAddTaskFileUri)
+        }.onSuccess {
+            scheduleWidgetUpdate()
+            onFoldersChanged()
+        }
+    }
+
     override suspend fun removeExtraFolder(uri: Uri): Result<Unit> {
         return withContext(Dispatchers.IO) {
             runCatching {
@@ -321,10 +342,13 @@ class SafFileRepository(
     private fun noteFolders(): List<NoteFolder> {
         val main = getFolderUri()
         return listOfNotNull(main?.let { NoteFolder(it, prefix = "") }) +
-            getExtraFolderUris().map { NoteFolder(it, prefix = folderNameOf(it) + "/") }
+            getExtraFolderUris().map { NoteFolder(it, prefix = vaultNameOf(it) + "/") }
     }
 
-    private fun folderNameOf(folderUri: Uri): String =
+    /** The vault's name in the app: the one the user gave it, else the folder's name. */
+    private fun vaultNameOf(folderUri: Uri): String = vaultSettings.name(folderUri) ?: documentFolderNameOf(folderUri)
+
+    private fun documentFolderNameOf(folderUri: Uri): String =
         runCatching { DocumentFile.fromTreeUri(appContext, folderUri)?.name }.getOrNull()
             ?: folderUri.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/')
             ?: folderUri.toString()
@@ -430,6 +454,7 @@ class SafFileRepository(
     override suspend fun getFolderDisplayName(folderUri: Uri): Result<String> {
         return withContext(Dispatchers.IO) {
             runCatching {
+                vaultSettings.name(folderUri)?.let { return@runCatching it }
                 val folder = DocumentFile.fromTreeUri(appContext, folderUri)
                     ?: throw IllegalStateException("Invalid folder URI")
                 folder.name
@@ -520,7 +545,8 @@ class SafFileRepository(
         val mainFolder = getFolderUri()
             ?: return Result.failure(IllegalStateException("No folder selected"))
         val extras = withContext(Dispatchers.IO) {
-            getExtraFolderUris().associateBy { folderNameOf(it) }
+            // `Name/List` works with the vault's name and with its folder's name.
+            getExtraFolderUris().associateBy { documentFolderNameOf(it) } + getExtraFolderUris().associateBy { vaultNameOf(it) }
         }
         val (folderUri, fileName) = splitFolderPrefix(name.trim(), extras) ?: (mainFolder to name)
         return createCategory(folderUri, fileName)
