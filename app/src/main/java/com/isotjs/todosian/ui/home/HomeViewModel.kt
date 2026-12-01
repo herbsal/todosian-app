@@ -123,14 +123,15 @@ class HomeViewModel(
         }
     }
 
-    fun createCategory(name: String) {
+    /** Creates the list in [vault]; without one, `Name/List` picks a vault by name, else the default vault. */
+    fun createCategory(name: String, vault: Uri? = null) {
         viewModelScope.launch {
             if (fileRepository.getFolderUri() == null) {
                 _events.emit(Event.RequireOnboarding)
                 return@launch
             }
 
-            val created = fileRepository.createCategoryByName(name)
+            val created = if (vault != null) fileRepository.createCategory(vault, name) else fileRepository.createCategoryByName(name)
             if (created.isFailure) {
                 _events.emit(Event.ShowMessage(R.string.error_write_failed))
                 return@launch

@@ -771,4 +771,5 @@
         <item quantity="one">%d open</item>
         <item quantity="other">%d open</item>
     </plurals>
+    <string name="vault_chip">Vault: %1$s</string>
 </resources>

@@ -63,10 +63,18 @@ internal const val INBOX_LIST_NAME = "Inbox"
 
 /** Lists by their own name, also when they sit in a subfolder ("Familie/Kinder"). */
 internal fun listsByName(categories: List<Category>): Map<String, Category> =
-    categories.associateBy { it.displayName.substringAfterLast('/') }
+    categories.associateBy { it.pathInVault.substringAfterLast('/') }
 
 internal fun inboxOf(categories: List<Category>): Category? =
     listsByName(categories).entries.firstOrNull { it.key.equals(INBOX_LIST_NAME, ignoreCase = true) }?.value
+
+/** Creates the Inbox in [vault], or in the default vault when null; null when that fails. */
+internal suspend fun createInbox(fileRepository: FileRepository, vault: Uri?): Uri? =
+    if (vault != null) {
+        fileRepository.createCategory(vault, INBOX_LIST_NAME).getOrNull()
+    } else {
+        fileRepository.createCategoryByName(INBOX_LIST_NAME).getOrNull()
+    }
 
 /**
  * The list chip of a new task: where it goes. Tapping it picks another list; with a list named
@@ -83,7 +91,7 @@ internal fun ListPickerChip(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Box {
-        val label = target?.displayName?.substringAfterLast('/') ?: INBOX_LIST_NAME
+        val label = target?.pathInVault?.substringAfterLast('/') ?: INBOX_LIST_NAME
         RemovableChip(
             label = stringResource(R.string.quick_add_list_chip, label),
             onRemove = null,
@@ -100,8 +108,10 @@ internal fun ListPickerChip(
                 )
             }
             categories.forEach { category ->
+                val vaultColor = category.vault?.let { LocalVaultColors.current[it] }
                 DropdownMenuItem(
-                    text = { Text(text = category.displayName) },
+                    text = { Text(text = if (vaultColor != null) category.pathInVault else category.displayName) },
+                    leadingIcon = vaultColor?.let { color -> { VaultDot(color) } },
                     onClick = {
                         onChoose(category)
                         showMenu = false
@@ -129,6 +139,8 @@ fun AddTaskSheet(
     onSaved: (listName: String) -> Unit,
     onFailed: () -> Unit,
     initialListUri: Uri? = null,
+    /** The vault whose Inbox and default list are used when no list is given; null: any. */
+    vault: Uri? = null,
     initialListName: String? = null,
     initialText: String = "",
     defaultListUri: Uri? = null,
@@ -172,14 +184,16 @@ fun AddTaskSheet(
         },
     )
 
-    val byName = remember(categories) { listsByName(categories) }
+    // Lists named in the words, the default list and the Inbox come from [vault] when one is given.
+    val vaultLists = remember(categories, vault) { if (vault == null) categories else categories.filter { it.vault == vault } }
+    val byName = remember(vaultLists) { listsByName(vaultLists) }
     // While the lists are still loading, the list it was opened from stands for itself.
     val initialList = remember(categories, initialListUri, initialListName) {
         categories.firstOrNull { it.uri == initialListUri }
             ?: initialListUri?.let { uri -> initialListName?.let { Category(it, uri, 0, 0, 0, 0) } }
     }
-    val defaultList = remember(categories, defaultListUri) { categories.firstOrNull { it.uri == defaultListUri } }
-    val inbox = remember(categories) { inboxOf(categories) }
+    val defaultList = remember(vaultLists, defaultListUri) { vaultLists.firstOrNull { it.uri == defaultListUri } }
+    val inbox = remember(vaultLists) { inboxOf(vaultLists) }
 
     // Tags come from the folder of the list the task goes to; the list comes from the words first.
     var definitions by remember { mutableStateOf(TagDefinitions.EMPTY) }
@@ -237,8 +251,8 @@ fun AddTaskSheet(
                     markers,
                 )
             } ?: (null to null)
-            val targetUri: Uri? = target?.uri ?: fileRepository.createCategoryByName(INBOX_LIST_NAME).getOrNull()
-            val listName = target?.displayName?.substringAfterLast('/') ?: INBOX_LIST_NAME
+            val targetUri: Uri? = target?.uri ?: createInbox(fileRepository, vault)
+            val listName = target?.pathInVault?.substringAfterLast('/') ?: INBOX_LIST_NAME
             val written = targetUri != null && taskText.isNotBlank() && fileRepository.updateLines(targetUri) { lines ->
                 val added = MarkdownParser.addTodo(
                     lines = lines,

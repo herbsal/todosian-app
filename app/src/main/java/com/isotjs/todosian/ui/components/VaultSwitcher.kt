@@ -125,3 +125,35 @@ private fun VaultMenuItem(dot: @Composable () -> Unit, name: String, detail: Str
         modifier = Modifier.padding(end = 4.dp),
     )
 }
+
+/** The vault a new task goes to, as a chip with the vault's dot; tapping it picks another vault. */
+@Composable
+fun VaultPickerChip(vaults: List<Vault>, selected: Uri?, onSelect: (Uri) -> Unit, modifier: Modifier = Modifier) {
+    var expanded by remember { mutableStateOf(false) }
+    val current = vaults.firstOrNull { it.uri == selected } ?: vaults.firstOrNull { it.isDefault }
+    Box(modifier = modifier) {
+        AssistChip(
+            onClick = { expanded = true },
+            label = { Text(stringResource(R.string.vault_chip, current?.name.orEmpty())) },
+            leadingIcon = { VaultDot(current?.colorIndex) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            vaults.forEach { vault ->
+                DropdownMenuItem(
+                    text = { Text(vault.name) },
+                    leadingIcon = { VaultDot(vault.colorIndex) },
+                    trailingIcon = if (vault.uri == current?.uri) {
+                        { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(vault.uri)
+                    },
+                )
+            }
+        }
+    }
+}
