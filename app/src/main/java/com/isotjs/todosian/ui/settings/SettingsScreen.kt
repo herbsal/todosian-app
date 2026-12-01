@@ -13,6 +13,10 @@ import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
 import android.content.Intent
 import android.net.Uri
+import com.isotjs.todosian.data.Vault
+import com.isotjs.todosian.data.VaultSettings
+import com.isotjs.todosian.ui.components.VaultDot
+import androidx.compose.runtime.collectAsState
 import android.provider.Settings
 import android.Manifest
 import android.content.pm.PackageManager
@@ -56,7 +60,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Dashboard
@@ -66,17 +69,14 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FiberNew
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterListOff
-import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
@@ -140,7 +140,6 @@ import com.isotjs.todosian.ui.components.AiSettingsPanel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.isotjs.todosian.BuildConfig
 import com.isotjs.todosian.R
-import com.isotjs.todosian.utils.ObsidianLinks
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.PreferencesManager
 import com.isotjs.todosian.data.model.Category
@@ -222,17 +221,12 @@ fun SettingsScreen(
         }
     }
 
-    val folderLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        if (uri != null) viewModel.changeFolder(uri)
-    }
     val extraFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
         if (uri != null) viewModel.addExtraFolder(uri)
     }
-    var removeExtraFolderTarget by remember { mutableStateOf<ExtraFolderUiState?>(null) }
+    var vaultDetailsTarget by remember { mutableStateOf<Uri?>(null) }
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
@@ -253,16 +247,11 @@ fun SettingsScreen(
     var showReminderRepeatDialog by remember { mutableStateOf(false) }
     var showFolderWatchDialog by remember { mutableStateOf(false) }
     var showIndexDialog by remember { mutableStateOf(false) }
-    var vaultContentTarget by remember { mutableStateOf<Pair<Uri, String>?>(null) }
     var showDeletedNoteDialog by remember { mutableStateOf(false) }
     var showTaskIdDialog by remember { mutableStateOf(false) }
     var showConflictModeDialog by remember { mutableStateOf(false) }
     var showMergedConflictsDialog by remember { mutableStateOf(false) }
     var showUndoHistory by remember { mutableStateOf(false) }
-    var showVaultNameDialog by remember { mutableStateOf(false) }
-    val mainFolderName = remember(fileRepository) {
-        fileRepository.getFolderUri()?.let { folder -> ObsidianLinks.vaultName(context, folder, null, "") }.orEmpty()
-    }
     var showReminderProfilesDialog by remember { mutableStateOf(false) }
     var showNewTaskAlertDialog by remember { mutableStateOf(false) }
     var newTaskAlertFiles by remember { mutableStateOf(preferencesManager.getNewTaskAlertFiles()) }
@@ -430,25 +419,24 @@ fun SettingsScreen(
         )
     }
 
-    vaultContentTarget?.let { (folder, name) ->
-        VaultContentDialog(
+    vaultDetailsTarget?.let { folder ->
+        VaultDetailsDialog(
             folder = folder,
-            folderName = name,
+            vaultCount = 1 + storageState.extraFolders.size,
+            hasPermission = if (folder == storageState.folderUri) {
+                storageState.hasPersistedPermission
+            } else {
+                storageState.extraFolders.firstOrNull { it.uri == folder }?.hasPersistedPermission ?: false
+            },
+            onSetDefault = { viewModel.setDefaultVault(it) },
+            onRemove = { viewModel.removeVault(it) },
             onDismiss = {
-                vaultContentTarget = null
+                vaultDetailsTarget = null
                 viewModel.refreshStorageStatus()
             },
         )
     }
 
-    if (showVaultNameDialog) {
-        ObsidianVaultNameDialog(
-            current = settings.obsidianVaultName,
-            folderName = mainFolderName,
-            onSave = { appSettingsRepository.setObsidianVaultName(it) },
-            onDismiss = { showVaultNameDialog = false },
-        )
-    }
 
     if (showConflictModeDialog) {
         SingleChoiceDialog(
@@ -582,28 +570,6 @@ fun SettingsScreen(
         )
     }
 
-    removeExtraFolderTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { removeExtraFolderTarget = null },
-            title = { Text(text = stringResource(R.string.settings_extra_folder_remove_title, target.displayName)) },
-            text = { Text(text = stringResource(R.string.settings_extra_folder_remove_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        removeExtraFolderTarget = null
-                        viewModel.removeExtraFolder(target.uri)
-                    },
-                ) {
-                    Text(text = stringResource(R.string.settings_extra_folder_remove))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { removeExtraFolderTarget = null }) {
-                    Text(text = stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
 
     if (showResetDialog) {
         AlertDialog(
@@ -816,80 +782,39 @@ fun SettingsScreen(
                     }
                     SettingsSection.VAULT -> {
                 item {
-                    SettingsGroup(title = stringResource(R.string.settings_storage)) {
-                        val folderText = storageState.folderDisplayName
-                            ?: storageState.folderUri?.toString()
-                            ?: stringResource(R.string.settings_no_folder)
-
-                        SettingsInfoRow(
-                            icon = Icons.Filled.Folder,
-                            title = stringResource(R.string.settings_folder),
-                            subtitle = folderText,
-                            subtitleMaxLines = 2,
-                        )
-
-                        storageState.folderUri?.let { folder ->
-                            SettingsDivider()
-                            SettingsNavRow(
-                                icon = Icons.Filled.FolderOff,
-                                title = stringResource(R.string.vault_content),
-                                subtitle = vaultContentSummary(folder),
-                                onClick = { vaultContentTarget = folder to folderText },
-                            )
-                        }
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.RestartAlt,
-                            title = stringResource(R.string.settings_change_folder),
-                            subtitle = stringResource(R.string.settings_change_folder_subtitle),
-                            onClick = { folderLauncher.launch(null) },
-                        )
-
-                        storageState.extraFolders.forEach { extra ->
-                            SettingsDivider()
-
-                            SettingsInfoRow(
-                                icon = Icons.Filled.FolderShared,
-                                title = extra.displayName,
-                                subtitle = if (extra.hasPersistedPermission) {
-                                    stringResource(R.string.settings_extra_folder_subtitle, extra.displayName)
+                    SettingsGroup(title = stringResource(R.string.vaults)) {
+                        val vaultSettings = VaultSettings.get(context)
+                        val vaultVersion by vaultSettings.version.collectAsState()
+                        val vaults = remember(storageState, vaultVersion) { vaultSettings.vaults() }
+                        vaults.forEach { vault ->
+                            val hasPermission = if (vault.isDefault) {
+                                storageState.hasPersistedPermission
+                            } else {
+                                storageState.extraFolders.firstOrNull { it.uri == vault.uri }?.hasPersistedPermission ?: true
+                            }
+                            VaultRow(
+                                vault = vault,
+                                subtitle = if (hasPermission) {
+                                    stringResource(R.string.vault_row_subtitle, vault.folderName, vaultContentSummary(vault.uri))
                                 } else {
                                     stringResource(R.string.settings_status_permission_lost)
                                 },
-                                trailing = {
-                                    IconButton(onClick = { removeExtraFolderTarget = extra }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Close,
-                                            contentDescription = stringResource(R.string.settings_extra_folder_remove),
-                                        )
-                                    }
-                                },
+                                onClick = { vaultDetailsTarget = vault.uri },
                             )
-
                             SettingsDivider()
-
-                            SettingsNavRow(
-                                icon = Icons.Filled.FolderOff,
-                                title = stringResource(R.string.vault_content),
-                                subtitle = vaultContentSummary(extra.uri),
-                                onClick = { vaultContentTarget = extra.uri to extra.displayName },
-                            )
                         }
-
-                        SettingsDivider()
 
                         SettingsNavRow(
                             icon = Icons.Filled.CreateNewFolder,
-                            title = stringResource(R.string.settings_add_extra_folder),
-                            subtitle = stringResource(R.string.settings_add_extra_folder_subtitle),
+                            title = stringResource(R.string.vault_add),
+                            subtitle = stringResource(R.string.vault_add_subtitle),
                             enabled = storageState.folderUri != null,
                             onClick = { extraFolderLauncher.launch(null) },
                         )
-
-                        SettingsDivider()
-
+                    }
+                }
+                item {
+                    SettingsGroup(title = stringResource(R.string.settings_storage)) {
                         val mdCount = storageState.markdownFileCount
                         val statusText = when {
                             storageState.folderUri == null -> stringResource(R.string.settings_status_not_set)
@@ -938,17 +863,6 @@ fun SettingsScreen(
                             onClick = { showResetDialog = true },
                         )
                     
-                    }
-                }
-                item {
-                    SettingsGroup(title = null) {
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.OpenInNew,
-                            title = stringResource(R.string.settings_obsidian_vault),
-                            subtitle = settings.obsidianVaultName.ifBlank { mainFolderName },
-                            onClick = { showVaultNameDialog = true },
-                        )
-
                     }
                 }
                     }
@@ -1602,6 +1516,31 @@ private fun TaskMarkersSheet(
             }
         }
     }
+}
+
+/** A vault in the settings list: its color, name (with "Default" for the default one) and folder. */
+@Composable
+private fun VaultRow(vault: Vault, subtitle: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = {
+            Text(
+                text = if (vault.isDefault) stringResource(R.string.vault_row_default, vault.name) else vault.name,
+            )
+        },
+        supportingContent = { Text(text = subtitle, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        leadingContent = { VaultDot(vault.colorIndex, size = 14.dp, modifier = Modifier.padding(horizontal = 5.dp)) },
+        trailingContent = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        colors = transparentListItemColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick),
+    )
 }
 
 @Composable

@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.isotjs.todosian.data.VaultSettings
+import com.isotjs.todosian.data.folderNameOf
 
 /** Opens notes and searches in the Obsidian app through its `obsidian://` links. */
 object ObsidianLinks {
@@ -19,14 +21,11 @@ object ObsidianLinks {
             .appendQueryParameter("query", query)
             .build()
 
-    /**
-     * The vault name Obsidian knows [folder] by: the name set in the settings for the main folder,
-     * else the folder's own name.
-     */
-    fun vaultName(context: Context, folder: Uri, mainFolder: Uri?, configured: String): String =
-        configured.trim().takeIf { it.isNotEmpty() && folder == mainFolder }
+    /** The vault name Obsidian knows [folder] by: the one set for the vault, else the folder's own name. */
+    fun vaultName(context: Context, folder: Uri): String =
+        VaultSettings.get(context).obsidianName(folder)
             ?: runCatching { androidx.documentfile.provider.DocumentFile.fromTreeUri(context, folder)?.name }.getOrNull()
-            ?: folder.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/').orEmpty()
+            ?: folderNameOf(folder)
 
     /** False when Obsidian is not installed. */
     fun launch(context: Context, uri: Uri): Boolean = try {

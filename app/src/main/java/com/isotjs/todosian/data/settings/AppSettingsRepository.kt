@@ -59,8 +59,6 @@ interface AppSettingsRepository {
 
     fun setDeletedNoteReminders(mode: DeletedNoteReminders) {}
 
-    fun setObsidianVaultName(name: String) {}
-
     fun setTaskIdMode(mode: TaskIdMode) {}
 
     fun setConflictMode(mode: ConflictMode) {}
@@ -219,10 +217,6 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putString(KEY_TASK_ID_MODE, mode.name) }
     }
 
-    override fun setObsidianVaultName(name: String) {
-        prefs.edit { putString(KEY_OBSIDIAN_VAULT_NAME, name.trim()) }
-    }
-
     override fun setProfileRemindersEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_PROFILE_REMINDERS, enabled) }
     }
@@ -328,7 +322,6 @@ class SharedPrefsAppSettingsRepository(
             deletedNoteReminders = prefs.getString(KEY_DELETED_NOTE_REMINDERS, null)?.let { raw ->
                 runCatching { DeletedNoteReminders.valueOf(raw) }.getOrNull()
             } ?: DeletedNoteReminders.CANCEL_SILENTLY,
-            obsidianVaultName = prefs.getString(KEY_OBSIDIAN_VAULT_NAME, null).orEmpty(),
             taskIdMode = readTaskIdMode(prefs),
             conflictMode = prefs.getString(KEY_CONFLICT_MODE, null)?.let { raw ->
                 runCatching { ConflictMode.valueOf(raw) }.getOrNull()
@@ -381,7 +374,6 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_DEEP_CHECK_MODE = "deep_check_mode"
         private const val KEY_HIDE_EMPTY_NOTES = "hide_empty_notes"
         private const val KEY_DELETED_NOTE_REMINDERS = "deleted_note_reminders"
-        private const val KEY_OBSIDIAN_VAULT_NAME = "obsidian_vault_name"
         private const val KEY_TASK_ID_MODE = "task_id_mode"
         private const val KEY_CONFLICT_MODE = "conflict_mode"
 

@@ -777,8 +777,6 @@ fun CategoryScreen(
     if (showPreview) {
         NotePreviewSheet(
             noteUri = categoryUri,
-            mainFolder = fileRepository.getFolderUri(),
-            vaultNameSetting = settings.obsidianVaultName,
             onDismiss = { showPreview = false },
             onObsidianMissing = {
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }

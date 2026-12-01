@@ -143,17 +143,9 @@
     <string name="settings_title">Einstellungen</string>
 
     <string name="settings_storage">Speicher</string>
-    <string name="settings_folder">Gewählter Ordner</string>
-    <string name="settings_no_folder">Kein Ordner gewählt</string>
-    <string name="settings_change_folder">Ordner ändern</string>
-    <string name="settings_change_folder_subtitle">Einen anderen Obsidian-Aufgabenordner wählen.</string>
-    <string name="settings_add_extra_folder">Weiteren Ordner hinzufügen</string>
-    <string name="settings_add_extra_folder_subtitle">Auch Notizen aus einem zweiten Ordner zeigen, zum Beispiel einem, der getrennt synchronisiert wird.</string>
-    <string name="settings_extra_folder_subtitle">Notizen erscheinen als „%1$s/…“. Neue Notizen landen hier, wenn sie „%1$s/Name“ heißen.</string>
     <string name="settings_extra_folder_remove">Ordner entfernen</string>
     <string name="settings_extra_folder_remove_title">„%1$s“ entfernen?</string>
     <string name="settings_extra_folder_remove_body">Todosian zeigt die Notizen dieses Ordners nicht mehr an. Die Dateien bleiben, wo sie sind.</string>
-    <string name="settings_extra_folder_added">Ordner hinzugefügt.</string>
     <string name="settings_extra_folder_already_added">Dieser Ordner wird bereits verwendet.</string>
     <string name="settings_recheck_access">Zugriff erneut prüfen</string>
     <string name="settings_recheck_access_subtitle">Prüfen, ob die App diesen Ordner noch lesen kann.</string>
@@ -161,7 +153,6 @@
     <string name="settings_reset_folder_title">Ordnerauswahl zurücksetzen?</string>
     <string name="settings_reset_folder_body">Du kommst zurück zur Einrichtung und musst erneut einen Ordner wählen.</string>
     <string name="settings_reset_folder_confirm">Zurücksetzen</string>
-    <string name="settings_folder_updated">Ordner aktualisiert.</string>
     <string name="settings_include_subfolders">Unterordner einbeziehen</string>
     <string name="settings_include_subfolders_subtitle">Auch Notizen in Unterordnern zeigen. Versteckte Ordner wie .obsidian werden übersprungen.</string>
 
@@ -755,4 +746,22 @@
     <string name="vault_content_hide_templates">Vorlagen-Ordner ausblenden</string>
     <string name="vault_content_templates_none">In den Obsidian-Einstellungen dieses Ordners ist kein Vorlagen-Ordner eingetragen.</string>
     <string name="vault_content_templates_found">Aus den Obsidian-Einstellungen erkannt: %1$s</string>
+    <string name="vaults">Vaults</string>
+    <string name="vault_add">Vault hinzufügen</string>
+    <string name="vault_add_subtitle">Einen weiteren Notizordner wählen, zum Beispiel einen, der getrennt synchronisiert wird.</string>
+    <string name="vault_added">Vault hinzugefügt.</string>
+    <string name="vault_row_subtitle">%1$s · %2$s</string>
+    <string name="vault_row_default">%1$s (Standard)</string>
+    <string name="vault_details_close">Zurück</string>
+    <string name="vault_name">Name</string>
+    <string name="vault_name_hint">So heißt der Vault in der App. Leer bedeutet: Ordnername.</string>
+    <string name="vault_color">Farbe</string>
+    <string name="vault_color_option">Farbe %1$d</string>
+    <string name="vault_default">Als Standard verwenden</string>
+    <string name="vault_default_subtitle">Neue Aufgaben landen hier, wenn kein anderer Vault gewählt ist.</string>
+    <string name="vault_folder">Ordner</string>
+    <string name="vault_remove">Vault entfernen</string>
+    <string name="vault_remove_subtitle">Die Dateien bleiben, wo sie sind.</string>
+    <string name="vault_remove_only_one">Der einzige Vault kann nicht entfernt werden. Nutze stattdessen „Ordnerauswahl zurücksetzen“.</string>
+    <string name="vault_remove_default_body">Todosian zeigt die Notizen dieses Vaults nicht mehr an. Der nächste Vault wird zum Standard. Die Dateien bleiben, wo sie sind.</string>
 </resources>
