@@ -3,6 +3,8 @@ package com.isotjs.todosian.ui.widget
 import android.content.Intent
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.glance.color.ColorProvider
 import androidx.glance.currentState
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
@@ -42,6 +44,7 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.isotjs.todosian.MainActivity
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.ui.components.VAULT_COLORS_ARGB
 
 data class WidgetTaskItem(
     val categoryUri: String,
@@ -78,6 +81,7 @@ class TodosianWidget : GlanceAppWidget() {
                     title = snapshot?.title,
                     selectedCategoryUri = snapshot?.selectedCategoryUri,
                     missingList = snapshot?.missingList ?: false,
+                    vaultColor = snapshot?.vaultColor,
                 )
             }
         }
@@ -91,6 +95,7 @@ class TodosianWidget : GlanceAppWidget() {
         title: String?,
         selectedCategoryUri: String?,
         missingList: Boolean,
+        vaultColor: Int? = null,
     ) {
         val context = LocalContext.current
         val openAppAction = actionStartActivity(
@@ -131,15 +136,26 @@ class TodosianWidget : GlanceAppWidget() {
                         .defaultWeight()
                         .clickable(openAppAction),
                 ) {
-                    Text(
-                        text = headerTitle,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        maxLines = 1,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (vaultColor != null) {
+                            // The widget's own vault, in the vault's color as in the app.
+                            val dot = Color(VAULT_COLORS_ARGB[vaultColor.mod(VAULT_COLORS_ARGB.size)])
+                            Text(
+                                text = "●",
+                                style = TextStyle(color = ColorProvider(day = dot, night = dot), fontSize = 14.sp),
+                            )
+                            Spacer(modifier = GlanceModifier.width(6.dp))
+                        }
+                        Text(
+                            text = headerTitle,
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurface,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
                     if (hasFolder && !missingList) {
                         Text(
                             text = context.getString(R.string.widget_active_count, activeCount),

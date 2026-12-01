@@ -25,6 +25,7 @@ import com.isotjs.todosian.data.settings.DailyFocusMode
 import com.isotjs.todosian.utils.DailyFocusFilter
 import java.time.LocalDate
 import com.isotjs.todosian.data.FileRepository
+import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.utils.SavedView
@@ -41,6 +42,7 @@ internal val KEY_SHOW_COMPLETED = booleanPreferencesKey("show_completed")
 internal val KEY_SELECTED_VIEW_NAME = stringPreferencesKey("selected_view_name")
 internal val KEY_SELECTED_VIEW_FOLDER = stringPreferencesKey("selected_view_folder")
 internal val KEY_SELECTED_FOCUS_MODE = stringPreferencesKey("selected_focus_mode")
+internal val KEY_SELECTED_VAULT = stringPreferencesKey("selected_vault")
 private const val ITEM_KEY_PREFIX = "widget_item_"
 
 /**
@@ -64,6 +66,8 @@ internal data class WidgetSelection(
     val viewFolder: String? = null,
     /** The daily focus with its own mode, over all lists. */
     val focusMode: DailyFocusMode? = null,
+    /** The vault (folder URI) whose lists the widget shows; null: all vaults. */
+    val vault: String? = null,
 ) {
     val isView: Boolean get() = viewName != null
     val isFocus: Boolean get() = focusMode != null
@@ -80,6 +84,8 @@ internal data class WidgetSelection(
         else prefs.remove(KEY_SELECTED_CATEGORY_NAME)
         if (focusMode != null) prefs[KEY_SELECTED_FOCUS_MODE] = focusMode.name
         else prefs.remove(KEY_SELECTED_FOCUS_MODE)
+        if (vault != null) prefs[KEY_SELECTED_VAULT] = vault
+        else prefs.remove(KEY_SELECTED_VAULT)
     }
 
     companion object {
@@ -92,6 +98,7 @@ internal data class WidgetSelection(
                 prefs[KEY_SELECTED_VIEW_NAME],
                 prefs[KEY_SELECTED_VIEW_FOLDER],
                 prefs[KEY_SELECTED_FOCUS_MODE]?.let { raw -> runCatching { DailyFocusMode.valueOf(raw) }.getOrNull() },
+                prefs[KEY_SELECTED_VAULT],
             )
     }
 }
@@ -146,6 +153,8 @@ internal data class WidgetSnapshot(
     val title: String? = null,
     val selectedCategoryUri: String? = null,
     val missingList: Boolean = false,
+    /** Color index of the widget's vault, for the dot in the header; null without a vault. */
+    val vaultColor: Int? = null,
 ) {
     /**
      * Writes all snapshot keys into [prefs], first removing the item keys of any previous
@@ -173,6 +182,7 @@ internal data class WidgetSnapshot(
         if (selectedCategoryUri != null) prefs[SELECTED_URI_KEY] = selectedCategoryUri
         else prefs.remove(SELECTED_URI_KEY)
         prefs[MISSING_LIST_KEY] = missingList
+        if (vaultColor != null) prefs[VAULT_COLOR_KEY] = vaultColor else prefs.remove(VAULT_COLOR_KEY)
         items.forEachIndexed { index, item ->
             val prefix = "$ITEM_KEY_PREFIX$index."
             prefs[stringPreferencesKey("${prefix}category_uri")] = item.categoryUri
@@ -192,6 +202,7 @@ internal data class WidgetSnapshot(
         private val TITLE_KEY = stringPreferencesKey("widget_title")
         private val SELECTED_URI_KEY = stringPreferencesKey("widget_selected_category_uri")
         private val MISSING_LIST_KEY = booleanPreferencesKey("widget_missing_list")
+        private val VAULT_COLOR_KEY = intPreferencesKey("widget_vault_color")
 
         /** Returns null when no snapshot was written yet (e.g. a freshly placed widget). */
         fun fromPreferences(prefs: Preferences): WidgetSnapshot? {
@@ -229,6 +240,7 @@ internal data class WidgetSnapshot(
                 title = prefs[TITLE_KEY],
                 selectedCategoryUri = prefs[SELECTED_URI_KEY],
                 missingList = prefs[MISSING_LIST_KEY] ?: false,
+                vaultColor = prefs[VAULT_COLOR_KEY],
             )
         }
     }
@@ -291,10 +303,13 @@ object WidgetRefresher {
             val savedViews = if (selections.any { it.isView }) fileRepository.getSavedViews() else emptyList()
             val hasFolder = fileRepository.getFolderUri() != null
             val tagsByList = mutableMapOf<String, TagDefinitions>()
+            val vaults = VaultSettings.get(context).vaults()
             for ((index, glanceId) in glanceIds.withIndex()) {
+                // A widget with its own vault shows only that vault's lists; a removed vault shows all.
+                val vault = vaults.firstOrNull { it.uri.toString() == selections[index].vault }
                 val snapshot = buildSnapshot(
                     hasFolder = hasFolder,
-                    categories = categories,
+                    categories = if (vault != null) categories.filter { it.vault == vault.uri } else categories,
                     selection = selections[index],
                     view = selections[index].takeIf { it.isView }?.let { selection ->
                         savedViews.firstOrNull { it.name == selection.viewName && it.folder == selection.viewFolder }
@@ -303,6 +318,10 @@ object WidgetRefresher {
                     showCompleted = showCompletedFlags[index],
                     focusTitle = context.getString(R.string.home_daily_focus_title),
                 ).let { built ->
+                    if (vault == null || vaults.size < 2) return@let built
+                    val content = built.title ?: context.getString(R.string.widget_title_all_lists)
+                    built.copy(title = context.getString(R.string.widget_title_in_vault, vault.name, content), vaultColor = vault.colorIndex)
+                }.let { built ->
                     // Tags as symbols, as in the app, in the second line; each list with the tags of its folder.
                     built.copy(
                         items = built.items.map { item ->
