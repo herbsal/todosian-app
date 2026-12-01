@@ -316,7 +316,9 @@
     <string name="widget_add_task_name">Aufgabe hinzufügen</string>
     <string name="widget_add_task_description">Schnell eine Aufgabe zu einer deiner Listen hinzufügen.</string>
     <string name="widget_title_all_lists">Alle Listen</string>
+    <string name="widget_title_in_vault">%1$s · %2$s</string>
     <string name="widget_configure_title">Liste für dieses Widget wählen</string>
+    <string name="widget_configure_vault">Vault</string>
     <string name="widget_configure_all_lists_hint">Zeigt Aufgaben aus allen Notizen</string>
     <string name="widget_configure_show_completed">Erledigte Aufgaben zeigen</string>
     <string name="widget_missing_list">Liste nicht verfügbar. Widget lange drücken und „Bearbeiten“ wählen, um eine andere zu wählen.</string>
