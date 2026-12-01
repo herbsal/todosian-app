@@ -8,7 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -55,6 +61,9 @@ import com.isotjs.todosian.data.settings.ThemeMode
 import com.isotjs.todosian.ui.components.TodosianDimens
 import com.isotjs.todosian.ui.components.TodosianEmptyState
 import com.isotjs.todosian.ui.components.TodosianLoadingIndicator
+import com.isotjs.todosian.ui.components.vaultColorsOf
+import com.isotjs.todosian.ui.components.VaultDot
+import com.isotjs.todosian.ui.components.rememberVaults
 import com.isotjs.todosian.ui.theme.TodosianTheme
 import com.isotjs.todosian.utils.SavedView
 import androidx.compose.material.icons.filled.FilterList
@@ -72,6 +81,9 @@ class WidgetConfigureActivity : ComponentActivity() {
     // Hoisted "show completed" preference; pre-filled asynchronously from the widget state so
     // reconfiguring shows the widget's current value.
     private val showCompleted = mutableStateOf(true)
+
+    // The widget's vault (folder URI), pre-filled like showCompleted; null: all vaults.
+    private val vault = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,15 +120,17 @@ class WidgetConfigureActivity : ComponentActivity() {
         // Glance keeps the state's DataStore for the whole process, together with the context
         // it was opened with, so only the application context may go in (an Activity would leak).
         lifecycleScope.launch {
-            showCompleted.value = runCatching {
+            val prefs = runCatching {
                 val glanceId = GlanceAppWidgetManager(applicationContext)
                     .getGlanceIdBy(appWidgetId)
                 getAppWidgetState(
                     applicationContext,
                     PreferencesGlanceStateDefinition,
                     glanceId,
-                )[KEY_SHOW_COMPLETED] ?: true
-            }.getOrDefault(true)
+                )
+            }.getOrNull()
+            showCompleted.value = prefs?.get(KEY_SHOW_COMPLETED) ?: true
+            vault.value = prefs?.get(KEY_SELECTED_VAULT)
         }
 
         val initialSettings = app.appSettingsRepository.settings
@@ -141,12 +155,14 @@ class WidgetConfigureActivity : ComponentActivity() {
                     WidgetConfigureScreen(
                         fileRepository = app.fileRepository,
                         showCompleted = showCompleted.value,
+                        vault = vault.value,
+                        onVaultChange = { vault.value = it },
                         onShowCompletedChange = { checked ->
                             showCompleted.value = checked
                             persistPreferences(appWidgetId, selection = null, showCompleted = checked)
                         },
                         onConfirm = { selection ->
-                            persistPreferences(appWidgetId, selection, showCompleted.value)
+                            persistPreferences(appWidgetId, selection.copy(vault = vault.value), showCompleted.value)
                         },
                         onCancel = {
                             setResult(RESULT_CANCELED)
@@ -200,6 +216,8 @@ class WidgetConfigureActivity : ComponentActivity() {
 private fun WidgetConfigureScreen(
     fileRepository: FileRepository?,
     showCompleted: Boolean,
+    vault: String?,
+    onVaultChange: (String?) -> Unit,
     onShowCompletedChange: (Boolean) -> Unit,
     onConfirm: (WidgetSelection) -> Unit,
     onCancel: () -> Unit,
@@ -218,6 +236,12 @@ private fun WidgetConfigureScreen(
         savedViews = fileRepository.getSavedViews()
         isLoading = false
     }
+    // With several vaults the widget first gets its vault; lists and views then come from that vault.
+    val vaults = rememberVaults()
+    val shownVault = vaults.firstOrNull { it.uri.toString() == vault }
+    val shownCategories = if (shownVault == null) categories else categories.filter { it.vault == shownVault.uri }
+    val shownViews = if (shownVault == null) savedViews else savedViews.filter { it.folder == vault }
+    val vaultColors = vaultColorsOf(vaults)
 
     Scaffold(
         topBar = {
@@ -267,6 +291,38 @@ private fun WidgetConfigureScreen(
                             ),
                         )
                     }
+                    if (vaults.size > 1) {
+                        item(key = VAULT_KEY) {
+                            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                Text(
+                                    text = stringResource(R.string.widget_configure_vault),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                ) {
+                                    FilterChip(
+                                        selected = shownVault == null,
+                                        onClick = { onVaultChange(null) },
+                                        label = { Text(stringResource(R.string.vault_all)) },
+                                        leadingIcon = { VaultDot(null, allColors = vaults.map { it.colorIndex }) },
+                                    )
+                                    vaults.forEach { item ->
+                                        FilterChip(
+                                            selected = shownVault?.uri == item.uri,
+                                            onClick = { onVaultChange(item.uri.toString()) },
+                                            label = { Text(item.name) },
+                                            leadingIcon = { VaultDot(item.colorIndex) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     item(key = ALL_LISTS_KEY) {
                         ListItem(
                             headlineContent = {
@@ -313,7 +369,7 @@ private fun WidgetConfigureScreen(
                         )
                     }
                     items(
-                        items = savedViews,
+                        items = shownViews,
                         key = { "view\u001F${it.folder}\u001F${it.name}" },
                     ) { view ->
                         ListItem(
@@ -335,11 +391,16 @@ private fun WidgetConfigureScreen(
                         )
                     }
                     items(
-                        items = categories,
+                        items = shownCategories,
                         key = { it.uri.toString() },
                     ) { category ->
                         ListItem(
-                            headlineContent = { Text(text = category.displayName) },
+                            headlineContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    category.vault?.let { vaultColors[it] }?.let { VaultDot(it) }
+                                    Text(text = if (shownVault != null) category.pathInVault else category.displayName)
+                                }
+                            },
                             supportingContent = {
                                 Text(
                                     text = pluralStringResource(
@@ -376,4 +437,5 @@ private fun focusModeLabel(mode: DailyFocusMode): Int = when (mode) {
 }
 
 private const val ALL_LISTS_KEY = "all_lists"
+private const val VAULT_KEY = "vault"
 private const val SHOW_COMPLETED_KEY = "show_completed"
