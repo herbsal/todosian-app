@@ -452,7 +452,7 @@ fun HomeScreen(
             onSearchInObsidian = { query ->
                 val folder = fileRepository.getFolderUri()
                 if (folder != null) {
-                    val vault = ObsidianLinks.vaultName(localContext, folder, folder, settings.obsidianVaultName)
+                    val vault = ObsidianLinks.vaultName(localContext, folder)
                     if (!ObsidianLinks.launch(localContext, ObsidianLinks.searchUri(vault, query))) {
                         scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }
                     }
@@ -465,8 +465,6 @@ fun HomeScreen(
     previewUri?.let { uri ->
         NotePreviewSheet(
             noteUri = uri,
-            mainFolder = fileRepository.getFolderUri(),
-            vaultNameSetting = settings.obsidianVaultName,
             onDismiss = { previewUri = null },
             onObsidianMissing = {
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }
@@ -508,7 +506,7 @@ fun HomeScreen(
             },
             onOpenInObsidian = {
                 val folder = Uri.parse(conflict.folder)
-                val vault = ObsidianLinks.vaultName(localContext, folder, fileRepository.getFolderUri(), settings.obsidianVaultName)
+                val vault = ObsidianLinks.vaultName(localContext, folder)
                 if (!ObsidianLinks.launch(localContext, ObsidianLinks.openNoteUri(vault, conflict.relPath))) {
                     scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }
                 }

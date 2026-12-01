@@ -48,4 +48,12 @@ class VaultSettingsTest {
         assertTrue(scope.includes("Inbox"))
         assertFalse(scope.includes("Kids/Doctor"))
     }
+
+    @Test
+    fun folderNameComesFromTheTreeId() {
+        assertEquals("Family", folderNameFromTreeId("primary:Notes/Family"))
+        assertEquals("Family", folderNameFromTreeId("primary:Notes/Family/"))
+        assertEquals("Notes", folderNameFromTreeId("1234-ABCD:Notes"))
+        assertEquals("primary", folderNameFromTreeId("primary:"))
+    }
 }

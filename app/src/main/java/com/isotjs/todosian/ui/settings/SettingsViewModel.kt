@@ -79,36 +79,6 @@ class SettingsViewModel(
         }
     }
 
-    fun changeFolder(uri: Uri) {
-        viewModelScope.launch {
-            val persisted = fileRepository.persistFolderUri(uri)
-            if (persisted.isFailure) {
-                fileRepository.clearFolderUri()
-                _events.emit(Event.ShowMessage(R.string.error_folder_invalid))
-                _events.emit(Event.RequireOnboarding)
-                return@launch
-            }
-
-            val count = fileRepository.countMarkdownFiles(uri)
-            if (count.isFailure) {
-                fileRepository.clearFolderUri()
-                _events.emit(Event.ShowMessage(R.string.error_folder_invalid))
-                _events.emit(Event.RequireOnboarding)
-                return@launch
-            }
-
-            if (count.getOrThrow() <= 0) {
-                fileRepository.clearFolderUri()
-                _events.emit(Event.ShowMessage(R.string.error_folder_empty))
-                _events.emit(Event.RequireOnboarding)
-                return@launch
-            }
-
-            _events.emit(Event.ShowMessage(R.string.settings_folder_updated))
-            refreshStorageStatus()
-        }
-    }
-
     fun addExtraFolder(uri: Uri) {
         viewModelScope.launch {
             if (uri == fileRepository.getFolderUri() || uri in fileRepository.getExtraFolderUris()) {
@@ -120,13 +90,25 @@ class SettingsViewModel(
                 _events.emit(Event.ShowMessage(R.string.error_folder_invalid))
                 return@launch
             }
-            _events.emit(Event.ShowMessage(R.string.settings_extra_folder_added))
+            _events.emit(Event.ShowMessage(R.string.vault_added))
             refreshStorageStatus()
         }
     }
 
-    fun removeExtraFolder(uri: Uri) {
+    fun setDefaultVault(uri: Uri) {
         viewModelScope.launch {
+            fileRepository.setDefaultVault(uri)
+            refreshStorageStatus()
+        }
+    }
+
+    /** Removing the default vault makes the next one the default first. The files stay where they are. */
+    fun removeVault(uri: Uri) {
+        viewModelScope.launch {
+            if (uri == fileRepository.getFolderUri()) {
+                val next = fileRepository.getExtraFolderUris().firstOrNull() ?: return@launch
+                if (fileRepository.setDefaultVault(next).isFailure) return@launch
+            }
             fileRepository.removeExtraFolder(uri)
             refreshStorageStatus()
         }
