@@ -13,4 +13,8 @@ data class Category(
     val openTodos: List<Todo> = emptyList(),
     /** All tasks in file order, done ones too, for the widgets. */
     val todos: List<Todo> = emptyList(),
+    /** The vault (selected folder) the note belongs to; null when unknown. */
+    val vault: Uri? = null,
+    /** The note's path inside its vault, without the vault name in front that [displayName] may have. */
+    val pathInVault: String = displayName,
 )

@@ -240,6 +240,7 @@ class SafFileRepository(
 
     /** The set of folders changed: let the watch service observe the new set. */
     private fun onFoldersChanged() {
+        vaultSettings.onFoldersChanged()
         widgetUpdateScope.launch {
             runCatching {
                 val mode = appSettingsRepository.settings.first().folderWatchMode
@@ -426,6 +427,8 @@ class SafFileRepository(
                     overdueCount = activeTodos.count { todo -> todo.dueDate?.let { it < today } == true },
                     openTodos = activeTodos,
                     todos = todos,
+                    vault = folder.uri,
+                    pathInVault = synced.entry.relativePath,
                 )
             }
             .sortedBy { it.displayName.lowercase() }

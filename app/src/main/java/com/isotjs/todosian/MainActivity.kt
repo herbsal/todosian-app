@@ -14,6 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.isotjs.todosian.ui.theme.TodosianTheme
+import com.isotjs.todosian.ui.components.LocalVaultColors
+import com.isotjs.todosian.ui.components.rememberVaults
+import com.isotjs.todosian.ui.components.vaultColorsOf
+import androidx.compose.runtime.CompositionLocalProvider
 import com.isotjs.todosian.data.settings.ThemeMode
 import com.isotjs.todosian.utils.SharedText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,13 +62,16 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    TodosianApp(
-                        fileRepository = fileRepository,
-                        appSettingsRepository = appSettingsRepository,
-                        preferencesManager = preferencesManager,
-                        addTaskSignal = addTaskSignal,
-                        initialAddTaskRequest = initialAddTaskRequest,
-                    )
+                    val vaults = rememberVaults()
+                    CompositionLocalProvider(LocalVaultColors provides remember(vaults) { vaultColorsOf(vaults) }) {
+                        TodosianApp(
+                            fileRepository = fileRepository,
+                            appSettingsRepository = appSettingsRepository,
+                            preferencesManager = preferencesManager,
+                            addTaskSignal = addTaskSignal,
+                            initialAddTaskRequest = initialAddTaskRequest,
+                        )
+                    }
                 }
             }
         }

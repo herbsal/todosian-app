@@ -62,6 +62,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.isotjs.todosian.data.VaultSettings
+import com.isotjs.todosian.ui.components.LocalVaultColors
+import com.isotjs.todosian.ui.components.VaultDot
+import com.isotjs.todosian.ui.components.VaultSwitcher
+import com.isotjs.todosian.ui.components.rememberVaults
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -213,6 +219,14 @@ fun HomeScreen(
     }
     val tagDisplay = remember(settings.tagDisplay) { TagDisplaySettings.decode(settings.tagDisplay) }
     // Tags per list (from the Tags note of its folder), for the symbols in the task rows.
+    // The vault chosen at the top: lists, calendar, daily focus and search show only its notes.
+    val vaults = rememberVaults()
+    val vaultSettings = VaultSettings.get(androidx.compose.ui.platform.LocalContext.current)
+    val selectedVault by vaultSettings.selected.collectAsState()
+    val shownVault = selectedVault?.takeIf { selected -> vaults.any { it.uri == selected } }
+    val visibleCategories = remember(uiState.categories, shownVault) {
+        uiState.categories.filter { shownVault == null || it.vault == null || it.vault == shownVault }
+    }
     val listUris = remember(uiState.categories) { uiState.categories.map { it.uri } }
     val tagDefinitionsByList = rememberTagDefinitions(fileRepository, listUris)
 
@@ -443,14 +457,14 @@ fun HomeScreen(
 
     if (showSearch) {
         SearchSheet(
-            categories = uiState.categories,
+            categories = visibleCategories,
             onOpenCategory = { uri ->
                 showSearch = false
                 onOpenCategory(uri)
             },
             onPreview = { previewUri = it },
             onSearchInObsidian = { query ->
-                val folder = fileRepository.getFolderUri()
+                val folder = shownVault ?: fileRepository.getFolderUri()
                 if (folder != null) {
                     val vault = ObsidianLinks.vaultName(localContext, folder)
                     if (!ObsidianLinks.launch(localContext, ObsidianLinks.searchUri(vault, query))) {
@@ -544,6 +558,15 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text(text = stringResource(R.string.home_title)) },
                 actions = {
+                    VaultSwitcher(
+                        vaults = vaults,
+                        selected = shownVault,
+                        openCounts = remember(uiState.categories) {
+                            uiState.categories.groupBy { it.vault }.mapValues { (_, lists) -> lists.sumOf { it.todoCount - it.doneCount } }
+                        },
+                        onSelect = vaultSettings::select,
+                        onManage = onOpenSettings,
+                    )
                     // Shown only while changed notes are read for more than half a second.
                     if (!(syncProgress?.firstBuild == true && uiState.categories.isEmpty())) SyncIndicator(syncProgress)
                     // One order for the tasks of all tabs and lists, also inside a list.
@@ -573,7 +596,7 @@ fun HomeScreen(
             NavigationBar {
                 // Daily focus on the left, as its own tab; hidden when switched off in the settings.
                 if (settings.showDailyFocus) {
-                    val remaining = uiState.remainingFor(settings.dailyFocusMode)
+                    val remaining = uiState.copy(categories = visibleCategories).remainingFor(settings.dailyFocusMode)
                     NavigationBarItem(
                         selected = shownTab == HomeTab.FOCUS,
                         onClick = { tab = HomeTab.FOCUS },
@@ -651,11 +674,14 @@ fun HomeScreen(
             )
             return@Scaffold
         }
-        val categories = remember(uiState.categories, settings.categorySort) {
-            when (settings.categorySort) {
-                CategorySort.A_Z -> uiState.categories.sortedBy { it.displayName.lowercase() }
-                CategorySort.MOST_REMAINING -> uiState.categories.sortedByDescending { it.todoCount - it.doneCount }
+        val categories = remember(visibleCategories, settings.categorySort, vaults) {
+            val sorted = when (settings.categorySort) {
+                CategorySort.A_Z -> visibleCategories.sortedBy { it.pathInVault.lowercase() }
+                CategorySort.MOST_REMAINING -> visibleCategories.sortedByDescending { it.todoCount - it.doneCount }
             }
+            // With all vaults shown, the lists of one vault stay together, in the vaults' order.
+            val order = vaults.withIndex().associate { (index, vault) -> vault.uri to index }
+            sorted.sortedBy { order[it.vault] ?: 0 }
         }
 
         // Notes without tasks are left out of the lists (switchable); a list made here stays.
@@ -912,12 +938,17 @@ private fun CategoryCard(
                     )
                 }
             }
-            Text(
-                text = category.displayName,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                category.vault?.let { LocalVaultColors.current[it] }?.let { color ->
+                    VaultDot(color, size = 10.dp, modifier = Modifier.padding(end = 8.dp))
+                }
+                Text(
+                    text = category.pathInVault,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "${category.doneCount}/${category.todoCount}",

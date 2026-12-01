@@ -4,12 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.isotjs.todosian.data.Vault
 import com.isotjs.todosian.data.VaultSettings
 
 /** The vault colors, as ARGB, readable on light and dark backgrounds. Index = `Vault.colorIndex`. */
@@ -37,3 +44,21 @@ fun VaultDot(colorIndex: Int?, modifier: Modifier = Modifier, size: Dp = 10.dp, 
     }
     Box(modifier = modifier.size(size).then(background))
 }
+
+/**
+ * The color of each vault, for the dots that tell vaults apart; empty while there is only one
+ * vault, so nothing extra is drawn then.
+ */
+val LocalVaultColors = compositionLocalOf<Map<Uri, Int>> { emptyMap() }
+
+/** The current vaults; changes when a vault is added, removed, renamed or recolored. */
+@Composable
+fun rememberVaults(): List<Vault> {
+    val vaultSettings = VaultSettings.get(LocalContext.current)
+    val version by vaultSettings.version.collectAsState()
+    return remember(version) { vaultSettings.vaults() }
+}
+
+/** The colors for [LocalVaultColors]: one per vault when there are several, else none. */
+fun vaultColorsOf(vaults: List<Vault>): Map<Uri, Int> =
+    if (vaults.size > 1) vaults.associate { it.uri to it.colorIndex } else emptyMap()
