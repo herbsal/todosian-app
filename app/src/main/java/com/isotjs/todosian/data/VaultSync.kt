@@ -333,12 +333,12 @@ internal class VaultSync(private val context: Context, private val index: VaultI
     fun checkFiles(folder: Uri, paths: Collection<String>): ReconcileResult? {
         if (paths.any { it.contains("sync-conflict", ignoreCase = true) }) return null
         // The same notes a folder listing would yield: no hidden folders, not Todosian's own notes.
-        val scope = vaultSettings.scope(folder)
+        val vaultScope = vaultSettings.scope(folder)
         val notes = paths.filter { path ->
             val folders = path.split('/').dropLast(1)
             folders.none { it.startsWith('.') } &&
                 folders.firstOrNull()?.equals(CONFIG_FOLDER_NAME, ignoreCase = true) != true &&
-                scope.includes(path)
+                vaultScope.includes(path)
         }
         if (notes.isEmpty()) return ReconcileResult()
         val treeId = DocumentsContract.getTreeDocumentId(folder)
