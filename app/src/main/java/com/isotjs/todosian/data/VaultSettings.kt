@@ -51,6 +51,22 @@ class VaultSettings private constructor(context: Context) {
         migrateGlobalSettings()
     }
 
+    private val _selected = MutableStateFlow(prefs.getString(KEY_SELECTED, null)?.let(Uri::parse))
+
+    /**
+     * The vault the app shows (lists, calendar, daily focus); null shows all of them. A vault
+     * that was removed in the meantime counts as null.
+     */
+    val selected: StateFlow<Uri?> = _selected.asStateFlow()
+
+    /** [selected], checked against the current vaults. */
+    fun selectedVault(): Uri? = _selected.value?.takeIf { uri -> vaults().any { it.uri == uri } }
+
+    fun select(folder: Uri?) {
+        prefs.edit { if (folder == null) remove(KEY_SELECTED) else putString(KEY_SELECTED, folder.toString()) }
+        _selected.value = folder
+    }
+
     fun includeSubfolders(folder: Uri): Boolean = prefs.getBoolean(KEY_SUBFOLDERS + folder, true)
 
     fun setIncludeSubfolders(folder: Uri, enabled: Boolean) = change { putBoolean(KEY_SUBFOLDERS + folder, enabled) }
@@ -126,8 +142,19 @@ class VaultSettings private constructor(context: Context) {
         }
     }
 
+    /** A vault was added, removed or made the default: whoever shows vaults reads them again. */
+    fun onFoldersChanged() {
+        if (_selected.value != null && selectedVault() == null) select(null)
+        _version.value++
+    }
+
     /** Drops everything stored for [folder], e.g. when the vault is removed. */
-    fun forget(folder: Uri) = change {
+    fun forget(folder: Uri) {
+        if (_selected.value == folder) select(null)
+        forgetSettings(folder)
+    }
+
+    private fun forgetSettings(folder: Uri) = change {
         listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN)
             .forEach { remove(it + folder) }
     }
@@ -175,6 +202,7 @@ class VaultSettings private constructor(context: Context) {
         private const val KEY_MIGRATED_OBSIDIAN = "migrated_obsidian_v1"
         private const val KEY_GLOBAL_OBSIDIAN = "obsidian_vault_name"
         private const val KEY_NAME = "name|"
+        private const val KEY_SELECTED = "selected_vault"
         private const val KEY_COLOR = "color|"
         private const val KEY_OBSIDIAN = "obsidian|"
         private const val KEY_SUBFOLDERS = "subfolders|"
