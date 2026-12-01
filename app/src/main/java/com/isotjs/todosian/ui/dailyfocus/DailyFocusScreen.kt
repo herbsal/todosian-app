@@ -60,6 +60,10 @@ import com.isotjs.todosian.R
 import com.isotjs.todosian.ui.components.UndoSnackbarEffect
 import com.isotjs.todosian.ui.components.rememberTagDefinitions
 import com.isotjs.todosian.ui.components.TaskItem
+import com.isotjs.todosian.ui.components.LocalVaultColors
+import com.isotjs.todosian.data.VaultSettings
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 import com.isotjs.todosian.ui.components.TaskSectionHeader
 import com.isotjs.todosian.ui.components.TodoSortMenu
 import com.isotjs.todosian.ui.components.sortGroupNames
@@ -156,12 +160,17 @@ fun DailyFocusScreen(
     // Keyword notes of the folders the tasks come from, so the chips use their labels and synonyms.
     val tagDefinitionsByCategory = rememberTagDefinitions(fileRepository, categoryUris)
     // A saved view shows only its keywords; until it is loaded, nothing.
-    val viewTasks = remember(uiState.tasks, isView, savedView) {
+    // Only the vault chosen at the top of the app; all of them when none is chosen.
+    val selectedVault by VaultSettings.get(LocalContext.current).selected.collectAsState()
+    val vaultTasks = remember(uiState.tasks, selectedVault) {
+        uiState.tasks.filter { selectedVault == null || it.vault == null || it.vault == selectedVault }
+    }
+    val viewTasks = remember(vaultTasks, isView, savedView) {
         val view = savedView
         when {
-            !isView -> uiState.tasks
+            !isView -> vaultTasks
             view == null -> emptyList()
-            else -> uiState.tasks.filter { view.matches(it.todo.text) }
+            else -> vaultTasks.filter { view.matches(it.todo.text) }
         }
     }
     val tagDisplay = remember(settings.tagDisplay) { TagDisplaySettings.decode(settings.tagDisplay) }
@@ -345,7 +354,7 @@ fun DailyFocusScreen(
             return@Scaffold
         }
 
-        if (uiState.tasks.isEmpty()) {
+        if (vaultTasks.isEmpty()) {
             TodosianEmptyState(
                 icon = Icons.Outlined.Spa,
                 title = stringResource(R.string.daily_focus_empty_title),
@@ -419,10 +428,15 @@ fun DailyFocusScreen(
                 }
             }
             grouped.forEach { (categoryName, tasksInGroup) ->
+                val first = tasksInGroup.first()
                 item(key = "header_$categoryName") {
-                    TaskSectionHeader(text = categoryName, color = MaterialTheme.colorScheme.primary)
+                    TaskSectionHeader(
+                        text = first.listName,
+                        color = MaterialTheme.colorScheme.primary,
+                        vaultColor = first.vault?.let { LocalVaultColors.current[it] },
+                    )
                 }
-                val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.categoryName) }
+                val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.listName, it.vault) }
                 groupedTaskRows(
                     section = "focus",
                     items = byItem.keys.toList(),

@@ -58,7 +58,9 @@ import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettings
+import com.isotjs.todosian.ui.components.LocalVaultColors
 import com.isotjs.todosian.ui.components.TaskItem
+import com.isotjs.todosian.ui.components.VaultDot
 import com.isotjs.todosian.ui.components.TaskSectionHeader
 import com.isotjs.todosian.ui.components.groupedTaskRows
 import com.isotjs.todosian.data.settings.TodoSort
@@ -72,9 +74,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
-private fun Category.shortName(): String = displayName.substringAfterLast('/')
+private fun Category.shortName(): String = pathInVault.substringAfterLast('/')
 
-private fun Category.item(todo: Todo) = TaskItem(todo, uri, shortName())
+private fun Category.item(todo: Todo) = TaskItem(todo, uri, shortName(), vault)
 
 /**
  * The first open tasks of a list. In file order (the default) dated ones come first (earliest
@@ -127,6 +129,7 @@ internal fun HomeTaskSections(
             item(key = "header:$key") {
                 ListHeader(
                     name = category.shortName(),
+                    vaultColor = category.vault?.let { LocalVaultColors.current[it] },
                     open = open,
                     overdue = if (matching == null) category.overdueCount else 0,
                     collapsed = collapsed,
@@ -174,7 +177,15 @@ internal fun HomeTaskSections(
 }
 
 @Composable
-private fun ListHeader(name: String, open: Int, overdue: Int, collapsed: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+private fun ListHeader(
+    name: String,
+    vaultColor: Int?,
+    open: Int,
+    overdue: Int,
+    collapsed: Boolean,
+    onToggle: () -> Unit,
+    onOpen: () -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -183,6 +194,7 @@ private fun ListHeader(name: String, open: Int, overdue: Int, collapsed: Boolean
             .clickable(onClick = onToggle)
             .padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
     ) {
+        if (vaultColor != null) VaultDot(vaultColor, size = 8.dp, modifier = Modifier.padding(end = 6.dp))
         Text(
             text = name,
             style = MaterialTheme.typography.titleSmall,

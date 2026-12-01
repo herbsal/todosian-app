@@ -35,6 +35,10 @@ data class DailyFocusTask(
     val todo: Todo,
     val categoryUri: Uri,
     val categoryName: String,
+    /** The vault the list belongs to; null when unknown. */
+    val vault: Uri? = null,
+    /** The list's path inside its vault, shown next to the vault's dot. */
+    val listName: String = categoryName,
 )
 
 data class DailyFocusUiState(
@@ -43,6 +47,7 @@ data class DailyFocusUiState(
 
     internal val lineCache: Map<String, List<String>> = emptyMap(),
     internal val categoryNames: Map<String, String> = emptyMap(),
+    internal val categoryVaults: Map<String, Pair<Uri?, String>> = emptyMap(),
 )
 
 class DailyFocusViewModel(
@@ -103,6 +108,7 @@ class DailyFocusViewModel(
             val tasks = mutableListOf<DailyFocusTask>()
             val lineCache = mutableMapOf<String, List<String>>()
             val categoryNames = mutableMapOf<String, String>()
+            val categoryVaults = mutableMapOf<String, Pair<Uri?, String>>()
 
             for (category in categories) {
                 val linesResult = fileRepository.readLines(category.uri)
@@ -112,6 +118,7 @@ class DailyFocusViewModel(
                 val uriKey = category.uri.toString()
                 lineCache[uriKey] = lines
                 categoryNames[uriKey] = category.displayName
+                categoryVaults[uriKey] = category.vault to category.pathInVault
 
                 MarkdownParser.parse(lines, markers)
                     .filter { !it.isDone }
@@ -122,6 +129,8 @@ class DailyFocusViewModel(
                                 todo = todo,
                                 categoryUri = category.uri,
                                 categoryName = category.displayName,
+                                vault = category.vault,
+                                listName = category.pathInVault,
                             ),
                         )
                     }
@@ -132,6 +141,7 @@ class DailyFocusViewModel(
                 tasks = sortTasks(tasks),
                 lineCache = lineCache,
                 categoryNames = categoryNames,
+                categoryVaults = categoryVaults,
             )
         }
     }
@@ -256,6 +266,7 @@ class DailyFocusViewModel(
         for ((uriString, lines) in newCache) {
             val uri = uriString.toUri()
             val categoryName = current.categoryNames[uriString] ?: continue
+            val (vault, listName) = current.categoryVaults[uriString] ?: (null to categoryName)
 
             MarkdownParser.parse(lines, markers)
                 .filter { !it.isDone }
@@ -266,6 +277,8 @@ class DailyFocusViewModel(
                             todo = todo,
                             categoryUri = uri,
                             categoryName = categoryName,
+                            vault = vault,
+                            listName = listName,
                         ),
                     )
                 }
