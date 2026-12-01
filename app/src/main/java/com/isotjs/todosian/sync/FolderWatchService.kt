@@ -20,14 +20,13 @@ import androidx.core.content.ContextCompat
 import com.isotjs.todosian.MainActivity
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.PreferencesManager
-import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
+import com.isotjs.todosian.data.VaultSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -41,6 +40,7 @@ class FolderWatchService : Service() {
     private val observers = mutableListOf<FileObserver>()
     private var pendingCheck: Job? = null
     private var pendingRebuild: Job? = null
+    /** True when at least one vault is read with subfolders, so new folders need watching too. */
     private var recursive = false
 
     /** Notes reported since the last check: folder to paths relative to it, with `.md`. */
@@ -84,13 +84,16 @@ class FolderWatchService : Service() {
 
     private suspend fun rebuildObservers() {
         val preferences = PreferencesManager(applicationContext)
-        recursive = SharedPrefsAppSettingsRepository(applicationContext).settings.first().includeSubfolders
+        val vaultSettings = VaultSettings.get(applicationContext)
         val primary = Environment.getExternalStorageDirectory()
         val roots = (listOfNotNull(preferences.getFolderUri()) + preferences.getExtraFolderUris())
             .distinct()
             .mapNotNull { folder -> treeUriToDirectory(folder, primary)?.let { folder to it } }
             .filter { it.second.isDirectory }
-        val directories = roots.flatMap { (folder, root) -> collectDirectories(root, recursive).map { WatchedDirectory(folder, root, it) } }
+        recursive = roots.any { (folder, _) -> vaultSettings.includeSubfolders(folder) }
+        val directories = roots.flatMap { (folder, root) ->
+            collectDirectories(root, vaultSettings.includeSubfolders(folder)).map { WatchedDirectory(folder, root, it) }
+        }
             .distinctBy { it.dir }
 
         synchronized(observers) {

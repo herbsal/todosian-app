@@ -185,7 +185,7 @@ internal fun ensureConfigNote(
     return created to true
 }
 
-private fun listChildren(context: Context, treeUri: Uri, folderId: String): List<DocumentEntry> {
+internal fun listChildren(context: Context, treeUri: Uri, folderId: String): List<DocumentEntry> {
     val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId)
     return context.contentResolver.query(childrenUri, PROJECTION, null, null, null)?.use { cursor ->
         buildList {

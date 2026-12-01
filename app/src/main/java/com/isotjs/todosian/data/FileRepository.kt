@@ -271,7 +271,7 @@ class SafFileRepository(
 
     override fun getFolderUri(): Uri? = preferencesManager.getFolderUri()
 
-    private suspend fun includeSubfolders(): Boolean = appSettingsRepository.settings.first().includeSubfolders
+    private val vaultSettings by lazy { VaultSettings.get(appContext) }
 
     override fun getExtraFolderUris(): List<Uri> {
         val main = getFolderUri()
@@ -304,6 +304,7 @@ class SafFileRepository(
                 if (uri != getFolderUri()) {
                     val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     runCatching { appContext.contentResolver.releasePersistableUriPermission(uri, flags) }
+                    vaultSettings.forget(uri)
                 }
             }.onSuccess {
                 scheduleWidgetUpdate()
@@ -368,12 +369,11 @@ class SafFileRepository(
     override suspend fun getCategories(markers: TaskMarkers, fresh: Boolean): Result<List<Category>> {
         if (getFolderUri() == null) return Result.success(emptyList())
         return withContext(Dispatchers.IO) {
-            val recursive = includeSubfolders()
             runCatching {
                 val folders = noteFolders()
                 vaultSync.retainFolders(folders.map { it.uri })
                 // Lists come from the note index; only notes that changed were read.
-                categoriesOf(folders.flatMap { folder -> syncFolderOrEmpty(folder, recursive) }, markers)
+                categoriesOf(folders.flatMap { folder -> syncFolderOrEmpty(folder) }, markers)
             }
         }
     }
@@ -505,11 +505,11 @@ class SafFileRepository(
     }
 
     /** The main folder must be readable; an extra folder that went missing is skipped. */
-    private fun syncFolderOrEmpty(folder: NoteFolder, recursive: Boolean): List<Pair<NoteFolder, SyncedNote>> {
+    private fun syncFolderOrEmpty(folder: NoteFolder): List<Pair<NoteFolder, SyncedNote>> {
         val notes = if (folder.prefix.isEmpty()) {
-            vaultSync.notes(folder.uri, recursive)
+            vaultSync.notes(folder.uri)
         } else {
-            runCatching { vaultSync.notes(folder.uri, recursive) }
+            runCatching { vaultSync.notes(folder.uri) }
                 .onFailure { Log.w(TAG, "Skipping unreadable extra folder", it) }
                 .getOrDefault(emptyList())
         }
@@ -646,9 +646,11 @@ class SafFileRepository(
     }
 
     override suspend fun countMarkdownFiles(folderUri: Uri): Result<Int> {
-        val recursive = includeSubfolders()
         return withContext(Dispatchers.IO) {
-            runCatching { scanMarkdownTree(appContext, folderUri, recursive).files.size }
+            runCatching {
+                val scope = vaultSettings.scope(folderUri)
+                scanMarkdownTree(appContext, folderUri, scope.recursive).files.count { scope.includes(it.relativePath) }
+            }
         }
     }
 
@@ -830,7 +832,7 @@ class SafFileRepository(
             lateinit var observer: ContentObserver
 
             suspend fun currentMarkdownUris(): List<Pair<Uri, Boolean>> {
-                val tree = scanMarkdownTree(appContext, folderUri, includeSubfolders())
+                val tree = scanMarkdownTree(appContext, folderUri, vaultSettings.includeSubfolders(folderUri))
 
                 val uris = mutableListOf<Pair<Uri, Boolean>>()
                 // structural changes, in the selected folder and every scanned subfolder
