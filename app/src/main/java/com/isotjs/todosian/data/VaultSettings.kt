@@ -23,6 +23,18 @@ data class VaultScope(val recursive: Boolean, val excluded: Set<String>) {
 }
 
 /**
+ * One selected folder as the user sees it. [isDefault] is the vault new tasks go to when no
+ * other is chosen (stored as the main folder); [colorIndex] picks one of the app's vault colors.
+ */
+data class Vault(
+    val uri: Uri,
+    val name: String,
+    val folderName: String,
+    val colorIndex: Int,
+    val isDefault: Boolean,
+)
+
+/**
  * Settings that belong to one vault (a selected folder) and stay on this device: subfolders,
  * hidden folders and the template folder Obsidian uses. Keyed by the folder's tree URI.
  */
@@ -59,6 +71,39 @@ class VaultSettings private constructor(context: Context) {
     /** Template folders from the vault's `.obsidian` settings, as found at the last look. */
     fun templateFolders(folder: Uri): Set<String> = prefs.getStringSet(KEY_TEMPLATES + folder, emptySet()).orEmpty().toSet()
 
+    /** The vaults in their order: the default one first, then the others as they were added. */
+    fun vaults(): List<Vault> {
+        val preferences = PreferencesManager(appContext)
+        val main = preferences.getFolderUri()
+        val uris = (listOfNotNull(main) + preferences.getExtraFolderUris()).distinct()
+        val taken = mutableSetOf<Int>()
+        return uris.map { uri ->
+            val stored = prefs.getInt(KEY_COLOR + uri, -1).takeIf { it in 0 until VAULT_COLOR_COUNT && it !in taken }
+            val color = stored ?: (0 until VAULT_COLOR_COUNT).firstOrNull { it !in taken } ?: 0
+            taken += color
+            val folderName = folderNameOf(uri)
+            Vault(uri, name(uri) ?: folderName, folderName, color, isDefault = uri == main)
+        }
+    }
+
+    fun vault(folder: Uri): Vault? = vaults().firstOrNull { it.uri == folder }
+
+    /** The name the user gave the vault in the app; null shows the folder's name. */
+    fun name(folder: Uri): String? = prefs.getString(KEY_NAME + folder, null)?.takeIf { it.isNotBlank() }
+
+    fun setName(folder: Uri, name: String) = change {
+        if (name.isBlank()) remove(KEY_NAME + folder) else putString(KEY_NAME + folder, name.trim())
+    }
+
+    fun setColor(folder: Uri, colorIndex: Int) = change { putInt(KEY_COLOR + folder, colorIndex) }
+
+    /** The vault name Obsidian knows this folder by; null means the folder's name. */
+    fun obsidianName(folder: Uri): String? = prefs.getString(KEY_OBSIDIAN + folder, null)?.takeIf { it.isNotBlank() }
+
+    fun setObsidianName(folder: Uri, name: String) = change {
+        if (name.isBlank()) remove(KEY_OBSIDIAN + folder) else putString(KEY_OBSIDIAN + folder, name.trim())
+    }
+
     fun scope(folder: Uri): VaultScope {
         val excluded = excludedFolders(folder) + if (hideTemplates(folder)) templateFolders(folder) else emptySet()
         return VaultScope(includeSubfolders(folder), excluded)
@@ -83,7 +128,8 @@ class VaultSettings private constructor(context: Context) {
 
     /** Drops everything stored for [folder], e.g. when the vault is removed. */
     fun forget(folder: Uri) = change {
-        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES).forEach { remove(it + folder) }
+        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN)
+            .forEach { remove(it + folder) }
     }
 
     private fun change(block: SharedPreferences.Editor.() -> Unit) {
@@ -97,15 +143,27 @@ class VaultSettings private constructor(context: Context) {
      * subfolders start out on, since most vaults keep their notes in subfolders.
      */
     private fun migrateGlobalSettings() {
-        if (prefs.getBoolean(KEY_MIGRATED, false)) return
         val appPrefs = appContext.getSharedPreferences(APP_PREFS_NAME, Context.MODE_PRIVATE)
-        val global = appPrefs.getStringSet(KEY_GLOBAL_EXCLUDED, emptySet()).orEmpty()
-        val folders = PreferencesManager(appContext).let { listOfNotNull(it.getFolderUri()) + it.getExtraFolderUris() }
-        prefs.edit {
-            if (global.isNotEmpty()) folders.forEach { putStringSet(KEY_EXCLUDED + it, global.toSet()) }
-            putBoolean(KEY_MIGRATED, true)
+        val preferences = PreferencesManager(appContext)
+        if (!prefs.getBoolean(KEY_MIGRATED, false)) {
+            val global = appPrefs.getStringSet(KEY_GLOBAL_EXCLUDED, emptySet()).orEmpty()
+            val folders = listOfNotNull(preferences.getFolderUri()) + preferences.getExtraFolderUris()
+            prefs.edit {
+                if (global.isNotEmpty()) folders.forEach { putStringSet(KEY_EXCLUDED + it, global.toSet()) }
+                putBoolean(KEY_MIGRATED, true)
+            }
+            appPrefs.edit { remove(KEY_GLOBAL_EXCLUDED) }
         }
-        appPrefs.edit { remove(KEY_GLOBAL_EXCLUDED) }
+        // The Obsidian vault name used to be one setting for the main folder only.
+        if (!prefs.getBoolean(KEY_MIGRATED_OBSIDIAN, false)) {
+            val global = appPrefs.getString(KEY_GLOBAL_OBSIDIAN, null)?.trim().orEmpty()
+            val main = preferences.getFolderUri()
+            prefs.edit {
+                if (global.isNotEmpty() && main != null) putString(KEY_OBSIDIAN + main, global)
+                putBoolean(KEY_MIGRATED_OBSIDIAN, true)
+            }
+            appPrefs.edit { remove(KEY_GLOBAL_OBSIDIAN) }
+        }
     }
 
     companion object {
@@ -114,17 +172,36 @@ class VaultSettings private constructor(context: Context) {
         private const val APP_PREFS_NAME = "todosian_settings"
         private const val KEY_GLOBAL_EXCLUDED = "excluded_folders"
         private const val KEY_MIGRATED = "migrated_global_v1"
+        private const val KEY_MIGRATED_OBSIDIAN = "migrated_obsidian_v1"
+        private const val KEY_GLOBAL_OBSIDIAN = "obsidian_vault_name"
+        private const val KEY_NAME = "name|"
+        private const val KEY_COLOR = "color|"
+        private const val KEY_OBSIDIAN = "obsidian|"
         private const val KEY_SUBFOLDERS = "subfolders|"
         private const val KEY_EXCLUDED = "excluded|"
         private const val KEY_HIDE_TEMPLATES = "hide_templates|"
         private const val KEY_TEMPLATES = "templates|"
         private const val DETECTION_INTERVAL_MS = 10 * 60 * 1000L
 
+        /** How many vault colors the app offers; the UI holds the colors themselves. */
+        const val VAULT_COLOR_COUNT = 8
+
         @Volatile private var instance: VaultSettings? = null
 
         fun get(context: Context): VaultSettings =
             instance ?: synchronized(this) { instance ?: VaultSettings(context).also { instance = it } }
     }
+}
+
+/** The last part of a folder's path, from its tree id alone (no query): `primary:Notes/Family` → `Family`. */
+internal fun folderNameOf(folder: Uri): String =
+    runCatching { DocumentsContract.getTreeDocumentId(folder) }.getOrNull()
+        ?.let { folderNameFromTreeId(it) }
+        ?: folder.lastPathSegment.orEmpty()
+
+internal fun folderNameFromTreeId(treeId: String): String {
+    val path = treeId.substringAfter(':', treeId).trimEnd('/')
+    return path.substringAfterLast('/').ifEmpty { treeId.substringBefore(':') }
 }
 
 /**

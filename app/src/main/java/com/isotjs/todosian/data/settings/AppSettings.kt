@@ -36,8 +36,6 @@ data class AppSettings(
     val conflictMode: ConflictMode = ConflictMode.SUGGEST,
     /** Which tasks get a stable `🆔` when the app writes their line anyway. */
     val taskIdMode: TaskIdMode = TaskIdMode.REMINDERS,
-    /** Name of the vault in Obsidian for `obsidian://` links; empty means the folder's name. */
-    val obsidianVaultName: String = "",
     /** Main switch for reminders from reminder profiles; ⏰ in a line always rings. */
     val profileRemindersEnabled: Boolean = true,
     /** Encoded [com.isotjs.todosian.utils.TagDisplaySettings]; empty = defaults. */

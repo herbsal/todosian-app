@@ -59,8 +59,6 @@ private data class PreviewContent(val title: String, val relPath: String?, val f
 @Composable
 internal fun NotePreviewSheet(
     noteUri: Uri,
-    mainFolder: Uri?,
-    vaultNameSetting: String,
     onDismiss: () -> Unit,
     onObsidianMissing: () -> Unit,
 ) {
@@ -110,7 +108,7 @@ internal fun NotePreviewSheet(
                 val shown = content
                 if (shown?.relPath != null && shown.folder != null) {
                     TextButton(onClick = {
-                        val vault = ObsidianLinks.vaultName(context, shown.folder, mainFolder, vaultNameSetting)
+                        val vault = ObsidianLinks.vaultName(context, shown.folder)
                         if (!ObsidianLinks.launch(context, ObsidianLinks.openNoteUri(vault, shown.relPath + ".md"))) onObsidianMissing()
                     }) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
