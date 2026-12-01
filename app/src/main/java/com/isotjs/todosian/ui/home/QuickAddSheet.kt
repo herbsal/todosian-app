@@ -73,6 +73,9 @@ import com.isotjs.todosian.ui.components.TagSettleEffect
 import com.isotjs.todosian.ui.components.clearFocusOnTap
 import com.isotjs.todosian.ui.components.KeyboardFirstBackHandler
 import com.isotjs.todosian.ui.components.ListPickerChip
+import com.isotjs.todosian.ui.components.VaultPickerChip
+import com.isotjs.todosian.ui.components.createInbox
+import com.isotjs.todosian.ui.components.rememberVaults
 import com.isotjs.todosian.ui.components.endsTypedWord
 import com.isotjs.todosian.ui.components.oneLineValue
 import com.isotjs.todosian.utils.TagRecognition
@@ -110,7 +113,8 @@ internal fun QuickAddSheet(
     onDismiss: () -> Unit,
     onSaved: (listName: String) -> Unit,
     onFailed: () -> Unit,
-    onOpenFullAdd: (listUri: Uri?, text: String) -> Unit,
+    onOpenFullAdd: (listUri: Uri?, text: String, vault: Uri?) -> Unit,
+    initialVault: Uri? = null,
 ) {
     // The words in the field; tags of the tag note show as chips below it.
     val draft = remember { TaskDraft("") }
@@ -142,13 +146,19 @@ internal fun QuickAddSheet(
     val aiCleanup = rememberAiCleanupState()
     val aiShown = aiCleanupShown(settings)
 
-    // Lists are matched by their own name, also when they sit in a subfolder ("Familie/Kinder").
-    val byName = remember(categories) { categories.associateBy { it.displayName.substringAfterLast('/') } }
-    val defaultList = remember(categories) {
-        val uri = preferencesManager.getDefaultAddTaskFileUri()
-        categories.firstOrNull { it.uri == uri }
+    // With several vaults the task goes to one of them: the one shown, else the default vault.
+    val vaults = rememberVaults()
+    var vault by remember { mutableStateOf(initialVault ?: vaults.firstOrNull { it.isDefault }?.uri) }
+    val vaultLists = remember(categories, vault, vaults) {
+        if (vaults.size < 2 || vault == null) categories else categories.filter { it.vault == vault }
     }
-    val inbox = remember(categories) { byName.entries.firstOrNull { it.key.equals(INBOX_NAME, ignoreCase = true) }?.value }
+    // Lists are matched by their own name, also when they sit in a subfolder ("Familie/Kinder").
+    val byName = remember(vaultLists) { vaultLists.associateBy { it.pathInVault.substringAfterLast('/') } }
+    val defaultList = remember(vaultLists) {
+        val uri = preferencesManager.getDefaultAddTaskFileUri()
+        vaultLists.firstOrNull { it.uri == uri }
+    }
+    val inbox = remember(byName) { byName.entries.firstOrNull { it.key.equals(INBOX_NAME, ignoreCase = true) }?.value }
 
     // Tags are read from the folder of the list the task goes to; the list comes from the text first.
     var definitions by remember { mutableStateOf(TagDefinitions.EMPTY) }
@@ -187,7 +197,7 @@ internal fun QuickAddSheet(
             TagRecognition.settle(withoutList, withoutList.length, definitions, ignoredTags, settings.tagRecognitionRemoveWords, finishedOnly = false)?.text ?: withoutList
         }
         // Without a list yet the task sheet goes to the Inbox too (created when saving).
-        onOpenFullAdd(currentTarget?.uri, rest.trim())
+        onOpenFullAdd(currentTarget?.uri, rest.trim(), vault)
     }
     val currentOpenFull by rememberUpdatedState({ openFull() })
     val pullDistance = with(LocalDensity.current) { PULL_UP_DISTANCE.toPx() }
@@ -206,8 +216,8 @@ internal fun QuickAddSheet(
                 tasksPlugin = tasksPlugin,
                 markers = markers,
             )
-            val targetUri: Uri? = target?.uri ?: fileRepository.createCategoryByName(INBOX_NAME).getOrNull()
-            val listName = target?.displayName?.substringAfterLast('/') ?: INBOX_NAME
+            val targetUri: Uri? = target?.uri ?: createInbox(fileRepository, vault.takeIf { vaults.size > 1 })
+            val listName = target?.pathInVault?.substringAfterLast('/') ?: INBOX_NAME
             val written = targetUri != null && taskText.isNotBlank() && fileRepository.updateLines(targetUri) { lines ->
                 MarkdownParser.addTodo(
                     lines = lines,
@@ -345,9 +355,22 @@ internal fun QuickAddSheet(
                 },
             )
             Spacer(modifier = Modifier.height(8.dp))
-            // The list chip: where the task goes. Tapping it picks another list.
+            // The vault chip (only with several vaults), then the list chip: where the task goes.
+            if (vaults.size > 1) {
+                VaultPickerChip(
+                    vaults = vaults,
+                    selected = vault,
+                    onSelect = { picked ->
+                        if (picked != vault) {
+                            vault = picked
+                            chosenList = null
+                        }
+                    },
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             ListPickerChip(
-                categories = categories,
+                categories = vaultLists,
                 target = target,
                 recognized = firstPass.list != null,
                 chosen = chosenList != null,

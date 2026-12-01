@@ -66,6 +66,7 @@ import androidx.compose.runtime.collectAsState
 import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.ui.components.LocalVaultColors
 import com.isotjs.todosian.ui.components.VaultDot
+import com.isotjs.todosian.ui.components.VaultPickerChip
 import com.isotjs.todosian.ui.components.VaultSwitcher
 import com.isotjs.todosian.ui.components.rememberVaults
 import androidx.compose.runtime.mutableStateOf
@@ -232,7 +233,7 @@ fun HomeScreen(
 
     var showNewCategorySheet by remember { mutableStateOf(false) }
     var showQuickAdd by remember { mutableStateOf(false) }
-    var fullAdd by remember { mutableStateOf<Pair<android.net.Uri?, String>?>(null) }
+    var fullAdd by remember { mutableStateOf<Triple<Uri?, String, Uri?>?>(null) }
     var showSearch by remember { mutableStateOf(false) }
     var previewUri by remember { mutableStateOf<Uri?>(null) }
     var conflictToMerge by remember { mutableStateOf<NoteConflict?>(null) }
@@ -260,15 +261,17 @@ fun HomeScreen(
             onFailed = {
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.quick_add_failed)) }
             },
-            onOpenFullAdd = { uri, text ->
+            onOpenFullAdd = { uri, text, vault ->
                 // All options open right here, over the current view (lists, calendar or daily focus).
-                fullAdd = uri to text
+                fullAdd = Triple(uri, text, vault)
                 showQuickAdd = false
             },
+            initialVault = shownVault,
         )
     }
-    fullAdd?.let { (uri, text) ->
+    fullAdd?.let { (uri, text, vault) ->
         AddTaskSheet(
+            vault = vault,
             categories = uiState.categories,
             settings = settings,
             fileRepository = fileRepository,
@@ -290,6 +293,7 @@ fun HomeScreen(
     val newCategorySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val renameCategorySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     if (showNewCategorySheet) {
+        var newListVault by remember { mutableStateOf(shownVault ?: vaults.firstOrNull { it.isDefault }?.uri) }
         ModalBottomSheet(
             onDismissRequest = {
                 showNewCategorySheet = false
@@ -316,6 +320,10 @@ fun HomeScreen(
                     label = { Text(text = stringResource(R.string.home_new_category_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (vaults.size > 1) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    VaultPickerChip(vaults = vaults, selected = newListVault, onSelect = { newListVault = it })
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     horizontalArrangement = Arrangement.End,
@@ -334,7 +342,7 @@ fun HomeScreen(
                     }
                     TextButton(
                         onClick = {
-                            viewModel.createCategory(newCategoryName)
+                            viewModel.createCategory(newCategoryName, newListVault.takeIf { vaults.size > 1 })
                             scope.launch {
                                 newCategorySheetState.hide()
                                 showNewCategorySheet = false
