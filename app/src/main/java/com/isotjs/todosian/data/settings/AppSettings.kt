@@ -22,15 +22,12 @@ data class AppSettings(
     val doneMarker: String? = null,
     val recurrenceMarker: String? = null,
     val enableSubtasks: Boolean = false,
-    val includeSubfolders: Boolean = false,
     val reminderTimeHour: Int = 19,
     val reminderTimeMinute: Int = 0,
     val reminderRepeat: ReminderRepeat = ReminderRepeat.OFF,
     val folderWatchMode: FolderWatchMode = FolderWatchMode.PERIODIC,
     /** How often every note is read again to find anything the note index missed. */
     val deepCheckMode: DeepCheckMode = DeepCheckMode.DAILY_CHARGING,
-    /** Folders (paths relative to a note folder) whose notes the app leaves out completely. */
-    val excludedFolders: Set<String> = emptySet(),
     /** Home screen: leave out notes without tasks. */
     val hideEmptyNotes: Boolean = true,
     /** What happens to the reminders of a note that was deleted outside the app. */

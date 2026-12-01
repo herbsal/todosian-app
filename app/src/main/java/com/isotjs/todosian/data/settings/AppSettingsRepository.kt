@@ -45,7 +45,6 @@ interface AppSettingsRepository {
 
     fun setEnableSubtasks(enabled: Boolean)
 
-    fun setIncludeSubfolders(enabled: Boolean)
 
     fun setReminderTime(hour: Int, minute: Int)
 
@@ -55,7 +54,6 @@ interface AppSettingsRepository {
 
     fun setDeepCheckMode(mode: DeepCheckMode) {}
 
-    fun setExcludedFolders(folders: Set<String>) {}
 
     fun setHideEmptyNotes(enabled: Boolean) {}
 
@@ -186,10 +184,6 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putBoolean(KEY_SUBTASKS, enabled) }
     }
 
-    override fun setIncludeSubfolders(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_INCLUDE_SUBFOLDERS, enabled) }
-    }
-
     override fun setReminderTime(hour: Int, minute: Int) {
         prefs.edit {
             putInt(KEY_REMINDER_TIME_HOUR, hour)
@@ -207,10 +201,6 @@ class SharedPrefsAppSettingsRepository(
 
     override fun setDeepCheckMode(mode: DeepCheckMode) {
         prefs.edit { putString(KEY_DEEP_CHECK_MODE, mode.name) }
-    }
-
-    override fun setExcludedFolders(folders: Set<String>) {
-        prefs.edit { putStringSet(KEY_EXCLUDED_FOLDERS, folders.map(::normalizeFolderPath).filter { it.isNotEmpty() }.toSet()) }
     }
 
     override fun setHideEmptyNotes(enabled: Boolean) {
@@ -323,7 +313,6 @@ class SharedPrefsAppSettingsRepository(
             doneMarker = prefs.getString(KEY_DONE_MARKER, null)?.takeIf { it.isNotBlank() },
             recurrenceMarker = prefs.getString(KEY_RECURRENCE_MARKER, null)?.takeIf { it.isNotBlank() },
             enableSubtasks = prefs.getBoolean(KEY_SUBTASKS, false),
-            includeSubfolders = prefs.getBoolean(KEY_INCLUDE_SUBFOLDERS, false),
             reminderTimeHour = prefs.getInt(KEY_REMINDER_TIME_HOUR, 19),
             reminderTimeMinute = prefs.getInt(KEY_REMINDER_TIME_MINUTE, 0),
             reminderRepeat = prefs.getString(KEY_REMINDER_REPEAT, null)?.let { raw ->
@@ -335,7 +324,6 @@ class SharedPrefsAppSettingsRepository(
             deepCheckMode = prefs.getString(KEY_DEEP_CHECK_MODE, null)?.let { raw ->
                 runCatching { DeepCheckMode.valueOf(raw) }.getOrNull()
             } ?: DeepCheckMode.DAILY_CHARGING,
-            excludedFolders = prefs.getStringSet(KEY_EXCLUDED_FOLDERS, emptySet()).orEmpty().toSet(),
             hideEmptyNotes = prefs.getBoolean(KEY_HIDE_EMPTY_NOTES, true),
             deletedNoteReminders = prefs.getString(KEY_DELETED_NOTE_REMINDERS, null)?.let { raw ->
                 runCatching { DeletedNoteReminders.valueOf(raw) }.getOrNull()
@@ -385,14 +373,12 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_RECURRENCE_MARKER = "recurrence_marker"
 
         private const val KEY_SUBTASKS = "enable_subtasks"
-        private const val KEY_INCLUDE_SUBFOLDERS = "include_subfolders"
 
         private const val KEY_REMINDER_TIME_HOUR = "reminder_time_hour"
         private const val KEY_REMINDER_TIME_MINUTE = "reminder_time_minute"
         private const val KEY_REMINDER_REPEAT = "reminder_repeat"
         private const val KEY_FOLDER_WATCH_MODE = "folder_watch_mode"
         private const val KEY_DEEP_CHECK_MODE = "deep_check_mode"
-        private const val KEY_EXCLUDED_FOLDERS = "excluded_folders"
         private const val KEY_HIDE_EMPTY_NOTES = "hide_empty_notes"
         private const val KEY_DELETED_NOTE_REMINDERS = "deleted_note_reminders"
         private const val KEY_OBSIDIAN_VAULT_NAME = "obsidian_vault_name"
@@ -408,13 +394,6 @@ class SharedPrefsAppSettingsRepository(
         fun taskIdMode(context: Context): TaskIdMode =
             readTaskIdMode(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
 
-        /**
-         * The excluded folders without waiting for the settings flow; the note index needs them
-         * before anything is read.
-         */
-        fun excludedFolders(context: Context): Set<String> =
-            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getStringSet(KEY_EXCLUDED_FOLDERS, emptySet()).orEmpty().toSet()
         private const val KEY_PROFILE_REMINDERS = "profile_reminders_enabled"
         private const val KEY_TAG_DISPLAY = "tag_display"
         private const val KEY_TAG_RECOGNITION = "tag_recognition"
