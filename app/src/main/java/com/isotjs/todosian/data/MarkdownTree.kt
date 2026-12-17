@@ -185,6 +185,40 @@ internal fun ensureConfigNote(
     return created to true
 }
 
+/**
+ * Finds or creates the note [relativePath] (relative to [treeUri], without `.md`) and any folders
+ * on the way. Existing folders and notes are matched ignoring case. Returns the note and whether
+ * it was created.
+ */
+internal fun ensureNoteAtPath(context: Context, treeUri: Uri, relativePath: String): Pair<Uri, Boolean> {
+    val resolver = context.contentResolver
+    val parts = relativePath.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+    require(parts.isNotEmpty()) { "Empty path" }
+    var parentId = DocumentsContract.getTreeDocumentId(treeUri)
+    parts.dropLast(1).forEach { folderName ->
+        parentId = listChildren(context, treeUri, parentId)
+            .firstOrNull { it.isDirectory && sameName(it.name, folderName) }
+            ?.id
+            ?: DocumentsContract.createDocument(
+                resolver,
+                DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId),
+                DocumentsContract.Document.MIME_TYPE_DIR,
+                folderName,
+            )?.let(DocumentsContract::getDocumentId)
+            ?: throw IllegalStateException("Unable to create folder $folderName")
+    }
+    val fileName = parts.last() + ".md"
+    val existing = listChildren(context, treeUri, parentId).firstOrNull { !it.isDirectory && sameName(it.name, fileName) }
+    if (existing != null) return DocumentsContract.buildDocumentUriUsingTree(treeUri, existing.id) to false
+    val created = DocumentsContract.createDocument(
+        resolver,
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId),
+        "text/markdown",
+        fileName,
+    ) ?: throw IllegalStateException("Unable to create $fileName")
+    return created to true
+}
+
 internal fun listChildren(context: Context, treeUri: Uri, folderId: String): List<DocumentEntry> {
     val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId)
     return context.contentResolver.query(childrenUri, PROJECTION, null, null, null)?.use { cursor ->

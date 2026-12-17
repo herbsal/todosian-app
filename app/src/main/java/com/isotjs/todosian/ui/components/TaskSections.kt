@@ -24,7 +24,8 @@ import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplaySettings
 
 /** A task with the list it belongs to, for views across lists (lists tab, agenda, daily focus). */
-data class TaskItem(val todo: Todo, val listUri: Uri, val listName: String, val vault: Uri? = null)
+/** A task with its list; [listPath] is the list's path inside its [vault], for saved views limited to a folder. */
+data class TaskItem(val todo: Todo, val listUri: Uri, val listName: String, val vault: Uri? = null, val listPath: String = listName)
 
 /** The heading of a section of tasks: a list, a day or an agenda bucket. */
 @Composable

@@ -76,7 +76,7 @@ import java.time.format.TextStyle
 
 private fun Category.shortName(): String = pathInVault.substringAfterLast('/')
 
-private fun Category.item(todo: Todo) = TaskItem(todo, uri, shortName(), vault)
+private fun Category.item(todo: Todo) = TaskItem(todo, uri, shortName(), vault, pathInVault)
 
 /**
  * The first open tasks of a list. In file order (the default) dated ones come first (earliest
@@ -122,7 +122,7 @@ internal fun HomeTaskSections(
             val key = category.uri.toString()
             val definitions = tagDefinitions[category.uri] ?: TagDefinitions.EMPTY
             // With a saved view chosen: only its tasks, all of them, and lists without any are left out.
-            val matching = filter?.let { view -> category.openTodos.filter { it.indentLevel == 0 && view.matches(it.text) } }
+            val matching = filter?.let { view -> category.openTodos.filter { it.indentLevel == 0 && view.matches(it.text, category.vault?.toString(), category.pathInVault) } }
             if (matching != null && matching.isEmpty()) return@forEach
             val collapsed = key in settings.homeCollapsed
             val open = matching?.size ?: (category.todoCount - category.doneCount)
@@ -265,7 +265,7 @@ internal fun CalendarTab(
     val activeView = savedViews.firstOrNull { viewKeyOf(it) == viewKey }
     val tasks = remember(categories, activeView, settings.todoSort, settings.todoSortGroup, tagDefinitions) {
         categories.flatMap { c -> c.openTodos.map { c.item(it) } }
-            .filter { task -> activeView == null || activeView.matches(task.todo.text) }
+            .filter { task -> activeView == null || activeView.matches(task.todo.text, task.vault?.toString(), task.listPath) }
             // Days and agenda buckets keep their date order; tasks of the same day follow the sort button.
             .sortedBy(settings, tagDefinitions)
     }

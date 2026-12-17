@@ -417,15 +417,16 @@ object WidgetRefresher {
         val scopedCategories = if (resolved != null) listOf(resolved) else categories
         val taskItems = scopedCategories.flatMap { category ->
             // The tasks come with the lists (from the note index), no second read per note.
-            category.todos.map { todo ->
-                WidgetTaskItem(
-                    categoryUri = category.uri.toString(),
-                    categoryName = category.displayName,
-                    todo = todo,
-                )
-            }
+            category.todos
+                .filter { todo -> view == null || view.matches(todo.text, category.vault?.toString(), category.pathInVault) }
+                .map { todo ->
+                    WidgetTaskItem(
+                        categoryUri = category.uri.toString(),
+                        categoryName = category.displayName,
+                        todo = todo,
+                    )
+                }
         }
-            .filter { item -> view == null || view.matches(item.todo.text) }
         val activeTasks = taskItems.filter { !it.todo.isDone }
         val completedTasks = taskItems.filter { it.todo.isDone }
         Log.d(

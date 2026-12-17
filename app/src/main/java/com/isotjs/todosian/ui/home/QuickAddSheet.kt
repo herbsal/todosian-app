@@ -86,6 +86,10 @@ import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TagDefinitions
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import com.isotjs.todosian.data.VaultSettings
+import com.isotjs.todosian.utils.QuickListPattern
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.collectAsState
 import com.isotjs.todosian.ui.components.TaskRecognition
 import com.isotjs.todosian.ui.components.protectedWords
 import java.time.LocalDateTime
@@ -115,9 +119,10 @@ internal fun QuickAddSheet(
     onFailed: () -> Unit,
     onOpenFullAdd: (listUri: Uri?, text: String, vault: Uri?) -> Unit,
     initialVault: Uri? = null,
+    initialText: String = "",
 ) {
     // The words in the field; tags of the tag note show as chips below it.
-    val draft = remember { TaskDraft("") }
+    val draft = remember { TaskDraft(initialText) }
     val text = draft.text
     // Typed words are not dropped by a swipe, a tap beside the sheet or Back: first ask.
     var askDiscard by remember { mutableStateOf(false) }
@@ -173,7 +178,20 @@ internal fun QuickAddSheet(
             ignoredTags = ignoredTags,
         )
     }
-    val target: Category? = chosenList ?: firstPass.list?.let { byName[it.name] } ?: defaultList ?: inbox
+    // The vault's quick-capture list (e.g. this month's), created when the first task is saved.
+    val vaultSettings = VaultSettings.get(LocalContext.current)
+    val quickVault = vault ?: vaults.firstOrNull { it.isDefault }?.uri
+    val vaultSettingsVersion by vaultSettings.version.collectAsState()
+    val quickPath = remember(quickVault, vaultSettingsVersion) {
+        quickVault?.let { vaultSettings.quickListPattern(it) }?.let { QuickListPattern.resolve(it, LocalDate.now()) }
+    }
+    val quickList = remember(vaultLists, quickPath, quickVault) {
+        quickPath?.let { path -> vaultLists.firstOrNull { it.vault == quickVault && it.pathInVault.equals(path, ignoreCase = true) } }
+    }
+    val chosenOrNamed: Category? = chosenList ?: firstPass.list?.let { byName[it.name] }
+    // A quick list that does not exist yet: no list to show, but its path to create on saving.
+    val pendingQuickPath = quickPath.takeIf { chosenOrNamed == null && quickList == null }
+    val target: Category? = chosenOrNamed ?: quickList ?: (if (pendingQuickPath != null) null else defaultList ?: inbox)
     val loadedDefinitions by produceState(fileRepository.cachedTagDefinitions(target?.uri) ?: TagDefinitions.EMPTY, target?.uri) {
         value = fileRepository.getTagDefinitions(target?.uri)
     }
@@ -216,8 +234,14 @@ internal fun QuickAddSheet(
                 tasksPlugin = tasksPlugin,
                 markers = markers,
             )
-            val targetUri: Uri? = target?.uri ?: createInbox(fileRepository, vault.takeIf { vaults.size > 1 })
-            val listName = target?.pathInVault?.substringAfterLast('/') ?: INBOX_NAME
+            val pendingPath = pendingQuickPath
+            val targetUri: Uri? = target?.uri
+                ?: if (pendingPath != null && quickVault != null) {
+                    fileRepository.ensureNote(quickVault, pendingPath).getOrNull()
+                } else {
+                    createInbox(fileRepository, vault.takeIf { vaults.size > 1 })
+                }
+            val listName = target?.pathInVault?.substringAfterLast('/') ?: pendingPath?.substringAfterLast('/') ?: INBOX_NAME
             val written = targetUri != null && taskText.isNotBlank() && fileRepository.updateLines(targetUri) { lines ->
                 MarkdownParser.addTodo(
                     lines = lines,
@@ -372,6 +396,7 @@ internal fun QuickAddSheet(
             ListPickerChip(
                 categories = vaultLists,
                 target = target,
+                fallbackLabel = pendingQuickPath?.substringAfterLast('/'),
                 recognized = firstPass.list != null,
                 chosen = chosenList != null,
                 onChoose = { chosenList = it },
