@@ -79,8 +79,11 @@ object TagDefinitionParser {
 
     fun parse(lines: List<String>): TagDefinitions = parseNote(lines).definitions
 
-    /** Reads the note with the line of every heading and keyword, and the lines it did not understand. */
-    fun parseNote(lines: List<String>): TagNote {
+    /**
+     * Reads the note with the line of every heading and keyword, and the lines it did not understand.
+     * With [folderTokens] (the views note) `folder "Path"` counts too, so a line may have no tag.
+     */
+    fun parseNote(lines: List<String>, folderTokens: Boolean = false): TagNote {
         val groups = mutableListOf<TagNoteGroup>()
         val problems = mutableListOf<NoteProblem>()
         var currentName: String? = null
@@ -116,18 +119,22 @@ object TagDefinitionParser {
             if (item.startsWith("[")) return@forEachIndexed // a task, not a keyword
             val colon = item.indexOf(':')
             val labelPart = if (colon >= 0) item.substring(0, colon).trim() else ""
-            val rest = if (colon >= 0) item.substring(colon + 1) else item
+            val fullRest = if (colon >= 0) item.substring(colon + 1) else item
+            val hasFolder = folderTokens && SavedViews.foldersOf(fullRest).isNotEmpty()
+            val rest = if (folderTokens) SavedViews.folderTokenRegex.replace(fullRest, " ") else fullRest
             val words = TagWords.clean(wordRegex.findAll(rest).map { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty() }.toList())
             val tagPart = wordRegex.replace(rest, " ")
             val tags = tagRegex.findAll(tagPart).map { "#" + it.groupValues[1].trimEnd('/') }.distinctBy { it.lowercase() }.toList()
-            if (tags.isEmpty()) {
+            if (tags.isEmpty() && !hasFolder) {
                 problems.add(NoteProblem(index, raw, NoteProblemKind.NO_TAG))
                 return@forEachIndexed
             }
             if (tagRegex.replace(tagPart, "").replace(separatorRegex, "").isNotEmpty()) {
                 problems.add(NoteProblem(index, raw, NoteProblemKind.UNKNOWN_TEXT))
             }
-            val label = labelPart.takeIf { it.isNotEmpty() && !it.startsWith("#") } ?: tags.first().removePrefix("#")
+            val label = labelPart.takeIf { it.isNotEmpty() && !it.startsWith("#") }
+                ?: tags.firstOrNull()?.removePrefix("#")
+                ?: SavedViews.foldersOf(fullRest).first().substringAfterLast('/')
             currentTerms.add(TagNoteTerm(TagTerm(label, tags, words), index))
         }
         flush()

@@ -88,10 +88,11 @@ internal fun ListPickerChip(
     chosen: Boolean,
     onChoose: (Category) -> Unit,
     onIgnore: () -> Unit,
+    fallbackLabel: String? = null,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Box {
-        val label = target?.pathInVault?.substringAfterLast('/') ?: INBOX_LIST_NAME
+        val label = target?.pathInVault?.substringAfterLast('/') ?: fallbackLabel ?: INBOX_LIST_NAME
         RemovableChip(
             label = stringResource(R.string.quick_add_list_chip, label),
             onRemove = null,

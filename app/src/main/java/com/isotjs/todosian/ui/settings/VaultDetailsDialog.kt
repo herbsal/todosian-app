@@ -50,6 +50,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.ui.components.VaultDot
+import com.isotjs.todosian.utils.QuickListPattern
+import java.time.LocalDate
 
 /**
  * Everything about one vault on one page: name, color, Obsidian name, default, which notes are
@@ -74,6 +76,7 @@ internal fun VaultDetailsDialog(
     }
     var editName by remember { mutableStateOf(false) }
     var editObsidianName by remember { mutableStateOf(false) }
+    var editQuickList by remember { mutableStateOf(false) }
     var showContent by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
 
@@ -145,6 +148,11 @@ internal fun VaultDetailsDialog(
                             )
                         },
                     )
+                    DetailRow(
+                        title = stringResource(R.string.vault_quick_list),
+                        subtitle = vaultSettings.quickListPattern(folder) ?: stringResource(R.string.vault_quick_list_none),
+                        onClick = { editQuickList = true },
+                    )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     DetailRow(
                         title = stringResource(R.string.vault_content),
@@ -185,6 +193,13 @@ internal fun VaultDetailsDialog(
             placeholder = vault.folderName,
             onSave = { vaultSettings.setObsidianName(folder, it) },
             onDismiss = { editObsidianName = false },
+        )
+    }
+    if (editQuickList) {
+        QuickListDialog(
+            current = vaultSettings.quickListPattern(folder).orEmpty(),
+            onSave = { vaultSettings.setQuickListPattern(folder, it) },
+            onDismiss = { editQuickList = false },
         )
     }
     if (showContent) {
@@ -263,6 +278,59 @@ private fun VaultTextDialog(
                 onSave(text.trim())
                 onDismiss()
             }) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** The quick-capture list of a vault: a path with date placeholders and, below it, the list it gives today. */
+@Composable
+private fun QuickListDialog(
+    current: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf(current) }
+    val today = remember { LocalDate.now() }
+    val blank = text.isBlank()
+    val resolved = if (blank) null else QuickListPattern.resolve(text, today)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.vault_quick_list)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.vault_quick_list_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    isError = !blank && resolved == null,
+                    placeholder = { Text(stringResource(R.string.vault_quick_list_placeholder)) },
+                    supportingText = {
+                        Text(
+                            when {
+                                blank -> stringResource(R.string.vault_quick_list_none)
+                                resolved == null -> stringResource(R.string.vault_quick_list_invalid)
+                                else -> stringResource(R.string.vault_quick_list_preview, "$resolved.md")
+                            },
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = blank || resolved != null,
+                onClick = {
+                    onSave(text.trim())
+                    onDismiss()
+                },
+            ) { Text(stringResource(R.string.action_ok)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )

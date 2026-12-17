@@ -159,6 +159,9 @@ interface FileRepository {
      */
     suspend fun createCategoryByName(name: String): Result<Uri>
 
+    /** Finds or creates the note [relativePath] (without `.md`, folders included) in the vault [folderUri]. */
+    suspend fun ensureNote(folderUri: Uri, relativePath: String): Result<Uri> = Result.failure(UnsupportedOperationException())
+
     suspend fun renameCategory(categoryUri: Uri, newName: String): Result<Unit>
 
     suspend fun deleteCategory(categoryUri: Uri): Result<Unit>
@@ -553,6 +556,19 @@ class SafFileRepository(
         }
         val (folderUri, fileName) = splitFolderPrefix(name.trim(), extras) ?: (mainFolder to name)
         return createCategory(folderUri, fileName)
+    }
+
+    override suspend fun ensureNote(folderUri: Uri, relativePath: String): Result<Uri> {
+        if (allFolderUris().none { it == folderUri }) return foreignUriError()
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                fileMutex.withLock {
+                    val (uri, created) = ensureNoteAtPath(appContext, folderUri, relativePath)
+                    if (created) scheduleWidgetUpdate()
+                    uri
+                }
+            }
+        }
     }
 
     override suspend fun createCategory(folderUri: Uri, name: String): Result<Uri> {

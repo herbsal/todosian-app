@@ -18,15 +18,17 @@ import com.isotjs.todosian.ui.components.LocalVaultColors
 import com.isotjs.todosian.ui.components.rememberVaults
 import com.isotjs.todosian.ui.components.vaultColorsOf
 import androidx.compose.runtime.CompositionLocalProvider
+import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.settings.ThemeMode
 import com.isotjs.todosian.utils.SharedText
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Request to open the add-task flow; [categoryUri] non-null routes straight into that note.
- * [text] pre-fills the new task, e.g. text shared from another app.
+ * [text] pre-fills the new task, e.g. text shared from another app. [quick] opens ⚡ quick capture
+ * instead, which puts the task into the vault's quick-capture list.
  */
-data class AddTaskRequest(val tick: Long, val categoryUri: String?, val text: String? = null)
+data class AddTaskRequest(val tick: Long, val categoryUri: String?, val text: String? = null, val quick: Boolean = false)
 
 class MainActivity : ComponentActivity() {
 
@@ -97,14 +99,16 @@ class MainActivity : ComponentActivity() {
         val wantsGlobalAdd = intent.getBooleanExtra(EXTRA_OPEN_ADD_TASK, false) || sharedText != null
         val app = application as TodosianApplication
         val fileRepository = app.fileRepository
-        val categoryUri = (
-            intent.getStringExtra(EXTRA_OPEN_ADD_TASK_CATEGORY)?.takeIf { it.isNotBlank() }?.toUri()
-                ?: app.preferencesManager.getDefaultAddTaskFileUri()?.takeIf { wantsGlobalAdd }
-            )
+        val boundCategory = intent.getStringExtra(EXTRA_OPEN_ADD_TASK_CATEGORY)?.takeIf { it.isNotBlank() }?.toUri()
+        // A vault with a quick-capture list gets the task there, through ⚡ quick capture.
+        val vaultSettings = VaultSettings.get(this)
+        val quickVault = vaultSettings.selectedVault() ?: vaultSettings.vaults().firstOrNull { it.isDefault }?.uri
+        val quick = wantsGlobalAdd && boundCategory == null && quickVault?.let { vaultSettings.quickListPattern(it) } != null
+        val categoryUri = (boundCategory ?: app.preferencesManager.getDefaultAddTaskFileUri()?.takeIf { wantsGlobalAdd && !quick })
             ?.takeIf { fileRepository.isCategoryUri(it) }
             ?.toString()
         if (wantsGlobalAdd || categoryUri != null) {
-            addTaskSignal.value = AddTaskRequest(addTaskSignal.value.tick + 1L, categoryUri, sharedText)
+            addTaskSignal.value = AddTaskRequest(addTaskSignal.value.tick + 1L, categoryUri, sharedText, quick)
             intent.removeExtra(EXTRA_OPEN_ADD_TASK)
             intent.removeExtra(EXTRA_OPEN_ADD_TASK_CATEGORY)
         }
