@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.core.content.edit
 import com.isotjs.todosian.data.settings.isInExcludedFolder
 import com.isotjs.todosian.data.settings.normalizeFolderPath
+import com.isotjs.todosian.utils.QuickListPattern
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -116,6 +117,17 @@ class VaultSettings private constructor(context: Context) {
     /** The vault name Obsidian knows this folder by; null means the folder's name. */
     fun obsidianName(folder: Uri): String? = prefs.getString(KEY_OBSIDIAN + folder, null)?.takeIf { it.isNotBlank() }
 
+    /**
+     * Where ⚡ quick capture and the widget put new tasks in this vault: a path with date
+     * placeholders (see [com.isotjs.todosian.utils.QuickListPattern]); null when not set.
+     */
+    fun quickListPattern(folder: Uri): String? = prefs.getString(KEY_QUICK_LIST + folder, null)?.takeIf { it.isNotBlank() }
+
+    fun setQuickListPattern(folder: Uri, pattern: String) = change {
+        val normalized = QuickListPattern.normalize(pattern)
+        if (normalized.isEmpty()) remove(KEY_QUICK_LIST + folder) else putString(KEY_QUICK_LIST + folder, normalized)
+    }
+
     fun setObsidianName(folder: Uri, name: String) = change {
         if (name.isBlank()) remove(KEY_OBSIDIAN + folder) else putString(KEY_OBSIDIAN + folder, name.trim())
     }
@@ -155,7 +167,7 @@ class VaultSettings private constructor(context: Context) {
     }
 
     private fun forgetSettings(folder: Uri) = change {
-        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN)
+        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST)
             .forEach { remove(it + folder) }
     }
 
@@ -205,6 +217,7 @@ class VaultSettings private constructor(context: Context) {
         private const val KEY_SELECTED = "selected_vault"
         private const val KEY_COLOR = "color|"
         private const val KEY_OBSIDIAN = "obsidian|"
+        private const val KEY_QUICK_LIST = "quick_list|"
         private const val KEY_SUBFOLDERS = "subfolders|"
         private const val KEY_EXCLUDED = "excluded|"
         private const val KEY_HIDE_TEMPLATES = "hide_templates|"

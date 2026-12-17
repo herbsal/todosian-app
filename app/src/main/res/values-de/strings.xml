@@ -416,6 +416,9 @@
     <string name="keyword_editor_view_title_add">Neue Schnellansicht</string>
     <string name="keyword_editor_view_all">Alle diese Tags</string>
     <string name="keyword_editor_view_or">ODER</string>
+    <string name="keyword_editor_view_folder">Ordner (optional)</string>
+    <string name="keyword_editor_view_folder_hint">Nur Listen in diesem Ordner und darunter, z. B. Notizen/Schnell. Mehrere mit Komma trennen.</string>
+    <string name="keyword_editor_view_folder_word">Ordner</string>
     <string name="keyword_editor_view_add_or">Oder …</string>
     <string name="keyword_editor_view_remove_or">Diese Möglichkeit entfernen</string>
     <string name="keyword_editor_view_choice_hint">Tippe Tags an, um sie auszuwählen; eine Aufgabe braucht alle ausgewählten Tags. „Oder …“ fügt eine weitere Auswahl hinzu, die allein schon reicht.</string>
@@ -761,6 +764,12 @@
     <string name="vault_color_option">Farbe %1$d</string>
     <string name="vault_default">Als Standard verwenden</string>
     <string name="vault_default_subtitle">Neue Aufgaben landen hier, wenn kein anderer Vault gewählt ist.</string>
+    <string name="vault_quick_list">Liste für Schnell-Erfassen</string>
+    <string name="vault_quick_list_none">Nicht gesetzt: Schnell-Erfassen nutzt die Inbox.</string>
+    <string name="vault_quick_list_hint">⚡ Schnell-Erfassen und das Widget legen neue Aufgaben in diese Liste. Platzhalter in geschweiften Klammern: {JJJJ} Jahr, {JJ} kurzes Jahr, {MM} Monat, auch kombiniert wie {JJJJ_MM}. Fehlt die Liste oder ein Ordner, wird sie beim ersten Speichern angelegt. Leer lassen, um die Inbox zu nutzen.</string>
+    <string name="vault_quick_list_placeholder">Notizen/{JJJJ}/{JJJJ_MM} schnelle Notizen</string>
+    <string name="vault_quick_list_preview">Dieser Monat: %1$s</string>
+    <string name="vault_quick_list_invalid">Unbekannter Platzhalter oder ungültiger Pfad</string>
     <string name="vault_folder">Ordner</string>
     <string name="vault_remove">Vault entfernen</string>
     <string name="vault_remove_subtitle">Die Dateien bleiben, wo sie sind.</string>

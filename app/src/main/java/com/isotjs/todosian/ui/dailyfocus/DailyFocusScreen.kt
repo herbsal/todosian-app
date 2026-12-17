@@ -170,7 +170,7 @@ fun DailyFocusScreen(
         when {
             !isView -> vaultTasks
             view == null -> emptyList()
-            else -> vaultTasks.filter { view.matches(it.todo.text) }
+            else -> vaultTasks.filter { view.matches(it.todo.text, it.vault?.toString(), it.listName) }
         }
     }
     val tagDisplay = remember(settings.tagDisplay) { TagDisplaySettings.decode(settings.tagDisplay) }
@@ -436,7 +436,7 @@ fun DailyFocusScreen(
                         vaultColor = first.vault?.let { LocalVaultColors.current[it] },
                     )
                 }
-                val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.listName, it.vault) }
+                val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.listName, it.vault, it.listName) }
                 groupedTaskRows(
                     section = "focus",
                     items = byItem.keys.toList(),
