@@ -316,7 +316,14 @@ object WidgetRefresher {
                             ?: savedViews.firstOrNull { it.name.equals(selection.viewName, ignoreCase = true) }
                     },
                     showCompleted = showCompletedFlags[index],
-                    focusTitle = context.getString(R.string.home_daily_focus_title),
+                    // "Tagesfokus · Heute", so the widget says which part of the daily focus it shows.
+                    focusTitle = selections[index].focusMode?.let { mode ->
+                        context.getString(
+                            R.string.widget_title_focus,
+                            context.getString(R.string.home_daily_focus_title),
+                            context.getString(focusModeTitle(mode)),
+                        )
+                    } ?: context.getString(R.string.home_daily_focus_title),
                 ).let { built ->
                     if (vault == null || vaults.size < 2) return@let built
                     val content = built.title ?: context.getString(R.string.widget_title_all_lists)
@@ -346,6 +353,12 @@ object WidgetRefresher {
             TodosianWidget().updateAll(context)
             Log.d(TAG, "Widget refresh completed: widgets=${glanceIds.size}")
         }
+    }
+
+    private fun focusModeTitle(mode: DailyFocusMode): Int = when (mode) {
+        DailyFocusMode.TODAY -> R.string.settings_daily_focus_mode_today
+        DailyFocusMode.OVERDUE -> R.string.settings_daily_focus_mode_overdue
+        DailyFocusMode.TODAY_AND_OVERDUE -> R.string.settings_daily_focus_mode_today_overdue
     }
 
     /** True once a snapshot has been written for [id] (used for freshly placed widgets). */
