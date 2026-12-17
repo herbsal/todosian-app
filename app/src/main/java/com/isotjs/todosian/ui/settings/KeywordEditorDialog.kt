@@ -106,7 +106,13 @@ private sealed interface EditorPrompt {
     data class Term(val note: TagNote, val group: TagNoteGroup?, val term: TagNoteTerm?, val initial: TagTerm? = null) : EditorPrompt
 
     /** A saved view: its name and alternatives, each a set of tags that must all apply. */
-    data class View(val note: TagNote, val entry: TagNoteTerm?, val name: String, val alternatives: List<List<String>>) : EditorPrompt
+    data class View(
+        val note: TagNote,
+        val entry: TagNoteTerm?,
+        val name: String,
+        val alternatives: List<List<String>>,
+        val folders: List<String> = emptyList(),
+    ) : EditorPrompt
     data object NewProfile : EditorPrompt
     data object AddKeyword : EditorPrompt
     data class AddRule(val note: ProfileNote, val keyword: ProfileNoteKeyword) : EditorPrompt
@@ -131,6 +137,7 @@ internal fun KeywordEditorDialog(
     val noteChanged = stringResource(R.string.keyword_editor_note_changed)
     val noteTitle = stringResource(R.string.keyword_editor_note_title)
     val viewsTitle = stringResource(R.string.keyword_editor_views)
+    val folderWord = stringResource(R.string.keyword_editor_view_folder_word)
     val german = LocalConfiguration.current.locales[0].language == "de"
     val resources = LocalResources.current
     /** "Name (Kopie)" for a duplicate. */
@@ -155,7 +162,7 @@ internal fun KeywordEditorDialog(
     var showHelp by remember { mutableStateOf(false) }
 
     val tagNote = remember(tagLines) { tagLines?.let { TagDefinitionParser.parseNote(it) } }
-    val viewNote = remember(viewLines) { TagDefinitionParser.parseNote(viewLines) }
+    val viewNote = remember(viewLines) { TagDefinitionParser.parseNote(viewLines, folderTokens = true) }
     val profileNote = remember(profileName, profileLines) {
         profileName?.let { ReminderProfileParser.parseNote(it, profileLines) }
     }
@@ -328,6 +335,7 @@ internal fun KeywordEditorDialog(
                                     entry = entry,
                                     name = entry?.term?.label.orEmpty(),
                                     alternatives = entry?.let { SavedViews.alternativesOf(viewNote.lines[it.line]) }.orEmpty(),
+                                    folders = entry?.let { SavedViews.foldersOf(viewNote.lines[it.line]) }.orEmpty(),
                                 )
                             },
                         )
@@ -426,11 +434,12 @@ internal fun KeywordEditorDialog(
                 isNew = current.entry == null,
                 initialName = current.name,
                 initialAlternatives = current.alternatives,
+                initialFolders = current.folders,
                 definitions = definitions,
                 onDismiss = { prompt = null },
-                onConfirm = { name, alternatives ->
+                onConfirm = { name, alternatives, viewFolders ->
                     prompt = null
-                    val line = SavedViews.line(name, alternatives)
+                    val line = SavedViews.line(name, alternatives, viewFolders, folderWord)
                     val entry = current.entry
                     if (entry == null) {
                         editViews { TagNoteEdits.addLine(it, current.note, current.note.editableGroups.lastOrNull(), line) }
@@ -445,7 +454,9 @@ internal fun KeywordEditorDialog(
                     }
                 },
                 onDuplicate = current.entry?.let {
-                    { name, alternatives -> prompt = current.copy(entry = null, name = copyName(name), alternatives = alternatives) }
+                    { name, alternatives, viewFolders ->
+                        prompt = current.copy(entry = null, name = copyName(name), alternatives = alternatives, folders = viewFolders)
+                    }
                 },
             )
         }
@@ -1012,13 +1023,17 @@ private fun ViewPrompt(
     isNew: Boolean,
     initialName: String,
     initialAlternatives: List<List<String>>,
+    initialFolders: List<String>,
     definitions: TagDefinitions,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, alternatives: List<List<String>>) -> Unit,
+    onConfirm: (name: String, alternatives: List<List<String>>, folders: List<String>) -> Unit,
     onDelete: (() -> Unit)?,
-    onDuplicate: ((name: String, alternatives: List<List<String>>) -> Unit)?,
+    onDuplicate: ((name: String, alternatives: List<List<String>>, folders: List<String>) -> Unit)?,
 ) {
     var name by remember { mutableStateOf(initialName) }
+    // Folders of the view, comma-separated: only lists below them count.
+    var folderText by remember { mutableStateOf(initialFolders.joinToString(", ")) }
+    val folders = folderText.split(',').map { SavedViews.normalizeFolder(it) }.filter { it.isNotEmpty() }
     var alternatives by remember { mutableStateOf(initialAlternatives.ifEmpty { listOf(emptyList()) }) }
     val groups = definitions.groups.filter { it.terms.isNotEmpty() }
     val filled = alternatives.filter { it.isNotEmpty() }
@@ -1044,6 +1059,14 @@ private fun ViewPrompt(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.keyword_editor_keyword_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = folderText,
+                    onValueChange = { folderText = it },
+                    label = { Text(stringResource(R.string.keyword_editor_view_folder)) },
+                    supportingText = { Text(stringResource(R.string.keyword_editor_view_folder_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1119,14 +1142,14 @@ private fun ViewPrompt(
         },
         confirmButton = {
             TextButton(
-                enabled = name.replace(":", "").isNotBlank() && filled.isNotEmpty(),
-                onClick = { onConfirm(name.trim(), filled) },
+                enabled = name.replace(":", "").isNotBlank() && (filled.isNotEmpty() || folders.isNotEmpty()),
+                onClick = { onConfirm(name.trim(), filled, folders) },
             ) { Text(text = stringResource(R.string.action_ok)) }
         },
         dismissButton = {
             PromptButtons(
                 onDelete = onDelete,
-                onDuplicate = onDuplicate?.let { duplicate -> { duplicate(name.trim(), filled) } },
+                onDuplicate = onDuplicate?.let { duplicate -> { duplicate(name.trim(), filled, folders) } },
                 onDismiss = onDismiss,
             )
         },

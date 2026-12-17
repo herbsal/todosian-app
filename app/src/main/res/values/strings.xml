@@ -416,6 +416,9 @@
     <string name="keyword_editor_view_title_add">New quick view</string>
     <string name="keyword_editor_view_all">All of these tags</string>
     <string name="keyword_editor_view_or">OR</string>
+    <string name="keyword_editor_view_folder">Folder (optional)</string>
+    <string name="keyword_editor_view_folder_hint">Only lists in this folder and below, e.g. Notes/Quick. Separate several with commas.</string>
+    <string name="keyword_editor_view_folder_word">folder</string>
     <string name="keyword_editor_view_add_or">Or …</string>
     <string name="keyword_editor_view_remove_or">Remove this alternative</string>
     <string name="keyword_editor_view_choice_hint">Tap tags to select them; a task needs all selected tags. “Or …” adds another set of tags that is enough on its own.</string>
@@ -761,6 +764,12 @@
     <string name="vault_color_option">Color %1$d</string>
     <string name="vault_default">Use as default</string>
     <string name="vault_default_subtitle">New tasks go here when no other vault is chosen.</string>
+    <string name="vault_quick_list">List for quick capture</string>
+    <string name="vault_quick_list_none">Not set: quick capture uses the Inbox.</string>
+    <string name="vault_quick_list_hint">⚡ Quick capture and the widget put new tasks into this list. Placeholders in braces: {YYYY} year, {YY} short year, {MM} month, also combined like {YYYY_MM}. A missing list or folder is created when the first task is saved. Leave empty to use the Inbox.</string>
+    <string name="vault_quick_list_placeholder">Notes/{YYYY}/{YYYY_MM} quick notes</string>
+    <string name="vault_quick_list_preview">This month: %1$s</string>
+    <string name="vault_quick_list_invalid">Unknown placeholder or invalid path</string>
     <string name="vault_folder">Folder</string>
     <string name="vault_remove">Remove vault</string>
     <string name="vault_remove_subtitle">The files stay where they are.</string>

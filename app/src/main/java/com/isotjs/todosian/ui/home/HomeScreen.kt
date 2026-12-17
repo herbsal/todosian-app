@@ -87,7 +87,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import com.isotjs.todosian.BuildConfig
+import com.isotjs.todosian.AddTaskRequest
 import com.isotjs.todosian.R
+import java.time.LocalDate
+import com.isotjs.todosian.utils.QuickListPattern
 import com.isotjs.todosian.ui.components.AddTaskSheet
 import com.isotjs.todosian.ui.components.UndoSnackbarEffect
 import com.isotjs.todosian.ui.components.rememberTagDefinitions
@@ -146,6 +149,7 @@ fun HomeScreen(
     refreshSignal: Long,
     onRequireOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
+    quickAddRequest: AddTaskRequest? = null,
 ) {
     val viewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(fileRepository, appSettingsRepository),
@@ -228,11 +232,31 @@ fun HomeScreen(
     val visibleCategories = remember(uiState.categories, shownVault) {
         uiState.categories.filter { shownVault == null || it.vault == null || it.vault == shownVault }
     }
+    // The list overview leaves out past quick-capture lists (e.g. last month's) once all their tasks are done.
+    val vaultSettingsVersion by vaultSettings.version.collectAsState()
+    val overviewCategories = remember(visibleCategories, vaultSettingsVersion) {
+        val today = LocalDate.now()
+        val patterns = visibleCategories.mapNotNull { it.vault }.distinct().associateWith { vaultSettings.quickListPattern(it) }
+        visibleCategories.filterNot { category ->
+            QuickListPattern.isFinishedPastList(patterns[category.vault], category.pathInVault, category.openTodos.isNotEmpty(), today)
+        }
+    }
     val listUris = remember(uiState.categories) { uiState.categories.map { it.uri } }
     val tagDefinitionsByList = rememberTagDefinitions(fileRepository, listUris)
 
     var showNewCategorySheet by remember { mutableStateOf(false) }
     var showQuickAdd by remember { mutableStateOf(false) }
+    var quickAddText by remember { mutableStateOf("") }
+    // A widget tap or shared text asks for ⚡ quick capture; each request opens it once.
+    var handledQuickAdd by rememberSaveable { mutableStateOf(0L) }
+    LaunchedEffect(quickAddRequest?.tick) {
+        val request = quickAddRequest ?: return@LaunchedEffect
+        if (request.tick > handledQuickAdd) {
+            handledQuickAdd = request.tick
+            quickAddText = request.text.orEmpty()
+            showQuickAdd = true
+        }
+    }
     var fullAdd by remember { mutableStateOf<Triple<Uri?, String, Uri?>?>(null) }
     var showSearch by remember { mutableStateOf(false) }
     var previewUri by remember { mutableStateOf<Uri?>(null) }
@@ -252,9 +276,13 @@ fun HomeScreen(
             fileRepository = fileRepository,
             appSettingsRepository = appSettingsRepository,
             preferencesManager = preferencesManager,
-            onDismiss = { showQuickAdd = false },
+            onDismiss = {
+                showQuickAdd = false
+                quickAddText = ""
+            },
             onSaved = { listName ->
                 showQuickAdd = false
+                quickAddText = ""
                 viewModel.refresh(showLoading = false)
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.quick_add_saved, listName)) }
             },
@@ -265,8 +293,10 @@ fun HomeScreen(
                 // All options open right here, over the current view (lists, calendar or daily focus).
                 fullAdd = Triple(uri, text, vault)
                 showQuickAdd = false
+                quickAddText = ""
             },
             initialVault = shownVault,
+            initialText = quickAddText,
         )
     }
     fullAdd?.let { (uri, text, vault) ->
@@ -682,10 +712,10 @@ fun HomeScreen(
             )
             return@Scaffold
         }
-        val categories = remember(visibleCategories, settings.categorySort, vaults) {
+        val categories = remember(overviewCategories, settings.categorySort, vaults) {
             val sorted = when (settings.categorySort) {
-                CategorySort.A_Z -> visibleCategories.sortedBy { it.pathInVault.lowercase() }
-                CategorySort.MOST_REMAINING -> visibleCategories.sortedByDescending { it.todoCount - it.doneCount }
+                CategorySort.A_Z -> overviewCategories.sortedBy { it.pathInVault.lowercase() }
+                CategorySort.MOST_REMAINING -> overviewCategories.sortedByDescending { it.todoCount - it.doneCount }
             }
             // With all vaults shown, the lists of one vault stay together, in the vaults' order.
             val order = vaults.withIndex().associate { (index, vault) -> vault.uri to index }

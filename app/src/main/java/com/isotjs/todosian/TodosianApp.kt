@@ -43,6 +43,7 @@ fun TodosianApp(
         val categoryUri = addTaskRequest.categoryUri
         when {
             fileRepository.getFolderUri() == null -> Routes.Onboarding
+            addTaskRequest.tick > 0L && addTaskRequest.quick -> Routes.Home
             addTaskRequest.tick > 0L && categoryUri != null ->
                 Routes.category(categoryUri.toUri(), addTodo = true, text = addTaskRequest.text)
             addTaskRequest.tick > 0L -> Routes.addTask(addTaskRequest.text)
@@ -57,6 +58,15 @@ fun TodosianApp(
             // Shared text always opens a fresh sheet, even if that screen is already showing.
             val shared = request.text != null
             when {
+                // ⚡ Quick capture opens on the home screen.
+                request.quick && destination != Routes.Home ->
+                    navController.navigate(Routes.Home) {
+                        popUpTo(Routes.Home) { inclusive = true }
+                        launchSingleTop = true
+                    }
+
+                request.quick -> Unit
+
                 request.categoryUri != null && (shared || destination != Routes.Category) ->
                     navController.navigate(
                         Routes.category(request.categoryUri.toUri(), addTodo = true, text = request.text),
@@ -140,6 +150,7 @@ fun TodosianApp(
                     navController.navigate(Routes.Settings)
                 },
                 refreshSignal = refreshSignal,
+                quickAddRequest = addTaskRequest.takeIf { it.quick },
                 onRequireOnboarding = {
                     navController.navigate(Routes.Onboarding) {
                         popUpTo(Routes.Home) { inclusive = true }
