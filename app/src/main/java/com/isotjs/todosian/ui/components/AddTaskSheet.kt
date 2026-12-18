@@ -1,6 +1,20 @@
 package com.isotjs.todosian.ui.components
 
 import android.net.Uri
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import com.isotjs.todosian.data.VaultSettings
+import com.isotjs.todosian.utils.QuickListPattern
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,10 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -77,55 +88,11 @@ internal suspend fun createInbox(fileRepository: FileRepository, vault: Uri?): U
     }
 
 /**
- * The list chip of a new task: where it goes. Tapping it picks another list; with a list named
- * in the words ([recognized]) or chosen ([chosen]), the menu also offers to ignore that.
- */
-@Composable
-internal fun ListPickerChip(
-    categories: List<Category>,
-    target: Category?,
-    recognized: Boolean,
-    chosen: Boolean,
-    onChoose: (Category) -> Unit,
-    onIgnore: () -> Unit,
-    fallbackLabel: String? = null,
-) {
-    var showMenu by remember { mutableStateOf(false) }
-    Box {
-        val label = target?.pathInVault?.substringAfterLast('/') ?: fallbackLabel ?: INBOX_LIST_NAME
-        RemovableChip(
-            label = stringResource(R.string.quick_add_list_chip, label),
-            onRemove = null,
-            onClick = { showMenu = true },
-        )
-        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-            if (recognized || chosen) {
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.quick_add_list_not_recognized)) },
-                    onClick = {
-                        onIgnore()
-                        showMenu = false
-                    },
-                )
-            }
-            categories.forEach { category ->
-                val vaultColor = category.vault?.let { LocalVaultColors.current[it] }
-                DropdownMenuItem(
-                    text = { Text(text = if (vaultColor != null) category.pathInVault else category.displayName) },
-                    leadingIcon = vaultColor?.let { color -> { VaultDot(color) } },
-                    onClick = {
-                        onChoose(category)
-                        showMenu = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-/**
- * "Add task" with all options, the same from everywhere: a list, quick capture pulled up, the
- * home screen or the daily focus. The list can be changed here; [initialListUri] is chosen at
+ * "Add task", the same from everywhere: a list, the home screen or the daily focus.
+ * With [quickCapture] (⚡ on the home screen, the widget) it starts small: the field, where the
+ * task goes and the recognized words. Pulling it up or "All options" shows everything else in the
+ * same sheet, so the words, the focus and the keyboard stay; the task still goes to the vault's
+ * quick-capture list (e.g. this month's) unless another list is chosen or named. The list can be changed here; [initialListUri] is chosen at
  * first (the list it was opened from, named [initialListName]), else a list named in the words, else [defaultListUri],
  * else "Inbox" (created when missing). The sheet opens over the current screen and leaves it there.
  */
@@ -140,11 +107,12 @@ fun AddTaskSheet(
     onSaved: (listName: String) -> Unit,
     onFailed: () -> Unit,
     initialListUri: Uri? = null,
-    /** The vault whose Inbox and default list are used when no list is given; null: any. */
+    /** The vault the task goes to at first; null: the vault of [initialListUri], else the default vault. */
     vault: Uri? = null,
     initialListName: String? = null,
     initialText: String = "",
     defaultListUri: Uri? = null,
+    quickCapture: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val tasksPlugin = settings.enableTasksPluginSupport
@@ -185,16 +153,37 @@ fun AddTaskSheet(
         },
     )
 
-    // Lists named in the words, the default list and the Inbox come from [vault] when one is given.
-    val vaultLists = remember(categories, vault) { if (vault == null) categories else categories.filter { it.vault == vault } }
-    val byName = remember(vaultLists) { listsByName(vaultLists) }
+    var expanded by remember { mutableStateOf(!quickCapture) }
+
     // While the lists are still loading, the list it was opened from stands for itself.
     val initialList = remember(categories, initialListUri, initialListName) {
         categories.firstOrNull { it.uri == initialListUri }
             ?: initialListUri?.let { uri -> initialListName?.let { Category(it, uri, 0, 0, 0, 0) } }
     }
+    // With several vaults the task goes to one of them, which can be changed here.
+    val vaults = rememberVaults()
+    var pickedVault by remember { mutableStateOf<Uri?>(null) }
+    val currentVault: Uri? = pickedVault ?: vault ?: initialList?.vault ?: vaults.firstOrNull { it.isDefault }?.uri
+    val severalVaults = vaults.size > 1
+    // Lists named in the words, the default list, the Inbox and the list choice come from that vault.
+    val vaultLists = remember(categories, currentVault, severalVaults) {
+        if (!severalVaults || currentVault == null) categories else categories.filter { it.vault == currentVault }
+    }
+    val byName = remember(vaultLists) { listsByName(vaultLists) }
     val defaultList = remember(vaultLists, defaultListUri) { vaultLists.firstOrNull { it.uri == defaultListUri } }
     val inbox = remember(vaultLists) { inboxOf(vaultLists) }
+    // Another vault chosen: the list the sheet was opened from no longer applies.
+    val startList = initialList?.takeIf { pickedVault == null || it.vault == null || it.vault == pickedVault }
+
+    // Quick capture: the vault's quick-capture list (e.g. this month's), created when the first task is saved.
+    val vaultSettings = VaultSettings.get(LocalContext.current)
+    val vaultSettingsVersion by vaultSettings.version.collectAsState()
+    val quickPath = remember(quickCapture, currentVault, vaultSettingsVersion) {
+        if (!quickCapture) null else currentVault?.let { vaultSettings.quickListPattern(it) }?.let { QuickListPattern.resolve(it, LocalDate.now()) }
+    }
+    val quickList = remember(vaultLists, quickPath, currentVault) {
+        quickPath?.let { path -> vaultLists.firstOrNull { it.vault == currentVault && it.pathInVault.equals(path, ignoreCase = true) } }
+    }
 
     // Tags come from the folder of the list the task goes to; the list comes from the words first.
     var definitions by remember { mutableStateOf(TagDefinitions.EMPTY) }
@@ -209,7 +198,10 @@ fun AddTaskSheet(
             ignoredTags = ignoredTags,
         )
     }
-    val target: Category? = chosenList ?: recognition.list?.let { byName[it.name] } ?: initialList ?: defaultList ?: inbox
+    val chosenOrNamed: Category? = chosenList ?: recognition.list?.let { byName[it.name] } ?: startList
+    // A quick-capture list that does not exist yet: no list to show, but its path to create on saving.
+    val pendingQuickPath = quickPath.takeIf { chosenOrNamed == null && quickList == null }
+    val target: Category? = chosenOrNamed ?: quickList ?: (if (pendingQuickPath != null) null else defaultList ?: inbox)
     val loadedDefinitions by produceState(fileRepository.cachedTagDefinitions(target?.uri) ?: TagDefinitions.EMPTY, target?.uri) {
         value = fileRepository.getTagDefinitions(target?.uri)
     }
@@ -252,8 +244,14 @@ fun AddTaskSheet(
                     markers,
                 )
             } ?: (null to null)
-            val targetUri: Uri? = target?.uri ?: createInbox(fileRepository, vault)
-            val listName = target?.pathInVault?.substringAfterLast('/') ?: INBOX_LIST_NAME
+            val pendingPath = pendingQuickPath
+            val targetUri: Uri? = target?.uri
+                ?: if (pendingPath != null && currentVault != null) {
+                    fileRepository.ensureNote(currentVault, pendingPath).getOrNull()
+                } else {
+                    createInbox(fileRepository, currentVault.takeIf { severalVaults })
+                }
+            val listName = target?.pathInVault?.substringAfterLast('/') ?: pendingPath?.substringAfterLast('/') ?: INBOX_LIST_NAME
             val written = targetUri != null && taskText.isNotBlank() && fileRepository.updateLines(targetUri) { lines ->
                 val added = MarkdownParser.addTodo(
                     lines = lines,
@@ -305,7 +303,18 @@ fun AddTaskSheet(
         )
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val pullDistance = with(LocalDensity.current) { PULL_UP_DISTANCE.toPx() }
+    val expand = { expanded = true }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        // Small quick capture: pulling the handle up shows all options.
+        dragHandle = {
+            Box(modifier = if (expanded) Modifier else Modifier.pullUp(pullDistance, expand)) {
+                BottomSheetDefaults.DragHandle()
+            }
+        },
+    ) {
         KeyboardFirstBackHandler()
         Column(
             modifier = Modifier
@@ -313,10 +322,15 @@ fun AddTaskSheet(
                 .padding(horizontal = 16.dp)
                 .windowInsetsPadding(WindowInsets.ime)
                 .padding(bottom = 16.dp)
+                .then(if (expanded) Modifier else Modifier.pullUp(pullDistance, expand))
                 .verticalScroll(rememberScrollState())
+                .animateContentSize()
                 .clearFocusOnTap(),
         ) {
-            Text(text = stringResource(R.string.category_add_todo_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = stringResource(if (expanded) R.string.category_add_todo_title else R.string.quick_add_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
             Spacer(modifier = Modifier.height(12.dp))
             FieldWithEdgeButtons(
                 buttons = {
@@ -363,7 +377,7 @@ fun AddTaskSheet(
                 },
                 maxLines = TaskTextField.MAX_LINES,
                 keyboardOptions = TaskTextField.keyboardOptions,
-                label = { Text(text = stringResource(R.string.category_add_todo_hint)) },
+                label = { Text(text = stringResource(if (quickCapture) R.string.quick_add_hint else R.string.category_add_todo_hint)) },
                 trailingIcon = { EdgeFieldTrailingSpace() },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -398,9 +412,16 @@ fun AddTaskSheet(
                 },
             )
             Spacer(modifier = Modifier.height(8.dp))
-            ListPickerChip(
-                categories = categories,
+            TaskTargetPicker(
+                vaults = vaults,
+                vault = currentVault,
+                onVaultChange = { picked ->
+                    pickedVault = picked
+                    chosenList = null
+                },
+                lists = vaultLists,
                 target = target,
+                fallbackLabel = pendingQuickPath?.substringAfterLast('/'),
                 recognized = recognition.list != null,
                 chosen = chosenList != null,
                 onChoose = { chosenList = it },
@@ -429,69 +450,101 @@ fun AddTaskSheet(
                 )
             }
 
-            if (!definitions.isEmpty) {
-                Spacer(modifier = Modifier.height(8.dp))
-                TagQuickPicker(
-                    definitions = definitions,
-                    text = text,
-                    onTextChange = { setText(it) },
-                    recognized = recognition.tags,
-                    onOverride = { hit -> ignoredTags = ignoredTags + hit.term.primaryTag },
-                )
-            }
-
-            if (tasksPlugin) {
-                Spacer(modifier = Modifier.height(12.dp))
-                // A date recognized in the words shows in the date rows right away. Changing a row
-                // takes it over: its words leave the text and the rows hold the date from then on.
-                val recognizedDate = recognition.date
-                val shownMeta = if (recognizedDate == null) meta else {
-                    applyRecognizedDate(recognizedDate, text, meta, tasksPlugin = true, markers = markers).second
-                }
-                TasksMetaEditor(
-                    mode = TodoSheetMode.Add,
-                    meta = shownMeta,
-                    onMetaChange = { changed ->
-                        if (recognizedDate != null) {
-                            // The date words leave the text (list words too; the list stays chosen).
-                            if (chosenList == null) chosenList = recognition.list?.let { byName[it.name] }
-                            setText(recognizedDate.text)
-                        }
-                        meta = changed
-                    },
-                    useEmojisInUi = settings.tasksPluginUseEmojisInUi,
-                )
-            }
-            // U1: an optional small first step, saved as a subtask with its own ⏰.
-            val step = firstStep
-            if (step == null) {
-                TextButton(onClick = { firstStep = "" }) {
-                    Text(text = stringResource(R.string.category_first_step_add))
-                }
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = step,
-                    onValueChange = { firstStep = TaskTextField.oneLine(it) },
-                    maxLines = TaskTextField.MAX_LINES,
-                    keyboardOptions = TaskTextField.keyboardOptions,
-                    label = { Text(text = stringResource(R.string.category_first_step)) },
-                    placeholder = { Text(text = stringResource(R.string.category_first_step_hint)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                val stepMatch = remember(step) { NaturalDates.find(step, LocalDateTime.now()) }
-                if (stepMatch != null) {
+            if (expanded) {
+                if (!definitions.isEmpty) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    RecognizedDateChip(match = stepMatch, onIgnore = null)
+                    TagQuickPicker(
+                        definitions = definitions,
+                        text = text,
+                        onTextChange = { setText(it) },
+                        recognized = recognition.tags,
+                        onOverride = { hit -> ignoredTags = ignoredTags + hit.term.primaryTag },
+                    )
+                }
+
+                if (tasksPlugin) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    // A date recognized in the words shows in the date rows right away. Changing a row
+                    // takes it over: its words leave the text and the rows hold the date from then on.
+                    val recognizedDate = recognition.date
+                    val shownMeta = if (recognizedDate == null) meta else {
+                        applyRecognizedDate(recognizedDate, text, meta, tasksPlugin = true, markers = markers).second
+                    }
+                    TasksMetaEditor(
+                        mode = TodoSheetMode.Add,
+                        meta = shownMeta,
+                        onMetaChange = { changed ->
+                            if (recognizedDate != null) {
+                                // The date words leave the text (list words too; the list stays chosen).
+                                if (chosenList == null) chosenList = recognition.list?.let { byName[it.name] }
+                                setText(recognizedDate.text)
+                            }
+                            meta = changed
+                        },
+                        useEmojisInUi = settings.tasksPluginUseEmojisInUi,
+                    )
+                }
+                // U1: an optional small first step, saved as a subtask with its own ⏰.
+                val step = firstStep
+                if (step == null) {
+                    TextButton(onClick = { firstStep = "" }) {
+                        Text(text = stringResource(R.string.category_first_step_add))
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = step,
+                        onValueChange = { firstStep = TaskTextField.oneLine(it) },
+                        maxLines = TaskTextField.MAX_LINES,
+                        keyboardOptions = TaskTextField.keyboardOptions,
+                        label = { Text(text = stringResource(R.string.category_first_step)) },
+                        placeholder = { Text(text = stringResource(R.string.category_first_step_hint)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val stepMatch = remember(step) { NaturalDates.find(step, LocalDateTime.now()) }
+                    if (stepMatch != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        RecognizedDateChip(match = stepMatch, onIgnore = null)
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                if (!expanded) {
+                    TextButton(onClick = expand) {
+                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null)
+                        Text(text = stringResource(R.string.quick_add_all_options))
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { close() }) { Text(text = stringResource(R.string.action_cancel)) }
                 TextButton(onClick = { save() }, enabled = text.isNotBlank() && !saving) {
                     Text(text = stringResource(R.string.action_save))
                 }
+            }
+        }
+    }
+}
+
+/** How far the small quick-capture sheet is pulled up to show all options. */
+private val PULL_UP_DISTANCE = 40.dp
+
+/**
+ * Calls [onPull] once the finger has moved [distance] upwards. The gesture is only watched,
+ * never consumed, so the sheet still closes when pulled down.
+ */
+private fun Modifier.pullUp(distance: Float, onPull: () -> Unit): Modifier = pointerInput(distance) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var dragged = 0f
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) break
+            dragged += change.position.y - change.previousPosition.y
+            if (dragged < -distance) {
+                onPull()
+                break
             }
         }
     }

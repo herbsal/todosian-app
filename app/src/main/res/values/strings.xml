@@ -475,6 +475,10 @@
     <string name="quick_add_hint">e.g. Buy milk tomorrow 5 pm @Shopping</string>
     <string name="quick_add_list_chip">📥 %1$s</string>
     <string name="quick_add_list_not_recognized">Ignore the list in the text</string>
+    <string name="target_picker_close">Close</string>
+    <string name="target_picker_vaults">Vaults</string>
+    <string name="target_picker_lists">Lists</string>
+    <string name="target_picker_empty">No lists here</string>
     <string name="quick_add_saved">Saved in %1$s</string>
     <string name="quick_add_failed">Could not save the task.</string>
     <string name="cd_quick_add">Quick capture</string>

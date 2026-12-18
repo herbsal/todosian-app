@@ -89,6 +89,7 @@ import androidx.lifecycle.Lifecycle
 import com.isotjs.todosian.BuildConfig
 import com.isotjs.todosian.AddTaskRequest
 import com.isotjs.todosian.R
+import com.isotjs.todosian.utils.SavedViews
 import java.time.LocalDate
 import com.isotjs.todosian.utils.QuickListPattern
 import com.isotjs.todosian.ui.components.AddTaskSheet
@@ -216,7 +217,6 @@ fun HomeScreen(
     }
     // Saved view chosen with the chips of the lists and calendar tabs; it filters both in place.
     var viewKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val activeView = savedViews.firstOrNull { viewKeyOf(it) == viewKey }
     val shownTab = if (tab == HomeTab.FOCUS && !settings.showDailyFocus) HomeTab.LISTS else tab
     // "Undo" after an action; on the daily focus tab that tab shows it itself.
     if (shownTab != HomeTab.FOCUS) {
@@ -229,6 +229,9 @@ fun HomeScreen(
     val vaultSettings = VaultSettings.get(androidx.compose.ui.platform.LocalContext.current)
     val selectedVault by vaultSettings.selected.collectAsState()
     val shownVault = selectedVault?.takeIf { selected -> vaults.any { it.uri == selected } }
+    // The chips show the views of the shown vault; with all vaults, views of the same name are one chip.
+    val shownViews = remember(savedViews, shownVault) { SavedViews.forVault(savedViews, shownVault?.toString()) }
+    val activeView = shownViews.firstOrNull { viewKeyOf(it) == viewKey }
     val visibleCategories = remember(uiState.categories, shownVault) {
         uiState.categories.filter { shownVault == null || it.vault == null || it.vault == shownVault }
     }
@@ -257,7 +260,6 @@ fun HomeScreen(
             showQuickAdd = true
         }
     }
-    var fullAdd by remember { mutableStateOf<Triple<Uri?, String, Uri?>?>(null) }
     var showSearch by remember { mutableStateOf(false) }
     var previewUri by remember { mutableStateOf<Uri?>(null) }
     var conflictToMerge by remember { mutableStateOf<NoteConflict?>(null) }
@@ -270,12 +272,15 @@ fun HomeScreen(
 
     val scope = rememberCoroutineScope()
     if (showQuickAdd) {
-        QuickAddSheet(
+        AddTaskSheet(
+            quickCapture = true,
+            vault = shownVault,
             categories = uiState.categories,
             settings = settings,
             fileRepository = fileRepository,
             appSettingsRepository = appSettingsRepository,
-            preferencesManager = preferencesManager,
+            initialText = quickAddText,
+            defaultListUri = preferencesManager.getDefaultAddTaskFileUri(),
             onDismiss = {
                 showQuickAdd = false
                 quickAddText = ""
@@ -283,35 +288,6 @@ fun HomeScreen(
             onSaved = { listName ->
                 showQuickAdd = false
                 quickAddText = ""
-                viewModel.refresh(showLoading = false)
-                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.quick_add_saved, listName)) }
-            },
-            onFailed = {
-                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.quick_add_failed)) }
-            },
-            onOpenFullAdd = { uri, text, vault ->
-                // All options open right here, over the current view (lists, calendar or daily focus).
-                fullAdd = Triple(uri, text, vault)
-                showQuickAdd = false
-                quickAddText = ""
-            },
-            initialVault = shownVault,
-            initialText = quickAddText,
-        )
-    }
-    fullAdd?.let { (uri, text, vault) ->
-        AddTaskSheet(
-            vault = vault,
-            categories = uiState.categories,
-            settings = settings,
-            fileRepository = fileRepository,
-            appSettingsRepository = appSettingsRepository,
-            initialListUri = uri,
-            initialText = text,
-            defaultListUri = preferencesManager.getDefaultAddTaskFileUri(),
-            onDismiss = { fullAdd = null },
-            onSaved = { listName ->
-                fullAdd = null
                 viewModel.refresh(showLoading = false)
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.quick_add_saved, listName)) }
             },
@@ -792,7 +768,7 @@ fun HomeScreen(
 
                     HomeContentState.DATA -> if (shownTab == HomeTab.CALENDAR) {
                         CalendarTab(
-                            savedViews = savedViews,
+                            savedViews = shownViews,
                             viewKey = viewKey,
                             onSelectView = { viewKey = it },
                             categories = categories,
@@ -805,8 +781,8 @@ fun HomeScreen(
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
 
-                            if (savedViews.isNotEmpty()) {
-                                SavedViewChips(views = savedViews, selectedKey = viewKey, onSelect = { viewKey = it })
+                            if (shownViews.isNotEmpty()) {
+                                SavedViewChips(views = shownViews, selectedKey = viewKey, onSelect = { viewKey = it })
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
 
