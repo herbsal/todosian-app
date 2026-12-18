@@ -1,6 +1,8 @@
 package com.isotjs.todosian.ui.widget
 
 import android.content.Intent
+import android.net.Uri
+import androidx.core.net.toUri
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -280,9 +282,22 @@ class TodosianWidget : GlanceAppWidget() {
 
             Spacer(modifier = GlanceModifier.width(8.dp))
 
+            // Tapping the task opens it for editing in its list.
+            val context = LocalContext.current
+            val editAction = actionStartActivity(
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    // A data address per task keeps the taps of different rows apart.
+                    data = "todosian://edit/${Uri.encode(item.categoryUri)}/${todo.lineIndex}".toUri()
+                    putExtra(MainActivity.EXTRA_EDIT_TASK_CATEGORY, item.categoryUri)
+                    putExtra(MainActivity.EXTRA_EDIT_TASK_TEXT, todo.text)
+                    putExtra(MainActivity.EXTRA_EDIT_TASK_LINE, todo.lineIndex)
+                }
+            )
             Column(
                 modifier = GlanceModifier
-                    .defaultWeight(),
+                    .defaultWeight()
+                    .clickable(editAction),
             ) {
                 Text(
                     text = item.displayText,
