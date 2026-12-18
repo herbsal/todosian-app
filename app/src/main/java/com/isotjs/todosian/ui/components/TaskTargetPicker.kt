@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -229,15 +230,7 @@ private fun ListPanel(
         // Where the panel is: the vault (or "Lists"), then each folder; tapping one goes back up to it.
         PanelHeader(onClose = onClose) {
             Crumb(text = rootName ?: stringResource(R.string.target_picker_lists), current = folder.isEmpty()) { onOpenFolder("") }
-            ListFolders.trail(folder).forEach { path ->
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-                Crumb(text = path.substringAfterLast('/'), current = path == folder) { onOpenFolder(path) }
-            }
+            FolderCrumbs(folder, onOpenFolder)
         }
         LazyColumn(modifier = Modifier.heightIn(max = PanelMaxHeight)) {
             if (canIgnore && folder.isEmpty()) {
@@ -249,45 +242,7 @@ private fun ListPanel(
                     )
                 }
             }
-            items(level.folders, key = { "folder:" + it.path }) { sub ->
-                PanelRow(
-                    leading = { Icon(Icons.Outlined.Folder, contentDescription = null) },
-                    text = sub.name,
-                    trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = sub.listCount.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                        }
-                    },
-                    onClick = { onOpenFolder(sub.path) },
-                )
-            }
-            items(level.lists, key = { "list:" + it.uri.toString() }) { category ->
-                PanelRow(
-                    leading = { Icon(Icons.Outlined.Description, contentDescription = null) },
-                    text = category.pathInVault.substringAfterLast('/'),
-                    trailing = if (category.uri == target?.uri) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
-                    } else {
-                        null
-                    },
-                    onClick = { onChoose(category) },
-                )
-            }
-            if (level.folders.isEmpty() && level.lists.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        text = stringResource(R.string.target_picker_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
-                }
-            }
+            levelItems(level, folder, target, onOpenFolder, onChoose)
         }
     }
 }
@@ -322,5 +277,138 @@ private fun PanelRow(
         leading()
         Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         trailing?.invoke()
+    }
+}
+
+@Composable
+private fun CrumbArrow() {
+    Icon(
+        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+    )
+}
+
+@Composable
+private fun FolderCrumbs(folder: String, onOpenFolder: (String) -> Unit) {
+    ListFolders.trail(folder).forEach { path ->
+        CrumbArrow()
+        Crumb(text = path.substringAfterLast('/'), current = path == folder) { onOpenFolder(path) }
+    }
+}
+
+/** The subfolders and lists of one level: a folder opens, a list is chosen; [target] gets a check. */
+private fun LazyListScope.levelItems(
+    level: ListFolders.Level<Category>,
+    folder: String,
+    target: Category?,
+    onOpenFolder: (String) -> Unit,
+    onChoose: (Category) -> Unit,
+) {
+    items(level.folders, key = { "folder:" + it.path }) { sub ->
+        PanelRow(
+            leading = { Icon(Icons.Outlined.Folder, contentDescription = null) },
+            text = sub.name,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = sub.listCount.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+            },
+            onClick = { onOpenFolder(sub.path) },
+        )
+    }
+    items(level.lists, key = { "list:" + it.uri.toString() }) { category ->
+        PanelRow(
+            leading = { Icon(Icons.Outlined.Description, contentDescription = null) },
+            text = ListFolders.nameIn(category.pathInVault, folder),
+            trailing = if (category.uri == target?.uri) {
+                { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+            } else {
+                null
+            },
+            onClick = { onChoose(category) },
+        )
+    }
+    if (level.folders.isEmpty() && level.lists.isEmpty()) {
+        item(key = "empty") {
+            Text(
+                text = stringResource(R.string.target_picker_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Choosing a list on its own, e.g. where a task is moved: folder by folder like [TaskTargetPicker],
+ * starting in the folder of [startFrom]. With several vaults the path starts with "Vaults", where
+ * another vault can be opened.
+ */
+@Composable
+internal fun ListBrowser(
+    vaults: List<Vault>,
+    lists: List<Category>,
+    startFrom: Category?,
+    onChoose: (Category) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val severalVaults = vaults.size > 1
+    var vault by remember { mutableStateOf(startFrom?.vault ?: vaults.firstOrNull { it.isDefault }?.uri) }
+    var folder by remember { mutableStateOf(startFrom?.pathInVault?.let(ListFolders::parentOf).orEmpty()) }
+    var atVaults by remember { mutableStateOf(false) }
+    val currentVault = vaults.firstOrNull { it.uri == vault }
+    val vaultLists = remember(lists, vault, severalVaults) {
+        if (!severalVaults || vault == null) lists else lists.filter { it.vault == vault }
+    }
+    val level = remember(vaultLists, folder) { ListFolders.levelOf(vaultLists, folder) { it.pathInVault } }
+    Column(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), reverseScrolling = true),
+        ) {
+            if (severalVaults) {
+                Crumb(text = stringResource(R.string.target_picker_vaults), current = atVaults) { atVaults = true }
+                if (!atVaults) CrumbArrow()
+            }
+            if (!atVaults) {
+                Crumb(
+                    text = currentVault?.name?.takeIf { severalVaults } ?: stringResource(R.string.target_picker_lists),
+                    current = folder.isEmpty(),
+                ) { folder = "" }
+                FolderCrumbs(folder) { folder = it }
+            }
+        }
+        LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+            if (atVaults) {
+                items(vaults, key = { "vault:" + it.uri }) { item ->
+                    PanelRow(
+                        leading = { VaultDot(item.colorIndex) },
+                        text = item.name,
+                        trailing = if (item.uri == vault) {
+                            { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            if (item.uri != vault) {
+                                vault = item.uri
+                                folder = ""
+                            }
+                            atVaults = false
+                        },
+                    )
+                }
+            } else {
+                levelItems(level, folder, target = null, onOpenFolder = { folder = it }, onChoose = onChoose)
+            }
+        }
     }
 }
