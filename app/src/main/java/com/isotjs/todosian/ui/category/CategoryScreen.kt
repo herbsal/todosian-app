@@ -8,7 +8,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import com.isotjs.todosian.ui.components.rememberVaults
+import com.isotjs.todosian.ui.components.ListBrowser
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,15 +35,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -715,58 +716,32 @@ fun CategoryScreen(
                     }
 
                     else -> {
-                        targets.forEach { target ->
-                            ListItem(
-                                headlineContent = { Text(text = target.title) },
-                                leadingContent = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Folder,
-                                        contentDescription = null,
-                                    )
-                                },
-                                modifier = Modifier.clickable {
-                                    val todo = moveTodoTarget
-                                    if (todo != null) {
-                                        viewModel.moveTodo(todo, target.uri)
-                                    }
-                                    moveTodoTarget = null
-                                    showCopyOption = false
-                                },
-                            )
+                        // Move or copy, then the target list, chosen folder by folder.
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            listOf(false to R.string.category_move_mode_move, true to R.string.category_move_mode_copy)
+                                .forEachIndexed { index, (copy, label) ->
+                                    SegmentedButton(
+                                        selected = showCopyOption == copy,
+                                        onClick = { showCopyOption = copy },
+                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                                    ) { Text(text = stringResource(label)) }
+                                }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TextButton(onClick = { showCopyOption = !showCopyOption }) {
-                            Text(
-                                text = if (showCopyOption) {
-                                    stringResource(R.string.category_copy_hide)
-                                } else {
-                                    stringResource(R.string.category_copy_show)
-                                },
-                            )
-                        }
-
-                        if (showCopyOption) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            targets.forEach { target ->
-                                ListItem(
-                                    headlineContent = { Text(text = target.title) },
-                                    leadingContent = {
-                                        Icon(
-                                            imageVector = Icons.Outlined.ContentCopy,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    modifier = Modifier.clickable {
-                                        val todo = moveTodoTarget
-                                        if (todo != null) {
-                                            viewModel.copyTodo(todo, target.uri)
-                                        }
-                                        moveTodoTarget = null
-                                        showCopyOption = false
-                                    },
-                                )
-                            }
-                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ListBrowser(
+                            vaults = rememberVaults(),
+                            lists = targets.map { it.category },
+                            startFrom = uiState.moveFrom,
+                            onChoose = { list ->
+                                val todo = moveTodoTarget
+                                if (todo != null) {
+                                    if (showCopyOption) viewModel.copyTodo(todo, list.uri) else viewModel.moveTodo(todo, list.uri)
+                                }
+                                moveTodoTarget = null
+                                showCopyOption = false
+                            },
+                            modifier = Modifier.heightIn(max = 440.dp),
+                        )
                     }
                 }
             }

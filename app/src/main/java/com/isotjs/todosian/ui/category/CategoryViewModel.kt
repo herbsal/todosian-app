@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.TodoLineChangedException
+import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.ui.components.awaitMinimumPullRefreshDuration
@@ -40,12 +41,16 @@ data class CategoryUiState(
     val lines: List<String> = emptyList(),
     val moveTargets: List<MoveTarget>? = null,
     val isLoadingMoveTargets: Boolean = false,
+    /** The list the task is moved out of, where choosing the target list starts. */
+    val moveFrom: Category? = null,
     val tagDefinitions: TagDefinitions = TagDefinitions.EMPTY,
 )
 
 data class MoveTarget(
     val title: String,
     val uri: Uri,
+    /** The list itself, for choosing it folder by folder. */
+    val category: Category,
 )
 
 class CategoryViewModel(
@@ -133,6 +138,7 @@ class CategoryViewModel(
                     completedTodos = completed.sortedBy { it.lineIndex },
                     lines = lines,
                     moveTargets = _uiState.value.moveTargets,
+                    moveFrom = _uiState.value.moveFrom,
                     // Read on their own above; a fresh state must not drop them.
                     tagDefinitions = _uiState.value.tagDefinitions,
                 )
@@ -151,14 +157,15 @@ class CategoryViewModel(
 
         _uiState.value = state.copy(isLoadingMoveTargets = true)
         viewModelScope.launch {
-            val targets = fileRepository.getCategories()
-                .getOrElse { emptyList() }
+            val all = fileRepository.getCategories().getOrElse { emptyList() }
+            val targets = all
                 .filterNot { it.uri == categoryUri }
-                .map { MoveTarget(title = it.displayName, uri = it.uri) }
+                .map { MoveTarget(title = it.displayName, uri = it.uri, category = it) }
                 .sortedBy { it.title.lowercase() }
 
             _uiState.value = _uiState.value.copy(
                 moveTargets = targets,
+                moveFrom = all.firstOrNull { it.uri == categoryUri },
                 isLoadingMoveTargets = false,
             )
         }

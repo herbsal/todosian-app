@@ -64,8 +64,8 @@
     <string name="category_move_title">Aufgabe verschieben</string>
     <string name="category_move_body">Wähle die Liste, in die die Aufgabe verschoben wird.</string>
     <string name="category_move_empty">Keine anderen Listen vorhanden.</string>
-    <string name="category_copy_show">Kopieroptionen zeigen</string>
-    <string name="category_copy_hide">Kopieroptionen ausblenden</string>
+    <string name="category_move_mode_move">Verschieben</string>
+    <string name="category_move_mode_copy">Kopieren</string>
     <string name="category_move_success">Aufgabe verschoben.</string>
     <string name="category_copy_success">Aufgabe kopiert.</string>
     <string name="category_move_subtask_disabled">Unteraufgaben können nicht verschoben werden.</string>
