@@ -60,14 +60,16 @@ object TagRecognition {
     }
 
     /**
-     * Sets the found tags in [text]. With [removeWords] the found words leave the title, except
-     * people's names, which usually belong to the sentence ("Michael anrufen").
+     * Sets the found tags in [text]. With [removeWords] the found words leave the title; people's
+     * names belong to the sentence ("Michael anrufen"), so the tag takes their place there
+     * ("#wer/michael anrufen") instead of the name standing twice.
      */
     fun apply(text: String, hits: List<TagHit>, removeWords: Boolean): String {
         var result = text
         if (removeWords) {
-            hits.filter { !it.group.isPerson }.sortedByDescending { it.start }.forEach { hit ->
-                if (hit.end <= result.length) result = result.removeRange(hit.start, hit.end)
+            hits.sortedByDescending { it.start }.forEach { hit ->
+                if (hit.end > result.length) return@forEach
+                result = if (hit.group.isPerson) result.replaceRange(hit.start, hit.end, hit.term.primaryTag) else result.removeRange(hit.start, hit.end)
             }
             result = result.replace(Regex("""\s+([,.;:!?])"""), "$1").replace(Regex("""[ \t]{2,}"""), " ").trim()
                 .trim(',', ';', ' ')
@@ -82,7 +84,7 @@ object TagRecognition {
      * Turns finished tag words into the tag right in the text while typing: "5 Minuten " becomes
      * "#5min ". A phrase counts as finished once something other than a letter or digit follows it
      * and the cursor is not on it, so words still being typed stay. With [removeWords] the words
-     * give way to the tag; otherwise, and always for people ("Michael anrufen"), the tag follows them.
+     * give way to the tag (a person's tag stands where the name was: "#wer/michael anrufen"); otherwise the tag follows them.
      * A new tag of a group with one tag at a time replaces the group's tag already in the text.
      * With [finishedOnly] false all tag words count, e.g. when leaving the field.
      * Returns null when nothing changes.
@@ -108,7 +110,7 @@ object TagRecognition {
         hits.sortedByDescending { it.start }.forEach { hit ->
             val phrase = result.substring(hit.start, hit.end)
             val tag = hit.term.primaryTag
-            val replace = removeWords && !hit.group.isPerson
+            val replace = removeWords
             if (replace) {
                 result = result.replaceRange(hit.start, hit.end, tag)
                 if (c >= hit.end) c += tag.length - phrase.length else if (c > hit.start) c = hit.start + tag.length

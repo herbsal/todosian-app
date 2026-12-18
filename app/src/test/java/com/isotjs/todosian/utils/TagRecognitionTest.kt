@@ -45,10 +45,10 @@ class TagRecognitionTest {
     }
 
     @Test
-    fun applyRemovesWordsButKeepsNames() {
+    fun applyRemovesWordsAndPutsTheTagInPlaceOfNames() {
         val text = "Michael Müll rausbringen 5 Minuten, wenig Energie"
         val hits = TagRecognition.find(text, definitions)
-        assertEquals("Michael Müll rausbringen #person/michael #5min #energie/niedrig", TagRecognition.apply(text, hits, removeWords = true))
+        assertEquals("#person/michael Müll rausbringen #5min #energie/niedrig", TagRecognition.apply(text, hits, removeWords = true))
         assertEquals(
             "Michael Müll rausbringen 5 Minuten, wenig Energie #person/michael #5min #energie/niedrig",
             TagRecognition.apply(text, hits, removeWords = false),
@@ -72,10 +72,11 @@ class TagRecognitionTest {
     }
 
     @Test
-    fun settleKeepsPeoplesNamesAndTheCursor() {
+    fun settlePutsTheTagInPlaceOfNamesAndKeepsTheCursor() {
         val done = settle("Michael anrufen", cursor = 8)!!
-        assertEquals("Michael #person/michael anrufen", done.text)
-        assertEquals(8 + " #person/michael".length, done.cursor)
+        assertEquals("#person/michael anrufen", done.text)
+        assertEquals("#person/michael ".length, done.cursor)
+        assertEquals("Michael #person/michael anrufen", settle("Michael anrufen", cursor = 8, removeWords = false)!!.text)
         // Cursor before the words: it stays where it is.
         val early = settle("Müll 5 Minuten jetzt", cursor = 2)!!
         assertEquals("Müll #5min jetzt", early.text)
@@ -97,7 +98,7 @@ class TagRecognitionTest {
     @Test
     fun settleAllTakesTheLastWordsToo() {
         val all = TagRecognition.settle("Müll Michael #5min Energie niedrig", 30, definitions, finishedOnly = false)!!
-        assertEquals("Müll Michael #person/michael #5min #energie/niedrig", all.text)
+        assertEquals("Müll #person/michael #5min #energie/niedrig", all.text)
     }
 
     @Test
@@ -109,6 +110,7 @@ class TagRecognitionTest {
     fun unsettleBringsTheWordsBack() {
         assertEquals("Werkzeugkasten 5 Minuten ", TagRecognition.unsettle("Werkzeugkasten #5min ", "#5min", "5 Minuten"))
         assertEquals("Michael anrufen", TagRecognition.unsettle("Michael #person/michael anrufen", "#person/michael", "Michael"))
+        assertEquals("Michael anrufen", TagRecognition.unsettle("#person/michael anrufen", "#person/michael", "Michael"))
         assertEquals("Müll", TagRecognition.unsettle("Müll #5min", "#5min", null))
     }
 
@@ -125,7 +127,7 @@ class TagRecognitionTest {
         val text = "Papa Rasen mähen dreißig Minuten"
         val hits = TagRecognition.find(text, own)
         assertEquals(listOf("Michael", "30 Min"), hits.map { it.term.label })
-        assertEquals("Papa Rasen mähen #person/michael #30min", TagRecognition.apply(text, hits, removeWords = true))
+        assertEquals("#person/michael Rasen mähen #30min", TagRecognition.apply(text, hits, removeWords = true))
         assertEquals(listOf("30 Min"), TagRecognition.find("Kurz mal aufräumen", own).map { it.term.label })
     }
 }
