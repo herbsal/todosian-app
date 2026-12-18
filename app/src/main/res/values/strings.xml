@@ -788,4 +788,5 @@
         <item quantity="other">%d open</item>
     </plurals>
     <string name="vault_chip">Vault: %1$s</string>
+    <string name="home_hide_done_lists">Hide done lists</string>
 </resources>
