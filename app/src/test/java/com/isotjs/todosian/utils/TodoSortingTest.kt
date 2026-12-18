@@ -52,6 +52,17 @@ class TodoSortingTest {
     }
 
     @Test
+    fun `due order places a task with only a reminder at the reminder's day`() {
+        val list = listOf(
+            todo(0, "none"),
+            todo(1, "due later", due = "2026-12-29"),
+            todo(2, "early reminder", reminder = "2026-12-19 08:00"),
+            todo(3, "due soon", due = "2026-12-18"),
+        )
+        assertEquals(listOf("due soon", "early reminder", "due later", "none"), texts(TodoSorting.sort(list, TodoSort.DUE_DATE_EARLIEST_FIRST)))
+    }
+
+    @Test
     fun `title sorts alphabetically with umlauts`() {
         val list = listOf(todo(0, "Zahnarzt"), todo(1, "Ärztin anrufen"), todo(2, "bank"))
         assertEquals(listOf("Ärztin anrufen", "bank", "Zahnarzt"), texts(TodoSorting.sort(list, TodoSort.TITLE_A_Z, locale = Locale.GERMAN)))
