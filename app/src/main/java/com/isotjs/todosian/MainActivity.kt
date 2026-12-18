@@ -18,7 +18,6 @@ import com.isotjs.todosian.ui.components.LocalVaultColors
 import com.isotjs.todosian.ui.components.rememberVaults
 import com.isotjs.todosian.ui.components.vaultColorsOf
 import androidx.compose.runtime.CompositionLocalProvider
-import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.settings.ThemeMode
 import com.isotjs.todosian.utils.SharedText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,19 +94,15 @@ class MainActivity : ComponentActivity() {
         } else {
             null
         }
-        // Shared text goes to the quick note (the default list), like the widget button.
+        // Shared text goes to ⚡ quick capture, like the widget button.
         val wantsGlobalAdd = intent.getBooleanExtra(EXTRA_OPEN_ADD_TASK, false) || sharedText != null
         val app = application as TodosianApplication
         val fileRepository = app.fileRepository
         val boundCategory = intent.getStringExtra(EXTRA_OPEN_ADD_TASK_CATEGORY)?.takeIf { it.isNotBlank() }?.toUri()
-        // A vault with a quick-capture list gets the task there, through ⚡ quick capture.
-        val vaultSettings = VaultSettings.get(this)
-        val quickVault = vaultSettings.selectedVault() ?: vaultSettings.vaults().firstOrNull { it.isDefault }?.uri
-        val quick = wantsGlobalAdd && boundCategory == null && quickVault?.let { vaultSettings.quickListPattern(it) } != null
-        val categoryUri = (boundCategory ?: app.preferencesManager.getDefaultAddTaskFileUri()?.takeIf { wantsGlobalAdd && !quick })
-            ?.takeIf { fileRepository.isCategoryUri(it) }
-            ?.toString()
-        if (wantsGlobalAdd || categoryUri != null) {
+        // Every add from outside (widget, shared text) opens ⚡ quick capture; a widget showing one list chooses it.
+        val categoryUri = boundCategory?.takeIf { fileRepository.isCategoryUri(it) }?.toString()
+        val quick = wantsGlobalAdd || boundCategory != null
+        if (quick) {
             addTaskSignal.value = AddTaskRequest(addTaskSignal.value.tick + 1L, categoryUri, sharedText, quick)
             intent.removeExtra(EXTRA_OPEN_ADD_TASK)
             intent.removeExtra(EXTRA_OPEN_ADD_TASK_CATEGORY)
