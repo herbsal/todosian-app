@@ -63,7 +63,8 @@ object TodoSorting {
         TodoSort.PRIORITY_HIGH_TO_LOW -> compareByDescending { it.priority.priorityRank() }
         TodoSort.CREATED_DATE_NEWEST_FIRST ->
             compareByDescending<Todo> { it.createdDate != null }.thenByDescending { it.createdDate.orEmpty() }
-        TodoSort.DUE_DATE_EARLIEST_FIRST -> compareBy<Todo> { it.dueDate == null }.thenBy { it.dueDate.orEmpty() }
+        // A task with only a ⏰ (e.g. an early reminder) counts from that day, not after every due task.
+        TodoSort.DUE_DATE_EARLIEST_FIRST -> compareBy<Todo> { it.dueOrReminderDay() == null }.thenBy { it.dueOrReminderDay().orEmpty() }
         TodoSort.REMINDER_EARLIEST_FIRST -> compareBy<Todo> { it.reminder == null }.thenBy { it.reminder.orEmpty() }
         TodoSort.TITLE_A_Z -> {
             val collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
@@ -88,3 +89,6 @@ object TodoSorting {
         return blocks.sortedWith { a, b -> comparator.compare(a.first(), b.first()) }.flatten()
     }
 }
+
+/** The due date, else the day of the ⏰ reminder ("2026-12-19"); null without either. */
+private fun Todo.dueOrReminderDay(): String? = dueDate ?: reminder?.take(10)
