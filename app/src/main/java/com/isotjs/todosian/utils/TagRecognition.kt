@@ -9,8 +9,9 @@ data class TagHit(val group: TagGroup, val term: TagTerm, val start: Int, val en
 data class SettledTags(val text: String, val cursor: Int, val replaced: Map<String, String>)
 
 /**
- * Finds tags of the tag note written as plain words, e.g. dictated: "Michael Müll rausbringen
- * 5 Minuten wenig Energie" finds 👤 Michael, ⏱ 5 Min and 🔋 Niedrig. Only tags the note defines
+ * Finds tags of the tag note written as plain words, e.g. dictated: "wer Michael Müll rausbringen
+ * 5 Minuten wenig Energie" finds 👤 Michael, ⏱ 5 Min and 🔋 Niedrig. People need their group's
+ * name before them ("wer Michael"); a name alone stays plain text. Only tags the note defines
  * are found. Words that match:
  * - the term's name ("Michael", "5 Min") and its tags without # ("5min", "energie niedrig"),
  * - durations in other spellings ("5 Minuten", "2 Std.", "halbe Stunde"),
@@ -154,6 +155,15 @@ object TagRecognition {
         Regex("""(?<![\p{L}\p{N}_])${Regex.escape(tag)}(?![\p{L}\p{N}_/\-])""", RegexOption.IGNORE_CASE)
 
     internal fun phrasesFor(group: TagGroup, term: TagTerm): List<String> {
+        val groupName = group.name?.trim()?.takeIf { it.isNotEmpty() }
+        // A name alone is often just part of the sentence ("Alex anrufen"): people count with
+        // their group's name before them ("wer Alex") or with their own words from the note.
+        if (group.isPerson && groupName != null) {
+            return (listOf("$groupName ${term.label.trim()}") + term.tags.map { tagWords(it) }.filter { ' ' in it.trim() } + term.words)
+                .map { it.trim() }
+                .filter { it.length >= 2 }
+                .distinctBy { it.lowercase() }
+        }
         val words = mutableSetOf<String>()
         val bases = (listOf(term.label) + term.tags.map { tagWords(it) }).map { it.trim() }.filter { it.length >= 2 }
         // A bare "niedrig" or "hoch" says too little; those need the group name ("Energie niedrig").
