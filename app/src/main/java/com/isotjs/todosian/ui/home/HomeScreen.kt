@@ -1,6 +1,7 @@
 package com.isotjs.todosian.ui.home
 
 import android.net.Uri
+import androidx.core.net.toUri
 
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.produceState
@@ -250,6 +251,8 @@ fun HomeScreen(
     var showNewCategorySheet by remember { mutableStateOf(false) }
     var showQuickAdd by remember { mutableStateOf(false) }
     var quickAddText by remember { mutableStateOf("") }
+    // The list of a widget that shows a single list: chosen at first.
+    var quickAddList by remember { mutableStateOf<Uri?>(null) }
     // A widget tap or shared text asks for ⚡ quick capture; each request opens it once.
     var handledQuickAdd by rememberSaveable { mutableStateOf(0L) }
     LaunchedEffect(quickAddRequest?.tick) {
@@ -257,6 +260,7 @@ fun HomeScreen(
         if (request.tick > handledQuickAdd) {
             handledQuickAdd = request.tick
             quickAddText = request.text.orEmpty()
+            quickAddList = request.categoryUri?.toUri()
             showQuickAdd = true
         }
     }
@@ -274,7 +278,8 @@ fun HomeScreen(
     if (showQuickAdd) {
         AddTaskSheet(
             quickCapture = true,
-            vault = shownVault,
+            vault = shownVault.takeIf { quickAddList == null },
+            initialListUri = quickAddList,
             categories = uiState.categories,
             settings = settings,
             fileRepository = fileRepository,
@@ -284,10 +289,12 @@ fun HomeScreen(
             onDismiss = {
                 showQuickAdd = false
                 quickAddText = ""
+                quickAddList = null
             },
             onSaved = { listName ->
                 showQuickAdd = false
                 quickAddText = ""
+                quickAddList = null
                 viewModel.refresh(showLoading = false)
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.quick_add_saved, listName)) }
             },

@@ -255,6 +255,17 @@ internal class TaskDraft(initial: String) {
         tags = split.tags
         field = TextFieldValue(split.words, TextRange(split.cursor))
     }
+
+    /**
+     * Tags of newly read [definitions] that are still in the words go to the chips. When nothing
+     * moves the field stays untouched: replacing it while typing restarts the keyboard's input.
+     */
+    fun applyDefinitions(definitions: TagDefinitions) {
+        val full = text
+        val split = TagText.split(full, field.selection.end.coerceAtMost(full.length), definitions)
+        if (split.words == words && split.tags == tags) return
+        setText(full, definitions, field.selection.end.coerceAtMost(full.length))
+    }
 }
 
 /** The field's value for [text]: the typed one with its cursor, or [text] with the cursor at the end. */
