@@ -64,8 +64,8 @@
     <string name="category_move_title">Move todo</string>
     <string name="category_move_body">Choose a category to move this todo to.</string>
     <string name="category_move_empty">No other categories available.</string>
-    <string name="category_copy_show">Show copy options</string>
-    <string name="category_copy_hide">Hide copy options</string>
+    <string name="category_move_mode_move">Move</string>
+    <string name="category_move_mode_copy">Copy</string>
     <string name="category_move_success">Todo moved.</string>
     <string name="category_copy_success">Todo copied.</string>
     <string name="category_move_subtask_disabled">Subtasks can’t be moved.</string>
