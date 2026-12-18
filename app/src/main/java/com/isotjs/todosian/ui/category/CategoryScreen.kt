@@ -146,6 +146,9 @@ fun CategoryScreen(
     modifier: Modifier = Modifier,
     autoOpenAddTodo: Boolean = false,
     initialAddText: String = "",
+    /** The text of a task to open for editing at once (tapped in the widget), with its line as a hint. */
+    editTodoText: String? = null,
+    editTodoLine: Int = -1,
 ) {
     val viewModel: CategoryViewModel = viewModel(
         factory = CategoryViewModelFactory(
@@ -211,6 +214,33 @@ fun CategoryScreen(
     var deleteTodoHasSubtasks by remember { mutableStateOf(false) }
     var moveTodoTarget by remember { mutableStateOf<Todo?>(null) }
     var showCopyOption by remember { mutableStateOf(false) }
+    fun openEdit(todo: Todo) {
+        sheetMode = TodoSheetMode.Edit(todo)
+        sheetText = todo.text
+        sheetMeta = MarkdownParser.TasksMeta(
+            dueDate = todo.dueDate,
+            startDate = todo.startDate,
+            scheduledDate = todo.scheduledDate,
+            completionDate = todo.completionDate,
+            createdDate = todo.createdDate,
+            priority = todo.priority,
+            recurrence = todo.recurrence,
+            onCompletion = todo.onCompletion,
+            reminder = todo.reminder,
+        )
+    }
+    // A task tapped in the widget opens for editing once the list is read: found by its line and text.
+    var openedFromWidget by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState.activeTodos, uiState.completedTodos, editTodoText) {
+        val wanted = editTodoText ?: return@LaunchedEffect
+        if (openedFromWidget) return@LaunchedEffect
+        val todos = uiState.activeTodos + uiState.completedTodos
+        val todo = todos.firstOrNull { it.lineIndex == editTodoLine && it.text == wanted }
+            ?: todos.firstOrNull { it.text == wanted }
+            ?: return@LaunchedEffect
+        openedFromWidget = true
+        openEdit(todo)
+    }
     // What the sheet held when it opened, to tell whether the draft has changed since.
     val sheetOpened = remember(sheetMode) { Triple(sheetText, sheetMeta, sheetFirstStep) }
     val changed = sheetMode != null && (
@@ -914,21 +944,7 @@ fun CategoryScreen(
                                 shape = groupedRowShape(index, sortedAllTodos.size),
                                 showDivider = index > 0,
                                 onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
-                                onEdit = {
-                                    sheetMode = TodoSheetMode.Edit(todo)
-                                    sheetText = todo.text
-                                    sheetMeta = MarkdownParser.TasksMeta(
-                                        dueDate = todo.dueDate,
-                                        startDate = todo.startDate,
-                                        scheduledDate = todo.scheduledDate,
-                                        completionDate = todo.completionDate,
-                                        createdDate = todo.createdDate,
-                                        priority = todo.priority,
-                                        recurrence = todo.recurrence,
-                                        onCompletion = todo.onCompletion,
-                                        reminder = todo.reminder,
-                                    )
-                                },
+                                onEdit = { openEdit(todo) },
                                 onAddSubtask = {
                                     sheetMode = TodoSheetMode.AddSubtask
                                     sheetParentTodo = todo
@@ -974,21 +990,7 @@ fun CategoryScreen(
                                 shape = groupedRowShape(index, sortedActiveTodos.size),
                                 showDivider = index > 0,
                                 onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
-                                onEdit = {
-                                    sheetMode = TodoSheetMode.Edit(todo)
-                                    sheetText = todo.text
-                                    sheetMeta = MarkdownParser.TasksMeta(
-                                        dueDate = todo.dueDate,
-                                        startDate = todo.startDate,
-                                        scheduledDate = todo.scheduledDate,
-                                        completionDate = todo.completionDate,
-                                        createdDate = todo.createdDate,
-                                        priority = todo.priority,
-                                        recurrence = todo.recurrence,
-                                        onCompletion = todo.onCompletion,
-                                        reminder = todo.reminder,
-                                    )
-                                },
+                                onEdit = { openEdit(todo) },
                                 onAddSubtask = {
                                     sheetMode = TodoSheetMode.AddSubtask
                                     sheetParentTodo = todo
@@ -1032,21 +1034,7 @@ fun CategoryScreen(
                                 shape = groupedRowShape(index, sortedCompletedTodos.size),
                                 showDivider = index > 0,
                                 onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
-                                onEdit = {
-                                    sheetMode = TodoSheetMode.Edit(todo)
-                                    sheetText = todo.text
-                                    sheetMeta = MarkdownParser.TasksMeta(
-                                        dueDate = todo.dueDate,
-                                        startDate = todo.startDate,
-                                        scheduledDate = todo.scheduledDate,
-                                        completionDate = todo.completionDate,
-                                        createdDate = todo.createdDate,
-                                        priority = todo.priority,
-                                        recurrence = todo.recurrence,
-                                        onCompletion = todo.onCompletion,
-                                        reminder = todo.reminder,
-                                    )
-                                },
+                                onEdit = { openEdit(todo) },
                                 onAddSubtask = {
                                     sheetMode = TodoSheetMode.AddSubtask
                                     sheetParentTodo = todo

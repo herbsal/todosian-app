@@ -29,9 +29,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 data class AddTaskRequest(val tick: Long, val categoryUri: String?, val text: String? = null, val quick: Boolean = false)
 
+/** A task tapped in the widget, to open for editing in its list; [tick] makes each tap a new request. */
+data class EditTaskRequest(val tick: Long, val categoryUri: String, val text: String, val lineIndex: Int)
+
 class MainActivity : ComponentActivity() {
 
     private val addTaskSignal = MutableStateFlow(AddTaskRequest(0L, null))
+    private val editTaskSignal = MutableStateFlow<EditTaskRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +75,7 @@ class MainActivity : ComponentActivity() {
                             preferencesManager = preferencesManager,
                             addTaskSignal = addTaskSignal,
                             initialAddTaskRequest = initialAddTaskRequest,
+                            editTaskSignal = editTaskSignal,
                         )
                     }
                 }
@@ -86,6 +91,16 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        val editCategory = intent.getStringExtra(EXTRA_EDIT_TASK_CATEGORY)?.takeIf { it.isNotBlank() }
+        val editText = intent.getStringExtra(EXTRA_EDIT_TASK_TEXT)
+        if (editCategory != null && editText != null) {
+            val line = intent.getIntExtra(EXTRA_EDIT_TASK_LINE, -1)
+            editTaskSignal.value = EditTaskRequest((editTaskSignal.value?.tick ?: 0L) + 1L, editCategory, editText, line)
+            intent.removeExtra(EXTRA_EDIT_TASK_CATEGORY)
+            intent.removeExtra(EXTRA_EDIT_TASK_TEXT)
+            intent.removeExtra(EXTRA_EDIT_TASK_LINE)
+            return
+        }
         val sharedText = if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
             SharedText.toTaskText(
                 subject = intent.getStringExtra(Intent.EXTRA_SUBJECT),
@@ -112,5 +127,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_ADD_TASK = "open_add_task"
         const val EXTRA_OPEN_ADD_TASK_CATEGORY = "open_add_task_category"
+        const val EXTRA_EDIT_TASK_CATEGORY = "edit_task_category"
+        const val EXTRA_EDIT_TASK_TEXT = "edit_task_text"
+        const val EXTRA_EDIT_TASK_LINE = "edit_task_line"
     }
 }
