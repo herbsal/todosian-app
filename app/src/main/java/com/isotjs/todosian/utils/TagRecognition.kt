@@ -9,8 +9,9 @@ data class TagHit(val group: TagGroup, val term: TagTerm, val start: Int, val en
 data class SettledTags(val text: String, val cursor: Int, val replaced: Map<String, String>)
 
 /**
- * Finds tags of the tag note written as plain words, e.g. dictated: "Michael Müll rausbringen
- * 5 Minuten wenig Energie" finds 👤 Michael, ⏱ 5 Min and 🔋 Niedrig. Only tags the note defines
+ * Finds tags of the tag note written as plain words, e.g. dictated: "wer Michael Müll rausbringen
+ * 5 Minuten wenig Energie" finds 👤 Michael, ⏱ 5 Min and 🔋 Niedrig. People need their group's
+ * name before them ("wer Michael"); a name alone stays plain text. Only tags the note defines
  * are found. Words that match:
  * - the term's name ("Michael", "5 Min") and its tags without # ("5min", "energie niedrig"),
  * - durations in other spellings ("5 Minuten", "2 Std.", "halbe Stunde"),
@@ -60,14 +61,16 @@ object TagRecognition {
     }
 
     /**
-     * Sets the found tags in [text]. With [removeWords] the found words leave the title, except
-     * people's names, which usually belong to the sentence ("Michael anrufen").
+     * Sets the found tags in [text]. With [removeWords] the found words leave the title; people's
+     * names belong to the sentence ("Michael anrufen"), so the tag takes their place there
+     * ("#wer/michael anrufen") instead of the name standing twice.
      */
     fun apply(text: String, hits: List<TagHit>, removeWords: Boolean): String {
         var result = text
         if (removeWords) {
-            hits.filter { !it.group.isPerson }.sortedByDescending { it.start }.forEach { hit ->
-                if (hit.end <= result.length) result = result.removeRange(hit.start, hit.end)
+            hits.sortedByDescending { it.start }.forEach { hit ->
+                if (hit.end > result.length) return@forEach
+                result = if (hit.group.isPerson) result.replaceRange(hit.start, hit.end, hit.term.primaryTag) else result.removeRange(hit.start, hit.end)
             }
             result = result.replace(Regex("""\s+([,.;:!?])"""), "$1").replace(Regex("""[ \t]{2,}"""), " ").trim()
                 .trim(',', ';', ' ')
@@ -82,7 +85,7 @@ object TagRecognition {
      * Turns finished tag words into the tag right in the text while typing: "5 Minuten " becomes
      * "#5min ". A phrase counts as finished once something other than a letter or digit follows it
      * and the cursor is not on it, so words still being typed stay. With [removeWords] the words
-     * give way to the tag; otherwise, and always for people ("Michael anrufen"), the tag follows them.
+     * give way to the tag (a person's tag stands where the name was: "#wer/michael anrufen"); otherwise the tag follows them.
      * A new tag of a group with one tag at a time replaces the group's tag already in the text.
      * With [finishedOnly] false all tag words count, e.g. when leaving the field.
      * Returns null when nothing changes.
@@ -108,7 +111,7 @@ object TagRecognition {
         hits.sortedByDescending { it.start }.forEach { hit ->
             val phrase = result.substring(hit.start, hit.end)
             val tag = hit.term.primaryTag
-            val replace = removeWords && !hit.group.isPerson
+            val replace = removeWords
             if (replace) {
                 result = result.replaceRange(hit.start, hit.end, tag)
                 if (c >= hit.end) c += tag.length - phrase.length else if (c > hit.start) c = hit.start + tag.length
@@ -152,6 +155,15 @@ object TagRecognition {
         Regex("""(?<![\p{L}\p{N}_])${Regex.escape(tag)}(?![\p{L}\p{N}_/\-])""", RegexOption.IGNORE_CASE)
 
     internal fun phrasesFor(group: TagGroup, term: TagTerm): List<String> {
+        val groupName = group.name?.trim()?.takeIf { it.isNotEmpty() }
+        // A name alone is often just part of the sentence ("Alex anrufen"): people count with
+        // their group's name before them ("wer Alex") or with their own words from the note.
+        if (group.isPerson && groupName != null) {
+            return (listOf("$groupName ${term.label.trim()}") + term.tags.map { tagWords(it) }.filter { ' ' in it.trim() } + term.words)
+                .map { it.trim() }
+                .filter { it.length >= 2 }
+                .distinctBy { it.lowercase() }
+        }
         val words = mutableSetOf<String>()
         val bases = (listOf(term.label) + term.tags.map { tagWords(it) }).map { it.trim() }.filter { it.length >= 2 }
         // A bare "niedrig" or "hoch" says too little; those need the group name ("Energie niedrig").
