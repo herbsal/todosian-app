@@ -702,7 +702,9 @@ object MarkdownParser {
         }
 
         val completionRegex = dateSuffixRegex(markers.done)
-        val dueRegex = dateSuffixRegex(markers.due)
+        // "📅 2026-12-19 08:00" is not Obsidian Tasks syntax, but people write it: the time
+        // becomes the ⏰ on that day when the line has none.
+        val dueRegex = Regex("""\s${Regex.escape(markers.due)}\s*(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?\s*$""")
         val startRegex = dateSuffixRegex(markers.start)
         val scheduledRegex = dateSuffixRegex(markers.scheduled)
         val createdRegex = dateSuffixRegex(markers.created)
@@ -736,7 +738,15 @@ object MarkdownParser {
 
         while (true) {
             completionRegex.find(working)?.let { completionDate = it.groupValues[1]; peel(it); continue }
-            dueRegex.find(working)?.let { dueDate = it.groupValues[1]; peel(it); continue }
+            dueRegex.find(working)?.let { match ->
+                dueDate = match.groupValues[1]
+                val time = match.groupValues[2]
+                if (reminder == null && time.isNotEmpty()) {
+                    parseReminder("${match.groupValues[1]} $time")?.let { reminder = formatReminder(it) }
+                }
+                peel(match)
+                continue
+            }
             startRegex.find(working)?.let { startDate = it.groupValues[1]; peel(it); continue }
             scheduledRegex.find(working)?.let { scheduledDate = it.groupValues[1]; peel(it); continue }
             createdRegex.find(working)?.let { createdDate = it.groupValues[1]; peel(it); continue }

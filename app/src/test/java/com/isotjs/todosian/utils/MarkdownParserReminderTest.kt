@@ -20,6 +20,20 @@ class MarkdownParserReminderTest {
     }
 
     @Test
+    fun parse_reads_a_due_date_written_with_a_time() {
+        val alone = MarkdownParser.parse(listOf("- [ ] Paket am Kiosk holen 📅 2026-12-19 08:00")).single()
+        assertEquals("Paket am Kiosk holen", alone.text)
+        assertEquals("2026-12-19", alone.dueDate)
+        assertEquals("2026-12-19 08:00", alone.reminder)
+
+        // An own ⏰ wins over the time behind 📅.
+        val both = MarkdownParser.parse(listOf("- [ ] Paket holen ⏰ 2026-12-18 20:00 📅 2026-12-19 08:00")).single()
+        assertEquals("Paket holen", both.text)
+        assertEquals("2026-12-19", both.dueDate)
+        assertEquals("2026-12-18 20:00", both.reminder)
+    }
+
+    @Test
     fun parse_reads_reminder_typed_after_the_fields() {
         val todo = MarkdownParser.parse(listOf("- [ ] Müll 🔁 every week ⏰ 2026-11-24 19:00")).single()
 
