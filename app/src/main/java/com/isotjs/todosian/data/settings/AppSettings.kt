@@ -30,6 +30,8 @@ data class AppSettings(
     val deepCheckMode: DeepCheckMode = DeepCheckMode.DAILY_CHARGING,
     /** Home screen: leave out notes without tasks. */
     val hideEmptyNotes: Boolean = true,
+    /** Home screen lists tab: leave out lists whose tasks are all done (a chip above the lists). */
+    val hideDoneLists: Boolean = false,
     /** What happens to the reminders of a note that was deleted outside the app. */
     val deletedNoteReminders: DeletedNoteReminders = DeletedNoteReminders.CANCEL_SILENTLY,
     /** Syncthing conflict copies: show the merge first, or merge clear cases right away. */

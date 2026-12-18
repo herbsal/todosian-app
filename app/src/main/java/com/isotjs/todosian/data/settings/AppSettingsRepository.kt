@@ -56,6 +56,7 @@ interface AppSettingsRepository {
 
 
     fun setHideEmptyNotes(enabled: Boolean) {}
+    fun setHideDoneLists(enabled: Boolean) {}
 
     fun setDeletedNoteReminders(mode: DeletedNoteReminders) {}
 
@@ -205,6 +206,10 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putBoolean(KEY_HIDE_EMPTY_NOTES, enabled) }
     }
 
+    override fun setHideDoneLists(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_HIDE_DONE_LISTS, enabled) }
+    }
+
     override fun setDeletedNoteReminders(mode: DeletedNoteReminders) {
         prefs.edit { putString(KEY_DELETED_NOTE_REMINDERS, mode.name) }
     }
@@ -319,6 +324,7 @@ class SharedPrefsAppSettingsRepository(
                 runCatching { DeepCheckMode.valueOf(raw) }.getOrNull()
             } ?: DeepCheckMode.DAILY_CHARGING,
             hideEmptyNotes = prefs.getBoolean(KEY_HIDE_EMPTY_NOTES, true),
+            hideDoneLists = prefs.getBoolean(KEY_HIDE_DONE_LISTS, false),
             deletedNoteReminders = prefs.getString(KEY_DELETED_NOTE_REMINDERS, null)?.let { raw ->
                 runCatching { DeletedNoteReminders.valueOf(raw) }.getOrNull()
             } ?: DeletedNoteReminders.CANCEL_SILENTLY,
@@ -373,6 +379,7 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_FOLDER_WATCH_MODE = "folder_watch_mode"
         private const val KEY_DEEP_CHECK_MODE = "deep_check_mode"
         private const val KEY_HIDE_EMPTY_NOTES = "hide_empty_notes"
+        private const val KEY_HIDE_DONE_LISTS = "hide_done_lists"
         private const val KEY_DELETED_NOTE_REMINDERS = "deleted_note_reminders"
         private const val KEY_TASK_ID_MODE = "task_id_mode"
         private const val KEY_CONFLICT_MODE = "conflict_mode"

@@ -496,9 +496,12 @@ internal fun SavedViewChips(
     selectedKey: String?,
     onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    /** A chip in front of the views, e.g. "Hide done lists" on the lists tab. */
+    leading: (@Composable () -> Unit)? = null,
 ) {
-    if (views.isEmpty()) return
+    if (views.isEmpty() && leading == null) return
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        if (leading != null) item(key = "leading") { leading() }
         items(views, key = { viewKeyOf(it) }) { view ->
             val isActive = viewKeyOf(view) == selectedKey
             FilterChip(

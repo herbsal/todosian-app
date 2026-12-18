@@ -49,6 +49,10 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -706,8 +710,14 @@ fun HomeScreen(
         }
 
         // Notes without tasks are left out of the lists (switchable); a list made here stays.
-        val listedCategories = remember(categories, settings.hideEmptyNotes, uiState.createdHere) {
-            if (settings.hideEmptyNotes) categories.filter { it.todoCount > 0 || it.uri in uiState.createdHere } else categories
+        val listedCategories = remember(categories, settings.hideEmptyNotes, settings.hideDoneLists, uiState.createdHere) {
+            categories.filter { category ->
+                category.uri in uiState.createdHere || (
+                    (!settings.hideEmptyNotes || category.todoCount > 0) &&
+                        // All tasks done: left out with the "hide done lists" chip.
+                        !(settings.hideDoneLists && category.todoCount > 0 && category.doneCount == category.todoCount)
+                    )
+            }
         }
 
         val contentState = remember(uiState.isLoading, categories.isEmpty()) {
@@ -788,10 +798,26 @@ fun HomeScreen(
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
 
-                            if (shownViews.isNotEmpty()) {
-                                SavedViewChips(views = shownViews, selectedKey = viewKey, onSelect = { viewKey = it })
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
+                            SavedViewChips(
+                                views = shownViews,
+                                selectedKey = viewKey,
+                                onSelect = { viewKey = it },
+                                leading = {
+                                    FilterChip(
+                                        selected = settings.hideDoneLists,
+                                        onClick = { appSettingsRepository.setHideDoneLists(!settings.hideDoneLists) },
+                                        label = { Text(text = stringResource(R.string.home_hide_done_lists)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = if (settings.hideDoneLists) Icons.Filled.Check else Icons.Filled.DoneAll,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                            )
+                                        },
+                                    )
+                                },
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             // Syncthing conflicts: the copy's tasks are not shown, so say it here.
                             // Several copies of one note are merged one after the other, the oldest first.
