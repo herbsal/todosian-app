@@ -14,6 +14,8 @@ data class SavedView(
     val alternatives: List<List<FilterTerm>>,
     val folder: String,
     val folders: List<String> = emptyList(),
+    /** Views of the same name from other vaults, shown as one chip with this one: a task matching any of them belongs. */
+    val sameNamed: List<SavedView> = emptyList(),
 ) {
     /** All keywords of the view. */
     val terms: List<FilterTerm> get() = alternatives.flatten().distinctBy { it.key }
@@ -25,7 +27,10 @@ data class SavedView(
      * Whether a task with [text] in the list [listPath] (relative to its vault [listVault], as
      * `Category.pathInVault`) belongs to this view.
      */
-    fun matches(text: String, listVault: String?, listPath: String?): Boolean {
+    fun matches(text: String, listVault: String?, listPath: String?): Boolean =
+        matchesOwn(text, listVault, listPath) || sameNamed.any { it.matchesOwn(text, listVault, listPath) }
+
+    private fun matchesOwn(text: String, listVault: String?, listPath: String?): Boolean {
         val inFolder = folders.isEmpty() ||
             (listPath != null && listVault == folder && folders.any { SavedViews.isInFolder(listPath, it) })
         return inFolder && (alternatives.isEmpty() || alternatives.any { TagFilter.matches(text, it) })
@@ -48,6 +53,17 @@ object SavedViews {
         """(?<![\p{L}\p{N}_])(?:folder|ordner)\s*:?\s*(?:"([^"]*)"|„([^“”"]*)[“”"]|“([^”"]*)”)""",
         RegexOption.IGNORE_CASE,
     )
+
+    /**
+     * The views to offer for the vault [shownVault] (its own), or for all vaults (null): views of the
+     * same name from several vaults become one, e.g. "Small stuff" in both the family and the private vault.
+     */
+    fun forVault(views: List<SavedView>, shownVault: String?): List<SavedView> {
+        if (shownVault != null) return views.filter { it.folder == shownVault }
+        return views.groupBy { it.name.trim().lowercase() }.values.map { same ->
+            if (same.size == 1) same.first() else same.first().copy(sameNamed = same.drop(1))
+        }
+    }
 
     fun parse(lines: List<String>, definitions: TagDefinitions, folder: String): List<SavedView> {
         val note = TagDefinitionParser.parseNote(lines, folderTokens = true)
