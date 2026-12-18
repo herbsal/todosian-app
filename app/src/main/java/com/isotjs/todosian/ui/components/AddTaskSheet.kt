@@ -1,7 +1,6 @@
 package com.isotjs.todosian.ui.components
 
 import android.net.Uri
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material.icons.Icons
@@ -208,7 +207,7 @@ fun AddTaskSheet(
     LaunchedEffect(loadedDefinitions) {
         definitions = loadedDefinitions
         // Tags already in the text (e.g. from quick capture) move to the chips.
-        draft.setText(draft.text, loadedDefinitions, draft.field.selection.end)
+        draft.applyDefinitions(loadedDefinitions)
     }
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
 
@@ -324,7 +323,6 @@ fun AddTaskSheet(
                 .padding(bottom = 16.dp)
                 .then(if (expanded) Modifier else Modifier.pullUp(pullDistance, expand))
                 .verticalScroll(rememberScrollState())
-                .animateContentSize()
                 .clearFocusOnTap(),
         ) {
             Text(
