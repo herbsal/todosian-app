@@ -317,6 +317,7 @@
     <string name="widget_add_task_description">Quickly add a task to any of your categories.</string>
     <string name="widget_title_all_lists">All lists</string>
     <string name="widget_title_in_vault">%1$s · %2$s</string>
+    <string name="widget_title_focus">%1$s · %2$s</string>
     <string name="widget_configure_title">Select a list for this widget</string>
     <string name="widget_configure_vault">Vault</string>
     <string name="widget_configure_all_lists_hint">Shows tasks from every note</string>
