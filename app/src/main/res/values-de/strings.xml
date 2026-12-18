@@ -788,4 +788,5 @@
         <item quantity="other">%d offen</item>
     </plurals>
     <string name="vault_chip">Vault: %1$s</string>
+    <string name="home_hide_done_lists">Erledigte ausblenden</string>
 </resources>
