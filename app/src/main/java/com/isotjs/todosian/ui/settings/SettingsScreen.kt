@@ -158,7 +158,8 @@ import com.isotjs.todosian.data.settings.FolderWatchMode
 import com.isotjs.todosian.data.settings.ReminderRepeat
 import com.isotjs.todosian.sync.FolderWatchScheduler
 import com.isotjs.todosian.notifications.TaskReminderScheduler
-import com.isotjs.todosian.data.settings.DailyFocusMode
+import com.isotjs.todosian.ui.components.DailyFocusRangeDialog
+import com.isotjs.todosian.ui.components.dailyFocusRangeLabel
 import com.isotjs.todosian.data.settings.NewTodoFilePosition
 import com.isotjs.todosian.data.settings.ThemeMode
 import com.isotjs.todosian.data.settings.TodoGrouping
@@ -242,7 +243,7 @@ fun SettingsScreen(
         value = defaultAddTaskFileUri?.let { fileRepository.getDisplayName(it).getOrNull()?.removeSuffix(".md") }
     }
     var showResetDialog by remember { mutableStateOf(false) }
-    var showDailyFocusModeDialog by remember { mutableStateOf(false) }
+    var showDailyFocusRangeDialog by remember { mutableStateOf(false) }
     var showReminderTimeDialog by remember { mutableStateOf(false) }
     var showReminderRepeatDialog by remember { mutableStateOf(false) }
     var showFolderWatchDialog by remember { mutableStateOf(false) }
@@ -553,20 +554,11 @@ fun SettingsScreen(
         )
     }
 
-    if (showDailyFocusModeDialog) {
-        SingleChoiceDialog(
-            title = stringResource(R.string.settings_daily_focus_mode),
-            options = listOf(
-                ChoiceOption(DailyFocusMode.TODAY, stringResource(R.string.settings_daily_focus_mode_today)),
-                ChoiceOption(DailyFocusMode.OVERDUE, stringResource(R.string.settings_daily_focus_mode_overdue)),
-                ChoiceOption(
-                    DailyFocusMode.TODAY_AND_OVERDUE,
-                    stringResource(R.string.settings_daily_focus_mode_today_overdue)
-                ),
-            ),
-            selected = settings.dailyFocusMode,
-            onSelected = { appSettingsRepository.setDailyFocusMode(it) },
-            onDismiss = { showDailyFocusModeDialog = false },
+    if (showDailyFocusRangeDialog) {
+        DailyFocusRangeDialog(
+            initial = settings.dailyFocusRange,
+            onConfirm = { appSettingsRepository.setDailyFocusRange(it) },
+            onDismiss = { showDailyFocusRangeDialog = false },
         )
     }
 
@@ -959,8 +951,8 @@ fun SettingsScreen(
                                 SettingsNavRow(
                                     icon = Icons.Filled.Info,
                                     title = stringResource(R.string.settings_daily_focus_mode),
-                                    subtitle = dailyFocusModeLabel(settings.dailyFocusMode),
-                                    onClick = { showDailyFocusModeDialog = true },
+                                    subtitle = dailyFocusRangeLabel(LocalResources.current, settings.dailyFocusRange),
+                                    onClick = { showDailyFocusRangeDialog = true },
                                 )
                             }
                         }
@@ -1645,15 +1637,6 @@ private fun newTodoFilePositionLabel(position: NewTodoFilePosition): String {
     return when (position) {
         NewTodoFilePosition.TOP -> stringResource(R.string.settings_new_todo_file_position_top)
         NewTodoFilePosition.BOTTOM -> stringResource(R.string.settings_new_todo_file_position_bottom)
-    }
-}
-
-@Composable
-private fun dailyFocusModeLabel(mode: DailyFocusMode): String {
-    return when (mode) {
-        DailyFocusMode.TODAY -> stringResource(R.string.settings_daily_focus_mode_today)
-        DailyFocusMode.OVERDUE -> stringResource(R.string.settings_daily_focus_mode_overdue)
-        DailyFocusMode.TODAY_AND_OVERDUE -> stringResource(R.string.settings_daily_focus_mode_today_overdue)
     }
 }
 

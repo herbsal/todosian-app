@@ -11,7 +11,9 @@ import com.isotjs.todosian.R
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.settings.AppSettingsRepository
+import com.isotjs.todosian.data.settings.DailyFocusRange
 import com.isotjs.todosian.ui.components.awaitMinimumPullRefreshDuration
+import com.isotjs.todosian.utils.DailyFocusFilter
 import com.isotjs.todosian.utils.MarkdownParser
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 data class HomeUiState(
     val isLoading: Boolean = false,
@@ -28,14 +31,9 @@ data class HomeUiState(
     /** Lists created in this session; they stay visible even while they hold no tasks. */
     val createdHere: Set<Uri> = emptySet(),
 ) {
-    fun remainingFor(mode: com.isotjs.todosian.data.settings.DailyFocusMode): Int {
-        return when (mode) {
-            com.isotjs.todosian.data.settings.DailyFocusMode.TODAY -> categories.sumOf { it.dueTodayCount }
-            com.isotjs.todosian.data.settings.DailyFocusMode.OVERDUE -> categories.sumOf { it.overdueCount }
-            com.isotjs.todosian.data.settings.DailyFocusMode.TODAY_AND_OVERDUE ->
-                categories.sumOf { it.dueTodayCount + it.overdueCount }
-        }
-    }
+    /** Open tasks in the daily focus on [today] (yyyy-MM-dd), for the badge on its tab. */
+    fun remainingFor(range: DailyFocusRange, today: String = LocalDate.now().toString()): Int =
+        categories.sumOf { category -> category.openTodos.count { DailyFocusFilter.matches(it, range, today) } }
 }
 
 class HomeViewModel(

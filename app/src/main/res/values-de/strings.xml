@@ -180,7 +180,17 @@
     <string name="settings_show_daily_focus_subtitle">Offene Aufgaben auf dem Startbildschirm zeigen.</string>
     <string name="settings_daily_focus_mode">Inhalt des Tagesfokus</string>
     <string name="settings_daily_focus_mode_today">Heute</string>
-    <string name="settings_daily_focus_mode_overdue">Überfällig</string>
+    <string name="settings_daily_focus_mode_overdue">Nur überfällig</string>
+    <plurals name="settings_daily_focus_mode_today_overdue_limited">
+        <item quantity="one">Heute + %1$d Tag überfällig</item>
+        <item quantity="other">Heute + %1$d Tage überfällig</item>
+    </plurals>
+    <string name="settings_daily_focus_days_prefix">Bis zu</string>
+    <string name="settings_daily_focus_days_no_limit">Unbegrenzt</string>
+    <plurals name="settings_daily_focus_days_unit">
+        <item quantity="one">Tag</item>
+        <item quantity="other">Tage</item>
+    </plurals>
     <string name="settings_daily_focus_mode_today_overdue">Heute und überfällig</string>
     <string name="settings_category_sort">Sortierung der Listen</string>
     <string name="settings_sort_az">A–Z</string>

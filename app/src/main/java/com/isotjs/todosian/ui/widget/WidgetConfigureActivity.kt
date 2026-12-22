@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -68,7 +69,9 @@ import com.isotjs.todosian.ui.theme.TodosianTheme
 import com.isotjs.todosian.utils.SavedView
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Star
-import com.isotjs.todosian.data.settings.DailyFocusMode
+import com.isotjs.todosian.data.settings.DailyFocusRange
+import com.isotjs.todosian.ui.components.DailyFocusRangeDialog
+import com.isotjs.todosian.ui.components.dailyFocusRangeLabel
 import kotlinx.coroutines.launch
 
 /**
@@ -84,6 +87,9 @@ class WidgetConfigureActivity : ComponentActivity() {
 
     // The widget's vault (folder URI), pre-filled like showCompleted; null: all vaults.
     private val vault = mutableStateOf<String?>(null)
+
+    // The widget's own daily focus range; null until it has one, then the app's range is offered.
+    private val focusRange = mutableStateOf<DailyFocusRange?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,6 +137,7 @@ class WidgetConfigureActivity : ComponentActivity() {
             }.getOrNull()
             showCompleted.value = prefs?.get(KEY_SHOW_COMPLETED) ?: true
             vault.value = prefs?.get(KEY_SELECTED_VAULT)
+            focusRange.value = prefs?.let { WidgetSelection.from(it).focusRange }
         }
 
         val initialSettings = app.appSettingsRepository.settings
@@ -156,6 +163,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                         fileRepository = app.fileRepository,
                         showCompleted = showCompleted.value,
                         vault = vault.value,
+                        focusRange = focusRange.value ?: settings.dailyFocusRange,
                         onVaultChange = { vault.value = it },
                         onShowCompletedChange = { checked ->
                             showCompleted.value = checked
@@ -217,6 +225,7 @@ private fun WidgetConfigureScreen(
     fileRepository: FileRepository?,
     showCompleted: Boolean,
     vault: String?,
+    focusRange: DailyFocusRange,
     onVaultChange: (String?) -> Unit,
     onShowCompletedChange: (Boolean) -> Unit,
     onConfirm: (WidgetSelection) -> Unit,
@@ -242,6 +251,15 @@ private fun WidgetConfigureScreen(
     val shownCategories = if (shownVault == null) categories else categories.filter { it.vault == shownVault.uri }
     val shownViews = if (shownVault == null) savedViews else savedViews.filter { it.folder == vault }
     val vaultColors = vaultColorsOf(vaults)
+    var showFocusDialog by remember { mutableStateOf(false) }
+
+    if (showFocusDialog) {
+        DailyFocusRangeDialog(
+            initial = focusRange,
+            onConfirm = { onConfirm(WidgetSelection(null, null, focusRange = it)) },
+            onDismiss = { showFocusDialog = false },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -346,13 +364,10 @@ private fun WidgetConfigureScreen(
                             },
                         )
                     }
-                    items(
-                        items = DailyFocusMode.entries,
-                        key = { "focus\u001F${it.name}" },
-                    ) { mode ->
+                    item(key = FOCUS_KEY) {
                         ListItem(
                             headlineContent = { Text(text = stringResource(R.string.home_daily_focus_title)) },
-                            supportingContent = { Text(text = stringResource(focusModeLabel(mode))) },
+                            supportingContent = { Text(text = dailyFocusRangeLabel(LocalResources.current, focusRange)) },
                             leadingContent = {
                                 Icon(
                                     imageVector = Icons.Filled.Star,
@@ -363,9 +378,7 @@ private fun WidgetConfigureScreen(
                             colors = ListItemDefaults.colors(
                                 containerColor = Color.Transparent,
                             ),
-                            modifier = Modifier.clickable {
-                                onConfirm(WidgetSelection(null, null, focusMode = mode))
-                            },
+                            modifier = Modifier.clickable { showFocusDialog = true },
                         )
                     }
                     items(
@@ -430,12 +443,7 @@ private fun WidgetConfigureScreen(
     }
 }
 
-private fun focusModeLabel(mode: DailyFocusMode): Int = when (mode) {
-    DailyFocusMode.TODAY -> R.string.settings_daily_focus_mode_today
-    DailyFocusMode.OVERDUE -> R.string.settings_daily_focus_mode_overdue
-    DailyFocusMode.TODAY_AND_OVERDUE -> R.string.settings_daily_focus_mode_today_overdue
-}
-
 private const val ALL_LISTS_KEY = "all_lists"
 private const val VAULT_KEY = "vault"
+private const val FOCUS_KEY = "focus"
 private const val SHOW_COMPLETED_KEY = "show_completed"

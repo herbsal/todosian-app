@@ -13,7 +13,7 @@ import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.model.priorityRank
 import com.isotjs.todosian.data.settings.AppSettingsRepository
-import com.isotjs.todosian.data.settings.DailyFocusMode
+import com.isotjs.todosian.data.settings.DailyFocusRange
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TaskMarkers
 import kotlinx.coroutines.FlowPreview
@@ -52,7 +52,7 @@ data class DailyFocusUiState(
 
 class DailyFocusViewModel(
     private val fileRepository: FileRepository,
-    val mode: DailyFocusMode,
+    val range: DailyFocusRange,
     val enableTasksPluginSupport: Boolean,
     private val appSettingsRepository: AppSettingsRepository,
     /** For a saved view: every open task, not only the ones due. */
@@ -122,7 +122,7 @@ class DailyFocusViewModel(
 
                 MarkdownParser.parse(lines, markers)
                     .filter { !it.isDone }
-                    .filter { todo -> showAllOpen || DailyFocusFilter.matches(todo, mode, today) }
+                    .filter { todo -> showAllOpen || DailyFocusFilter.matches(todo, range, today) }
                     .forEach { todo ->
                         tasks.add(
                             DailyFocusTask(
@@ -270,7 +270,7 @@ class DailyFocusViewModel(
 
             MarkdownParser.parse(lines, markers)
                 .filter { !it.isDone }
-                .filter { todo -> showAllOpen || DailyFocusFilter.matches(todo, mode, today) }
+                .filter { todo -> showAllOpen || DailyFocusFilter.matches(todo, range, today) }
                 .forEach { todo ->
                     tasks.add(
                         DailyFocusTask(
