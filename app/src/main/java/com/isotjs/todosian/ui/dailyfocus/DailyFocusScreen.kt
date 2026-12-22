@@ -71,7 +71,7 @@ import com.isotjs.todosian.ui.components.groupedTaskRows
 import com.isotjs.todosian.utils.TodoSorting
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.settings.AppSettingsRepository
-import com.isotjs.todosian.data.settings.DailyFocusMode
+import com.isotjs.todosian.data.settings.DailyFocusRange
 import com.isotjs.todosian.ui.components.TagFilterBar
 import com.isotjs.todosian.ui.components.TagQuickPicker
 import com.isotjs.todosian.ui.components.TaskTextField
@@ -117,10 +117,10 @@ fun DailyFocusScreen(
     )
 
     val viewModel: DailyFocusViewModel = viewModel(
-        key = "daily_focus_${settings.dailyFocusMode.name}_${settings.enableTasksPluginSupport}_$isView",
+        key = "daily_focus_${settings.dailyFocusRange.mode.name}_${settings.dailyFocusRange.storedOverdueDays}_${settings.enableTasksPluginSupport}_$isView",
         factory = DailyFocusViewModelFactory(
             fileRepository = fileRepository,
-            mode = settings.dailyFocusMode,
+            range = settings.dailyFocusRange,
             enableTasksPluginSupport = settings.enableTasksPluginSupport,
             appSettingsRepository = appSettingsRepository,
             showAllOpen = isView,
@@ -456,7 +456,7 @@ fun DailyFocusScreen(
 
 private class DailyFocusViewModelFactory(
     private val fileRepository: FileRepository,
-    private val mode: DailyFocusMode,
+    private val range: DailyFocusRange,
     private val enableTasksPluginSupport: Boolean,
     private val appSettingsRepository: AppSettingsRepository,
     private val showAllOpen: Boolean = false,
@@ -466,7 +466,7 @@ private class DailyFocusViewModelFactory(
             @Suppress("UNCHECKED_CAST")
             return DailyFocusViewModel(
                 fileRepository = fileRepository,
-                mode = mode,
+                range = range,
                 enableTasksPluginSupport = enableTasksPluginSupport,
                 appSettingsRepository = appSettingsRepository,
                 showAllOpen = showAllOpen,

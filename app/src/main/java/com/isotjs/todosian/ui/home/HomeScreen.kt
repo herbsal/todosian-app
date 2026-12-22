@@ -621,7 +621,7 @@ fun HomeScreen(
             NavigationBar {
                 // Daily focus on the left, as its own tab; hidden when switched off in the settings.
                 if (settings.showDailyFocus) {
-                    val remaining = uiState.copy(categories = visibleCategories).remainingFor(settings.dailyFocusMode)
+                    val remaining = uiState.copy(categories = visibleCategories).remainingFor(settings.dailyFocusRange)
                     NavigationBarItem(
                         selected = shownTab == HomeTab.FOCUS,
                         onClick = { tab = HomeTab.FOCUS },
