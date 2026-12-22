@@ -21,7 +21,7 @@ interface AppSettingsRepository {
     fun setDynamicColorEnabled(enabled: Boolean)
 
     fun setShowDailyFocus(enabled: Boolean)
-    fun setDailyFocusMode(mode: DailyFocusMode)
+    fun setDailyFocusRange(range: DailyFocusRange)
     fun setCategorySort(sort: CategorySort)
     fun setTodoGrouping(grouping: TodoGrouping)
     fun setTodoSort(sort: TodoSort)
@@ -127,8 +127,11 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putBoolean(KEY_SHOW_DAILY_FOCUS, enabled) }
     }
 
-    override fun setDailyFocusMode(mode: DailyFocusMode) {
-        prefs.edit { putString(KEY_DAILY_FOCUS_MODE, mode.name) }
+    override fun setDailyFocusRange(range: DailyFocusRange) {
+        prefs.edit {
+            putString(KEY_DAILY_FOCUS_MODE, range.mode.name)
+            putInt(KEY_DAILY_FOCUS_OVERDUE_DAYS, range.storedOverdueDays)
+        }
     }
 
     override fun setCategorySort(sort: CategorySort) {
@@ -295,9 +298,10 @@ class SharedPrefsAppSettingsRepository(
             themeMode = themeMode,
             dynamicColorEnabled = prefs.getBoolean(KEY_DYNAMIC_COLOR, true),
             showDailyFocus = prefs.getBoolean(KEY_SHOW_DAILY_FOCUS, true),
-            dailyFocusMode = prefs.getString(KEY_DAILY_FOCUS_MODE, null)?.let { raw ->
-                runCatching { DailyFocusMode.valueOf(raw) }.getOrNull()
-            } ?: DailyFocusMode.TODAY,
+            dailyFocusRange = DailyFocusRange.fromStored(
+                mode = prefs.getString(KEY_DAILY_FOCUS_MODE, null),
+                overdueDays = prefs.getInt(KEY_DAILY_FOCUS_OVERDUE_DAYS, DailyFocusRange.NO_LIMIT),
+            ) ?: DailyFocusRange(),
             categorySort = categorySort,
             todoGrouping = todoGrouping,
             todoSort = todoSort,
@@ -355,6 +359,7 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_SHOW_DAILY_FOCUS = "show_daily_focus"
         private const val KEY_DAILY_FOCUS_MODE = "daily_focus_mode"
+        private const val KEY_DAILY_FOCUS_OVERDUE_DAYS = "daily_focus_overdue_days"
         private const val KEY_CATEGORY_SORT = "category_sort"
         private const val KEY_TODO_GROUPING = "todo_grouping"
         private const val KEY_TODO_SORT = "todo_sort"

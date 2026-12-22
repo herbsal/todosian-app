@@ -6,7 +6,7 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = true,
     val showDailyFocus: Boolean = true,
-    val dailyFocusMode: DailyFocusMode = DailyFocusMode.TODAY,
+    val dailyFocusRange: DailyFocusRange = DailyFocusRange(),
     val categorySort: CategorySort = CategorySort.A_Z,
     val todoGrouping: TodoGrouping = TodoGrouping.GROUPED,
     val todoSort: TodoSort = TodoSort.FILE_ORDER,
@@ -74,8 +74,29 @@ data class AppSettings(
 
 enum class DailyFocusMode {
     TODAY,
-    OVERDUE,
     TODAY_AND_OVERDUE,
+    OVERDUE,
+}
+
+/** Which due dates the daily focus covers; the app and each widget have their own. */
+data class DailyFocusRange(
+    val mode: DailyFocusMode = DailyFocusMode.TODAY,
+    /** For [DailyFocusMode.TODAY_AND_OVERDUE]: at most this many days overdue; null = no limit. */
+    val maxOverdueDays: Int? = null,
+) {
+    /** [maxOverdueDays] as a number for the preferences; [NO_LIMIT] for none. */
+    val storedOverdueDays: Int get() = maxOverdueDays ?: NO_LIMIT
+
+    companion object {
+        const val HIGHEST_OVERDUE_LIMIT = 30
+        const val NO_LIMIT = 0
+
+        /** The range as stored by name and number; null when [mode] is missing or unknown. */
+        fun fromStored(mode: String?, overdueDays: Int?): DailyFocusRange? {
+            val known = DailyFocusMode.entries.firstOrNull { it.name == mode } ?: return null
+            return DailyFocusRange(known, overdueDays?.takeIf { it > NO_LIMIT }?.coerceAtMost(HIGHEST_OVERDUE_LIMIT))
+        }
+    }
 }
 
 enum class ThemeMode {
