@@ -2,6 +2,7 @@ package com.isotjs.todosian
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,14 +14,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.isotjs.todosian.ui.theme.TodosianTheme
 import com.isotjs.todosian.ui.components.LocalVaultColors
 import com.isotjs.todosian.ui.components.rememberVaults
 import com.isotjs.todosian.ui.components.vaultColorsOf
 import androidx.compose.runtime.CompositionLocalProvider
 import com.isotjs.todosian.data.settings.ThemeMode
+import com.isotjs.todosian.ui.widget.WidgetRefresher
 import com.isotjs.todosian.utils.SharedText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Request to open the add-task flow; [categoryUri] non-null routes straight into that note.
@@ -83,6 +88,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // The app shows notes changed by other apps right away; the widget should not lag behind.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { WidgetRefresher.refreshWidgets(applicationContext) }
+                .onFailure { Log.w(TAG, "Widget refresh failed", it) }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -125,6 +139,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val TAG = "MainActivity"
         const val EXTRA_OPEN_ADD_TASK = "open_add_task"
         const val EXTRA_OPEN_ADD_TASK_CATEGORY = "open_add_task_category"
         const val EXTRA_EDIT_TASK_CATEGORY = "edit_task_category"
