@@ -264,8 +264,11 @@ object WidgetRefresher {
     /**
      * Reloads the task snapshots from the files and updates all placed [TodosianWidget] instances.
      * Concurrent calls are serialized so overlapping triggers cannot interleave state writes.
+     *
+     * With [fromIndex] the tasks come from the note index without looking at the folders, for
+     * refreshes where only the date changed. An empty index falls back to the folders.
      */
-    suspend fun refreshWidgets(callerContext: Context) {
+    suspend fun refreshWidgets(callerContext: Context, fromIndex: Boolean = false) {
         // Glance keeps each widget state's DataStore, and the context it was opened with, for the
         // whole process. Callers may pass an Activity, which must not end up there.
         val context = callerContext.applicationContext
@@ -288,7 +291,8 @@ object WidgetRefresher {
         val tagDisplay = TagDisplaySettings.decode(appSettings.tagDisplay)
 
         refreshMutex.withLock {
-            val categories = fileRepository.getCategories(markers).getOrDefault(emptyList())
+            val indexed = if (fromIndex) fileRepository.getIndexedCategories(markers) else emptyList()
+            val categories = indexed.ifEmpty { fileRepository.getCategories(markers).getOrDefault(emptyList()) }
             val widgetStates = glanceIds.map { glanceId ->
                 runCatching {
                     getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)

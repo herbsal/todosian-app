@@ -11,6 +11,7 @@ import com.isotjs.todosian.notifications.DueReminderScheduler
 import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.sync.DeepCheckWorker
 import com.isotjs.todosian.sync.FolderWatchScheduler
+import com.isotjs.todosian.ui.widget.WidgetDayChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +47,8 @@ class TodosianApplication : Application() {
 
         // A save cut off by a crash or a killed app is repaired before anything else reads the note.
         appScope.launch { fileRepository.recoverInterruptedWrites() }
+
+        appScope.launch { WidgetDayChange.schedule(applicationContext) }
 
         appScope.launch {
             // Re-plan ⏰ alarms on start and whenever a setting that affects them changes.
