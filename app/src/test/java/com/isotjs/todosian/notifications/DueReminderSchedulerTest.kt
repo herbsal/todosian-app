@@ -32,6 +32,13 @@ class DueReminderSchedulerTest {
     }
 
     @Test
+    fun `shortly after midnight is always the next day once it passed`() {
+        val expected = utc(2027, 1, 1, 0, 1).toInstant().toEpochMilli()
+        assertEquals(expected, DueReminderScheduler.nextTriggerMillis(0, 1, utc(2026, 12, 31, 23, 59)))
+        assertEquals(expected, DueReminderScheduler.nextTriggerMillis(0, 1, utc(2026, 12, 31, 0, 1)))
+    }
+
+    @Test
     fun `handles minute component`() {
         val now = utc(2026, 8, 10, 21, 45)
         val expected = utc(2026, 8, 11, 8, 15).toInstant().toEpochMilli()
