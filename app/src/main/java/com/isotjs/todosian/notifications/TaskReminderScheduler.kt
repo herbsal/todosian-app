@@ -55,6 +55,8 @@ object TaskReminderScheduler {
     private const val STATE_PREFS = "task_reminder_state"
     private const val KEY_SCHEDULED = "scheduled"
     private const val KEY_NOTIFIED = "notified"
+    private const val KEY_MISSED = "missed"
+    const val TEST_DELAY_SECONDS = 10
     private const val KEY_SIGNATURES = "alarm_signatures"
     private const val RECORD_SEPARATOR = '\u001E'
     private const val SYNC_DEBOUNCE_MS = 750L
@@ -90,6 +92,47 @@ object TaskReminderScheduler {
         val prefs = statePrefs(context)
         val notified = readNotified(prefs).toMutableMap().apply { put(key, at) }
         prefs.edit { putStringSet(KEY_NOTIFIED, encode(notified)) }
+    }
+
+    /** Remembers that Android blocked the reminder [key]. */
+    fun recordMissed(context: Context, key: String) {
+        val prefs = statePrefs(context)
+        prefs.edit { putStringSet(KEY_MISSED, prefs.getStringSet(KEY_MISSED, emptySet()).orEmpty() + key) }
+    }
+
+    /** How many reminders Android blocked since notifications last worked. */
+    fun missedCount(context: Context): Int = statePrefs(context).getStringSet(KEY_MISSED, emptySet()).orEmpty().size
+
+    /** Whether any reminder is planned, so a problem with them matters. */
+    fun hasPlanned(context: Context): Boolean = !statePrefs(context).getStringSet(KEY_SCHEDULED, emptySet()).isNullOrEmpty()
+
+    /**
+     * Shows blocked reminders now that notifications work again; the planner leaves out those of
+     * finished tasks and those older than [TaskReminderPlanner.CATCH_UP].
+     */
+    suspend fun showMissed(context: Context) {
+        val prefs = statePrefs(context)
+        if (missedCount(context) == 0 || !ReminderHealth.canShow(context)) return
+        syncMutex.withLock {
+            val missed = prefs.getStringSet(KEY_MISSED, emptySet()).orEmpty()
+            prefs.edit {
+                putStringSet(KEY_NOTIFIED, encode(readNotified(prefs) - missed))
+                remove(KEY_MISSED)
+            }
+        }
+        sync(context)
+    }
+
+    /** Plans a test reminder in [TEST_DELAY_SECONDS], through the same kind of alarm as real ones. */
+    fun scheduleTest(context: Context) {
+        val intent = Intent(context, TaskReminderReceiver::class.java).apply { action = TaskReminderReceiver.ACTION_TEST }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        wakeAt(context.getSystemService(AlarmManager::class.java), System.currentTimeMillis() + TEST_DELAY_SECONDS * 1000L, pendingIntent)
     }
 
     private suspend fun syncLocked(context: Context) {
@@ -211,7 +254,11 @@ object TaskReminderScheduler {
 
     private fun setAlarm(context: Context, alarmManager: AlarmManager, planned: PlannedReminder) {
         val triggerMillis = planned.triggerAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val pendingIntent = firePendingIntent(context, planned.key, planned.candidate)
+        wakeAt(alarmManager, triggerMillis, firePendingIntent(context, planned.key, planned.candidate))
+    }
+
+    /** An alarm on time where Android allows it, else as close as it gets. */
+    private fun wakeAt(alarmManager: AlarmManager, triggerMillis: Long, pendingIntent: PendingIntent) {
         val canBeExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         try {
             if (canBeExact) {

@@ -22,6 +22,7 @@ import com.isotjs.todosian.ui.components.vaultColorsOf
 import androidx.compose.runtime.CompositionLocalProvider
 import com.isotjs.todosian.data.settings.ThemeMode
 import com.isotjs.todosian.ui.widget.WidgetRefresher
+import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.utils.SharedText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,6 +95,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { WidgetRefresher.refreshWidgets(applicationContext) }
                 .onFailure { Log.w(TAG, "Widget refresh failed", it) }
+            // Notifications may have been allowed since: reminders that were blocked show now.
+            TaskReminderScheduler.showMissed(applicationContext)
         }
     }
 
