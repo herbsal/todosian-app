@@ -1,0 +1,421 @@
+package com.isotjs.todosian.ui.home
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.isotjs.todosian.R
+import com.isotjs.todosian.data.model.Category
+import com.isotjs.todosian.data.settings.AppSettings
+import com.isotjs.todosian.ui.components.LocalVaultColors
+import com.isotjs.todosian.ui.components.NumberWheelDialog
+import com.isotjs.todosian.ui.components.TodoMetaLine
+import com.isotjs.todosian.ui.components.VaultDot
+import com.isotjs.todosian.ui.components.buildMetaItems
+import com.isotjs.todosian.ui.components.dayLabel
+import com.isotjs.todosian.ui.components.showDatePicker
+import com.isotjs.todosian.utils.CalendarAgenda
+import com.isotjs.todosian.utils.DecisionReason
+import com.isotjs.todosian.utils.DecisionTasks
+import com.isotjs.todosian.utils.TagDefinitions
+import com.isotjs.todosian.utils.TagDisplay
+import com.isotjs.todosian.utils.TagDisplaySettings
+import com.isotjs.todosian.utils.TaskDecision
+import com.isotjs.todosian.utils.TodoDates
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/** Where the user is in a round of [DecisionTasks.ROUND_SIZE] tasks. */
+data class DecisionRound(
+    val decided: Int = 0,
+    /** Skipped tasks (see [DecisionItem.key]); they come again in the next round. */
+    val skipped: Set<String> = emptySet(),
+) : java.io.Serializable {
+    val shown: Int get() = decided + skipped.size
+}
+
+/**
+ * "Needs a decision": the tasks that would be forgotten, undated or long overdue, one at a time.
+ * One tap decides and the next one follows.
+ */
+@Composable
+fun DecisionTab(
+    /** All tasks that wait, also the skipped ones; without those being written. */
+    items: List<DecisionItem>,
+    round: DecisionRound,
+    onRoundChange: (DecisionRound) -> Unit,
+    settings: AppSettings,
+    tagDefinitionsOf: (Category) -> TagDefinitions?,
+    tagDisplay: TagDisplaySettings,
+    onDecide: (DecisionItem, TaskDecision) -> Unit,
+    onOpenList: (Category) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val next = if (round.shown >= DecisionTasks.ROUND_SIZE) null else items.firstOrNull { it.key !in round.skipped }
+    AnimatedContent(
+        targetState = next,
+        contentKey = { it?.key },
+        transitionSpec = {
+            (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(220))) togetherWith fadeOut(tween(120))
+        },
+        label = "decision",
+        modifier = modifier,
+    ) { item ->
+        if (item == null) {
+            RoundEnd(
+                waiting = items.size,
+                round = round,
+                onContinue = { onRoundChange(DecisionRound()) },
+            )
+        } else {
+            val total = minOf(DecisionTasks.ROUND_SIZE, round.decided + items.size)
+            DecisionPage(
+                item = item,
+                current = item.key == next?.key,
+                progress = stringResource(R.string.decision_progress, (round.shown + 1).coerceAtMost(total), total),
+                settings = settings,
+                definitions = tagDefinitionsOf(item.category) ?: TagDefinitions.EMPTY,
+                tagDisplay = tagDisplay,
+                onDecide = { decision ->
+                    onRoundChange(round.copy(decided = round.decided + 1))
+                    onDecide(item, decision)
+                },
+                onSkip = { onRoundChange(round.copy(skipped = round.skipped + item.key)) },
+                onOpenList = { onOpenList(item.category) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DecisionPage(
+    item: DecisionItem,
+    /** False while the page slides out: its buttons no longer count. */
+    current: Boolean,
+    progress: String,
+    settings: AppSettings,
+    definitions: TagDefinitions,
+    tagDisplay: TagDisplaySettings,
+    onDecide: (TaskDecision) -> Unit,
+    onSkip: () -> Unit,
+    onOpenList: () -> Unit,
+) {
+    val context = LocalContext.current
+    val today = LocalDate.now()
+    val thisWeek = DecisionTasks.thisWeek(today)
+    var askSomeday by remember { mutableStateOf(false) }
+    // A double tap must not decide about the next task unseen.
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(TAP_GUARD_MS)
+        ready = true
+    }
+    val enabled = current && ready
+
+    if (askSomeday) {
+        NumberWheelDialog(
+            title = stringResource(R.string.decision_someday_dialog_title),
+            text = stringResource(R.string.decision_someday_dialog_text),
+            initial = settings.somedayMonths,
+            range = 0..DecisionTasks.MAX_SOMEDAY_MONTHS,
+            unit = { monthsUnit(it) },
+            firstLabel = stringResource(R.string.decision_never),
+            onConfirm = { onDecide(TaskDecision.Someday(it)) },
+            onDismiss = { askSomeday = false },
+        )
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            // Room for the quick capture button.
+            .padding(bottom = 88.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.decision_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(text = progress, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TaskCard(item, today, settings, definitions, tagDisplay, onOpenList)
+
+        ButtonRow {
+            DecisionButton(
+                icon = Icons.Filled.Today,
+                label = stringResource(R.string.date_today),
+                enabled = enabled,
+                primary = true,
+                modifier = Modifier.weight(1f),
+            ) { onDecide(TaskDecision.MoveTo(today)) }
+            DecisionButton(
+                icon = Icons.Filled.DateRange,
+                label = stringResource(R.string.decision_this_week),
+                detail = dayLabel(thisWeek, today),
+                enabled = enabled,
+                primary = true,
+                modifier = Modifier.weight(1f),
+            ) { onDecide(TaskDecision.MoveTo(thisWeek)) }
+        }
+        // Someday would end the repetition of a repeating task.
+        val repeats = !item.todo.recurrence.isNullOrBlank()
+        ButtonRow {
+            DecisionButton(
+                icon = Icons.Filled.Event,
+                label = stringResource(R.string.decision_pick_date),
+                enabled = enabled,
+                primary = true,
+                modifier = Modifier.weight(1f),
+            ) {
+                showDatePicker(context, today.plusDays(1)) { picked ->
+                    TodoDates.parseDate(picked)?.let { onDecide(TaskDecision.MoveTo(it)) }
+                }
+            }
+            if (!repeats) {
+                DecisionButton(
+                    icon = Icons.Filled.Bedtime,
+                    label = stringResource(R.string.decision_someday),
+                    detail = somedayLabel(settings.somedayMonths),
+                    enabled = enabled,
+                    primary = true,
+                    onLongClick = { askSomeday = true },
+                    onLongClickLabel = stringResource(R.string.decision_someday_dialog_title),
+                    modifier = Modifier.weight(1f),
+                ) { onDecide(TaskDecision.Someday(settings.somedayMonths)) }
+            }
+        }
+        ButtonRow {
+            DecisionButton(
+                icon = Icons.Filled.Check,
+                label = stringResource(R.string.decision_done),
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            ) { onDecide(TaskDecision.Done) }
+            DecisionButton(
+                icon = Icons.Filled.Delete,
+                label = stringResource(R.string.decision_delete),
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            ) { onDecide(TaskDecision.Delete) }
+            DecisionButton(
+                icon = Icons.Filled.SkipNext,
+                label = stringResource(R.string.decision_skip),
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onClick = onSkip,
+            )
+        }
+        if (!repeats) {
+            Text(
+                text = stringResource(R.string.decision_someday_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TaskCard(
+    item: DecisionItem,
+    today: LocalDate,
+    settings: AppSettings,
+    definitions: TagDefinitions,
+    tagDisplay: TagDisplaySettings,
+    onOpenList: () -> Unit,
+) {
+    val shown = remember(item.todo.text, definitions, tagDisplay) { TagDisplay.split(item.todo.text, definitions, tagDisplay) }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(20.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .clickable(onClickLabel = stringResource(R.string.decision_open_list), onClick = onOpenList)
+                    .padding(vertical = 4.dp),
+            ) {
+                val vaultColors = LocalVaultColors.current
+                item.category.vault?.let { vaultColors[it] }?.let { VaultDot(colorIndex = it) }
+                Text(
+                    text = item.category.pathInVault,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(text = shown.title, style = MaterialTheme.typography.headlineSmall)
+            val meta = buildMetaItems(item.todo, enableTasksPluginSupport = true, useEmojisInUi = settings.tasksPluginUseEmojisInUi, badges = shown.badges)
+            if (meta.isNotEmpty()) TodoMetaLine(items = meta, muted = false)
+            Text(
+                text = ageLabel(item, today),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (item.reason == DecisionReason.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ageLabel(item: DecisionItem, today: LocalDate): String {
+    fun daysSince(date: LocalDate): Int = ChronoUnit.DAYS.between(date, today).toInt()
+    return when (item.reason) {
+        DecisionReason.OVERDUE -> {
+            val days = CalendarAgenda.dateOf(item.todo)?.let(::daysSince) ?: 0
+            pluralStringResource(R.plurals.decision_overdue, days, days)
+        }
+        DecisionReason.SOMEDAY_BACK -> stringResource(R.string.decision_someday_back)
+        DecisionReason.UNDATED -> TodoDates.parseDate(item.todo.createdDate)?.let(::daysSince)?.let { days ->
+            pluralStringResource(R.plurals.decision_undated_since, days, days)
+        } ?: stringResource(R.string.decision_undated)
+    }
+}
+
+/** After a round: how many still wait, or that nothing does. */
+@Composable
+private fun RoundEnd(waiting: Int, round: DecisionRound, onContinue: () -> Unit) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(24.dp),
+        ) {
+            Text(
+                text = stringResource(if (waiting == 0) R.string.decision_empty_title else R.string.decision_round_title),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = when {
+                    waiting > 0 -> pluralStringResource(R.plurals.decision_round_waiting, waiting, waiting)
+                    round.decided > 0 -> stringResource(R.string.decision_all_decided)
+                    else -> stringResource(R.string.decision_empty_text)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            if (waiting > 0) {
+                Button(onClick = onContinue) { Text(text = stringResource(R.string.decision_continue)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ButtonRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth(), content = content)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DecisionButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    primary: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    onClick: () -> Unit,
+) {
+    val container: Color
+    val content: Color
+    if (primary) {
+        container = MaterialTheme.colorScheme.secondaryContainer
+        content = MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        container = MaterialTheme.colorScheme.surfaceContainerHigh
+        content = MaterialTheme.colorScheme.onSurface
+    }
+    Surface(shape = MaterialTheme.shapes.large, color = container, contentColor = content, modifier = modifier) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .combinedClickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onLongClickLabel = onLongClickLabel,
+                    onLongClick = onLongClick,
+                    onClick = onClick,
+                )
+                .fillMaxWidth()
+                .heightIn(min = if (primary) 84.dp else 64.dp)
+                .padding(8.dp),
+        ) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(text = label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            if (detail != null) {
+                Text(text = detail, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** "back in 3 months" or "does not come back". */
+@Composable
+internal fun somedayLabel(months: Int): String =
+    if (months == 0) stringResource(R.string.decision_someday_never) else pluralStringResource(R.plurals.decision_someday_months, months, months)
+
+/** The word after the number of months; nothing after "never". */
+@Composable
+internal fun monthsUnit(months: Int): String = if (months == 0) "" else pluralStringResource(R.plurals.decision_months_unit, months)
+
+private const val TAP_GUARD_MS = 300L
