@@ -22,7 +22,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.isotjs.todosian.MainActivity
+import com.isotjs.todosian.ui.addtask.QuickAddActivity
 import com.isotjs.todosian.R
 
 class AddTaskWidget : GlanceAppWidget() {
@@ -39,9 +39,8 @@ class AddTaskWidget : GlanceAppWidget() {
     private fun AddTaskContent() {
         val context = LocalContext.current
         val openAddTaskAction = actionStartActivity(
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(MainActivity.EXTRA_OPEN_ADD_TASK, true)
+            Intent(context, QuickAddActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
         )
 

@@ -288,8 +288,10 @@ fun CategoryScreen(
             addTaskText = initialAddText
         }
     }
-    val addTaskLists by produceState(emptyList<Category>(), addTaskText != null) {
-        if (addTaskText != null && value.isEmpty()) {
+    // Read ahead while the sheet is closed, so it opens with the right vault and list right away.
+    val addTaskLists by produceState(emptyList<Category>(), addTaskText != null, uiState.isLoading) {
+        val needed = if (addTaskText != null) value.isEmpty() else !uiState.isLoading
+        if (needed) {
             value = fileRepository.getIndexedCategories(settings.toTaskMarkers()).ifEmpty {
                 fileRepository.getCategories(settings.toTaskMarkers()).getOrNull().orEmpty()
             }

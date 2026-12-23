@@ -44,6 +44,7 @@ import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.isotjs.todosian.MainActivity
+import com.isotjs.todosian.ui.addtask.QuickAddActivity
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.ui.components.VAULT_COLORS_ARGB
@@ -107,12 +108,12 @@ class TodosianWidget : GlanceAppWidget() {
         )
         // "+" opens ⚡ quick capture; a widget showing a single note has that note chosen.
         val openAddTaskAction = actionStartActivity(
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            Intent(context, QuickAddActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 if (selectedCategoryUri != null) {
+                    // A data address per list keeps the "+" of different widgets apart.
+                    data = "todosian://add/${Uri.encode(selectedCategoryUri)}".toUri()
                     putExtra(MainActivity.EXTRA_OPEN_ADD_TASK_CATEGORY, selectedCategoryUri)
-                } else {
-                    putExtra(MainActivity.EXTRA_OPEN_ADD_TASK, true)
                 }
             }
         )
@@ -312,7 +313,8 @@ class TodosianWidget : GlanceAppWidget() {
 
                 val details = listOfNotNull(
                     item.categoryName.takeIf { it.isNotBlank() },
-                    todo.dueDate?.let { "📅 $it" },
+                    // Without a due date the date that brought the task here.
+                    todo.dueDate?.let { "📅 $it" } ?: todo.reminder?.let { "⏰ $it" } ?: todo.scheduledDate?.let { "⏳ $it" },
                     item.tagLine.takeIf { it.isNotBlank() },
                 ).joinToString(" • ")
 
