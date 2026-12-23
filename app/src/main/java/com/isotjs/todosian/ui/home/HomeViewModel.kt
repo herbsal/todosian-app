@@ -10,10 +10,15 @@ import com.isotjs.todosian.data.undo.recordUndo
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.model.Category
+import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.DailyFocusRange
 import com.isotjs.todosian.ui.components.awaitMinimumPullRefreshDuration
 import com.isotjs.todosian.utils.DailyFocusFilter
+import com.isotjs.todosian.utils.DecisionReason
+import com.isotjs.todosian.utils.DecisionTasks
+import com.isotjs.todosian.utils.TaskDecision
 import com.isotjs.todosian.utils.MarkdownParser
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -21,8 +26,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 data class HomeUiState(
     val isLoading: Boolean = false,
@@ -30,10 +39,31 @@ data class HomeUiState(
     val categories: List<Category> = emptyList(),
     /** Lists created in this session; they stay visible even while they hold no tasks. */
     val createdHere: Set<Uri> = emptySet(),
+    /** Tasks decided on whose note is still being written, see [decisionKey]; they are not asked about again. */
+    val deciding: Set<String> = emptySet(),
 ) {
     /** Open tasks in the daily focus on [today] (yyyy-MM-dd), for the badge on its tab. */
     fun remainingFor(range: DailyFocusRange, today: String = LocalDate.now().toString()): Int =
         categories.sumOf { category -> category.openTodos.count { DailyFocusFilter.matches(it, range, today) } }
+}
+
+/** A task in the "Needs a decision" tab. */
+data class DecisionItem(val category: Category, val todo: Todo, val reason: DecisionReason) {
+    val key: String get() = decisionKey(category.uri, todo)
+}
+
+/** Tells the task apart while its line may move: its list, text and dates. */
+fun decisionKey(categoryUri: Uri, todo: Todo): String =
+    listOf(categoryUri, todo.text, todo.createdDate, todo.dueDate, todo.reminder, todo.scheduledDate).joinToString("\n")
+
+/** The tasks of [categories] that need a decision, in the order they are asked about. */
+fun decisionItems(categories: List<Category>, settings: AppSettings, today: LocalDate = LocalDate.now()): List<DecisionItem> {
+    val items = categories.filter { it.uri.toString() !in settings.decisionExcludedLists }.flatMap { category ->
+        category.openTodos.mapNotNull { todo ->
+            DecisionTasks.reasonFor(todo, today, settings.decisionOverdueDays)?.let { DecisionItem(category, todo, it) }
+        }
+    }
+    return DecisionTasks.sorted(items) { it.todo }
 }
 
 class HomeViewModel(
@@ -118,6 +148,44 @@ class HomeViewModel(
                 result.getOrNull() == null -> _events.emit(Event.ShowMessage(R.string.error_todo_changed_externally))
             }
             refresh(showLoading = false)
+        }
+    }
+
+    // One decision after the other, so each finds the note as the one before left it.
+    private val decisionMutex = Mutex()
+
+    /** Writes what was decided about a task; the next one shows right away. */
+    fun decide(categoryUri: Uri, todo: Todo, decision: TaskDecision) {
+        val key = decisionKey(categoryUri, todo)
+        if (key in _uiState.value.deciding) return
+        _uiState.update { it.copy(deciding = it.deciding + key) }
+        viewModelScope.launch {
+            try {
+                decisionMutex.withLock {
+                    val settings = appSettingsRepository.settings.first()
+                    val markers = settings.toTaskMarkers()
+                    val kind = when (decision) {
+                        TaskDecision.Done -> UndoKind.CHECK
+                        TaskDecision.Delete -> UndoKind.DELETE
+                        is TaskDecision.MoveTo, is TaskDecision.Someday -> UndoKind.EDIT
+                    }
+                    val result = recordUndo(kind, todo.text) {
+                        fileRepository.updateLines(categoryUri) { lines ->
+                            DecisionTasks.apply(lines, todo, decision, LocalDateTime.now(), settings.enableTasksPluginSupport, markers)
+                        }
+                    }
+                    // Not awaited: the message would hold up the next decision.
+                    when {
+                        result.isFailure -> launch { _events.emit(Event.ShowMessage(R.string.error_write_failed)) }
+                        result.getOrNull() == null -> launch { _events.emit(Event.ShowMessage(R.string.error_todo_changed_externally)) }
+                    }
+                    fileRepository.getCategories(markers).onSuccess { categories ->
+                        _uiState.update { it.copy(categories = categories) }
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(deciding = it.deciding - key) }
+            }
         }
     }
 

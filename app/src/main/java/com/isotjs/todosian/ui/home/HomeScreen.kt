@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -226,7 +227,14 @@ fun HomeScreen(
     }
     // Saved view chosen with the chips of the lists and calendar tabs; it filters both in place.
     var viewKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val shownTab = if (tab == HomeTab.FOCUS && !settings.showDailyFocus) HomeTab.LISTS else tab
+    // Decisions are written as dates, so the tab needs the support for them.
+    val decisionsShown = settings.showDecisions && settings.enableTasksPluginSupport
+    var decisionRound by rememberSaveable { mutableStateOf(DecisionRound()) }
+    val shownTab = when {
+        tab == HomeTab.FOCUS && !settings.showDailyFocus -> HomeTab.LISTS
+        tab == HomeTab.DECIDE && !decisionsShown -> HomeTab.LISTS
+        else -> tab
+    }
     // "Undo" after an action; on the daily focus tab that tab shows it itself.
     if (shownTab != HomeTab.FOCUS) {
         UndoSnackbarEffect(snackbarHostState, fileRepository) { viewModel.refresh(showLoading = false) }
@@ -243,6 +251,9 @@ fun HomeScreen(
     val activeView = shownViews.firstOrNull { viewKeyOf(it) == viewKey }
     val visibleCategories = remember(uiState.categories, shownVault) {
         uiState.categories.filter { shownVault == null || it.vault == null || it.vault == shownVault }
+    }
+    val tasksToDecide = remember(visibleCategories, settings, uiState.deciding, decisionsShown) {
+        if (!decisionsShown) emptyList() else decisionItems(visibleCategories, settings).filter { it.key !in uiState.deciding }
     }
     // The list overview leaves out past quick-capture lists (e.g. last month's) once all their tasks are done.
     val vaultSettingsVersion by vaultSettings.version.collectAsState()
@@ -647,6 +658,18 @@ fun HomeScreen(
                         label = { Text(text = stringResource(R.string.home_daily_focus_title)) },
                     )
                 }
+                if (decisionsShown) {
+                    NavigationBarItem(
+                        selected = shownTab == HomeTab.DECIDE,
+                        onClick = { tab = HomeTab.DECIDE },
+                        icon = {
+                            BadgedBox(badge = { if (tasksToDecide.isNotEmpty()) Badge { Text(text = tasksToDecide.size.toString()) } }) {
+                                Icon(Icons.Filled.QuestionMark, contentDescription = null)
+                            }
+                        },
+                        label = { Text(text = stringResource(R.string.home_tab_decide)) },
+                    )
+                }
                 NavigationBarItem(
                     selected = shownTab == HomeTab.LISTS,
                     onClick = { tab = HomeTab.LISTS },
@@ -720,6 +743,22 @@ fun HomeScreen(
                 onBack = {},
                 embedded = true,
                 modifier = Modifier.weight(1f),
+            )
+            return@Column
+        }
+        if (shownTab == HomeTab.DECIDE && !uiState.isLoading) {
+            DecisionTab(
+                items = tasksToDecide,
+                round = decisionRound,
+                onRoundChange = { decisionRound = it },
+                settings = settings,
+                tagDefinitionsOf = { tagDefinitionsByList[it.uri] },
+                tagDisplay = tagDisplay,
+                onDecide = { item, decision -> viewModel.decide(item.category.uri, item.todo, decision) },
+                onOpenList = { onOpenCategory(it.uri) },
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = TodosianDimens.ScreenHorizontalPadding),
             )
             return@Column
         }
@@ -908,7 +947,7 @@ fun HomeScreen(
     }
 }
 
-private enum class HomeTab { FOCUS, LISTS, CALENDAR }
+private enum class HomeTab { FOCUS, DECIDE, LISTS, CALENDAR }
 
 private enum class HomeContentState {
     LOADING,

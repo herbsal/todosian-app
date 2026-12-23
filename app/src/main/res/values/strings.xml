@@ -819,4 +819,66 @@
         <item quantity="other">%1$d reminders were blocked. Tap to fix it.</item>
     </plurals>
     <string name="reminder_warning_hide">Hide for now</string>
+    <string name="home_tab_decide">Decide</string>
+    <string name="decision_title">Needs a decision</string>
+    <string name="decision_progress">%1$d of %2$d</string>
+    <string name="decision_this_week">This week</string>
+    <string name="decision_pick_date">Pick a date</string>
+    <string name="decision_someday">Someday</string>
+    <string name="decision_done">Done</string>
+    <string name="decision_delete">Delete</string>
+    <string name="decision_skip">Skip</string>
+    <string name="decision_open_list">Open list</string>
+    <string name="decision_never">Never</string>
+    <string name="decision_someday_never">does not come back</string>
+    <plurals name="decision_someday_months">
+        <item quantity="one">back in %1$d month</item>
+        <item quantity="other">back in %1$d months</item>
+    </plurals>
+    <plurals name="decision_months_unit">
+        <item quantity="one">month</item>
+        <item quantity="other">months</item>
+    </plurals>
+    <string name="decision_someday_dialog_title">When someday tasks come back</string>
+    <string name="decision_someday_dialog_text">Applies to this task only.</string>
+    <string name="decision_someday_hint">Hold “Someday” to choose another time for this task.</string>
+    <plurals name="decision_overdue">
+        <item quantity="one">%1$d day overdue</item>
+        <item quantity="other">%1$d days overdue</item>
+    </plurals>
+    <string name="decision_someday_back">Back from “Someday”</string>
+    <string name="decision_undated">No date</string>
+    <plurals name="decision_undated_since">
+        <item quantity="one">No date, created %1$d day ago</item>
+        <item quantity="other">No date, created %1$d days ago</item>
+    </plurals>
+    <string name="decision_empty_title">Nothing to decide</string>
+    <string name="decision_empty_text">Tasks without a date and tasks that are long overdue appear here.</string>
+    <string name="decision_all_decided">Every task has its place.</string>
+    <string name="decision_round_title">Round done</string>
+    <plurals name="decision_round_waiting">
+        <item quantity="one">%1$d task is still waiting.</item>
+        <item quantity="other">%1$d tasks are still waiting.</item>
+    </plurals>
+    <string name="decision_continue">Keep going</string>
+    <string name="settings_show_decisions">“Needs a decision” tab</string>
+    <string name="settings_show_decisions_subtitle">Asks about undated and long overdue tasks, one at a time.</string>
+    <string name="settings_decision_days">Long overdue</string>
+    <string name="settings_decision_days_text">An overdue task needs a decision after more than:</string>
+    <plurals name="settings_decision_days_unit">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="settings_decision_days_value">
+        <item quantity="one">After more than %1$d day</item>
+        <item quantity="other">After more than %1$d days</item>
+    </plurals>
+    <string name="settings_someday_text">Applies to new decisions. Dates already in your notes stay.</string>
+    <string name="settings_decision_lists">Lists that take part</string>
+    <string name="settings_decision_lists_hint">Switch off lists such as packing or shopping lists. New lists take part on their own.</string>
+    <string name="settings_decision_lists_all">All lists</string>
+    <plurals name="settings_decision_lists_off">
+        <item quantity="one">%1$d list switched off</item>
+        <item quantity="other">%1$d lists switched off</item>
+    </plurals>
 </resources>
