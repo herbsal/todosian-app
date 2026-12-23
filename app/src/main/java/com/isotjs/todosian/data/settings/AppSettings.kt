@@ -1,5 +1,6 @@
 package com.isotjs.todosian.data.settings
 
+import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.TaskMarkers
 
 data class AppSettings(
@@ -52,6 +53,14 @@ data class AppSettings(
     val aiCleanupHintShown: Boolean = false,
     /** Gemini Nano variant for the AI cleanup: "" = whichever is on the device, else FULL or FAST. */
     val aiModel: String = "",
+    /** Home screen: the tab "Needs a decision" for undated and long overdue tasks. */
+    val showDecisions: Boolean = true,
+    /** A task overdue for more than this many days needs a decision. */
+    val decisionOverdueDays: Int = DecisionTasks.DEFAULT_OVERDUE_DAYS,
+    /** Months until a task put off to "someday" comes back; 0 = never. */
+    val somedayMonths: Int = DecisionTasks.DEFAULT_SOMEDAY_MONTHS,
+    /** Lists (note URIs) that are never asked about there. */
+    val decisionExcludedLists: Set<String> = emptySet(),
     /** Tab of the home screen shown when the app opens. */
     val startTab: StartTab = StartTab.LISTS,
     /** Home screen: open tasks per list, or the list tiles. */

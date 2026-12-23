@@ -3,6 +3,7 @@ package com.isotjs.todosian.data.settings
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.isotjs.todosian.utils.DecisionTasks
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -83,6 +84,14 @@ interface AppSettingsRepository {
     fun setStartTab(tab: StartTab) {}
 
     fun setHomeTasksPerList(count: Int) {}
+
+    fun setShowDecisions(enabled: Boolean) {}
+
+    fun setDecisionOverdueDays(days: Int) {}
+
+    fun setSomedayMonths(months: Int) {}
+
+    fun setDecisionExcludedLists(uris: Set<String>) {}
 
     fun setHomeCollapsed(uris: Set<String>) {}
 
@@ -265,6 +274,22 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putInt(KEY_HOME_TASKS_PER_LIST, count) }
     }
 
+    override fun setShowDecisions(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SHOW_DECISIONS, enabled) }
+    }
+
+    override fun setDecisionOverdueDays(days: Int) {
+        prefs.edit { putInt(KEY_DECISION_OVERDUE_DAYS, days) }
+    }
+
+    override fun setSomedayMonths(months: Int) {
+        prefs.edit { putInt(KEY_SOMEDAY_MONTHS, months) }
+    }
+
+    override fun setDecisionExcludedLists(uris: Set<String>) {
+        prefs.edit { putStringSet(KEY_DECISION_EXCLUDED_LISTS, uris) }
+    }
+
     override fun setHomeCollapsed(uris: Set<String>) {
         prefs.edit { putStringSet(KEY_HOME_COLLAPSED, uris) }
     }
@@ -348,6 +373,10 @@ class SharedPrefsAppSettingsRepository(
             homeLayout = prefs.getString(KEY_HOME_LAYOUT, null)
                 ?.let { raw -> runCatching { HomeLayout.valueOf(raw) }.getOrNull() } ?: HomeLayout.TASKS,
             homeTasksPerList = prefs.getInt(KEY_HOME_TASKS_PER_LIST, 3),
+            showDecisions = prefs.getBoolean(KEY_SHOW_DECISIONS, true),
+            decisionOverdueDays = prefs.getInt(KEY_DECISION_OVERDUE_DAYS, DecisionTasks.DEFAULT_OVERDUE_DAYS),
+            somedayMonths = prefs.getInt(KEY_SOMEDAY_MONTHS, DecisionTasks.DEFAULT_SOMEDAY_MONTHS),
+            decisionExcludedLists = prefs.getStringSet(KEY_DECISION_EXCLUDED_LISTS, emptySet()).orEmpty().toSet(),
             homeCollapsed = prefs.getStringSet(KEY_HOME_COLLAPSED, emptySet()).orEmpty().toSet(),
         )
     }
@@ -408,6 +437,10 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_HOME_LAYOUT = "home_layout"
         private const val KEY_START_TAB = "start_tab"
         private const val KEY_HOME_TASKS_PER_LIST = "home_tasks_per_list"
+        private const val KEY_SHOW_DECISIONS = "show_decisions"
+        private const val KEY_DECISION_OVERDUE_DAYS = "decision_overdue_days"
+        private const val KEY_SOMEDAY_MONTHS = "someday_months"
+        private const val KEY_DECISION_EXCLUDED_LISTS = "decision_excluded_lists"
         private const val KEY_HOME_COLLAPSED = "home_collapsed"
         private const val KEY_TODO_SORT_GROUP = "todo_sort_group"
     }

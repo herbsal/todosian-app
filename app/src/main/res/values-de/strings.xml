@@ -819,4 +819,66 @@
         <item quantity="other">%1$d Erinnerungen wurden blockiert. Tippen zum Beheben.</item>
     </plurals>
     <string name="reminder_warning_hide">Vorerst ausblenden</string>
+    <string name="home_tab_decide">Entscheiden</string>
+    <string name="decision_title">Braucht eine Entscheidung</string>
+    <string name="decision_progress">%1$d von %2$d</string>
+    <string name="decision_this_week">Diese Woche</string>
+    <string name="decision_pick_date">Datum wählen</string>
+    <string name="decision_someday">Irgendwann</string>
+    <string name="decision_done">Erledigt</string>
+    <string name="decision_delete">Löschen</string>
+    <string name="decision_skip">Überspringen</string>
+    <string name="decision_open_list">Liste öffnen</string>
+    <string name="decision_never">Nie</string>
+    <string name="decision_someday_never">kommt nicht zurück</string>
+    <plurals name="decision_someday_months">
+        <item quantity="one">zurück in %1$d Monat</item>
+        <item quantity="other">zurück in %1$d Monaten</item>
+    </plurals>
+    <plurals name="decision_months_unit">
+        <item quantity="one">Monat</item>
+        <item quantity="other">Monate</item>
+    </plurals>
+    <string name="decision_someday_dialog_title">Wann „Irgendwann“ zurückkommt</string>
+    <string name="decision_someday_dialog_text">Gilt nur für diese Aufgabe.</string>
+    <string name="decision_someday_hint">Halte „Irgendwann“ gedrückt, um für diese Aufgabe eine andere Zeit zu wählen.</string>
+    <plurals name="decision_overdue">
+        <item quantity="one">%1$d Tag überfällig</item>
+        <item quantity="other">%1$d Tage überfällig</item>
+    </plurals>
+    <string name="decision_someday_back">Zurück aus „Irgendwann“</string>
+    <string name="decision_undated">Ohne Datum</string>
+    <plurals name="decision_undated_since">
+        <item quantity="one">Ohne Datum, vor %1$d Tag angelegt</item>
+        <item quantity="other">Ohne Datum, vor %1$d Tagen angelegt</item>
+    </plurals>
+    <string name="decision_empty_title">Nichts zu entscheiden</string>
+    <string name="decision_empty_text">Hier erscheinen Aufgaben ohne Datum und lange überfällige Aufgaben.</string>
+    <string name="decision_all_decided">Jede Aufgabe hat ihren Platz.</string>
+    <string name="decision_round_title">Runde geschafft</string>
+    <plurals name="decision_round_waiting">
+        <item quantity="one">%1$d Aufgabe wartet noch.</item>
+        <item quantity="other">%1$d Aufgaben warten noch.</item>
+    </plurals>
+    <string name="decision_continue">Weitermachen</string>
+    <string name="settings_show_decisions">Tab „Entscheiden“</string>
+    <string name="settings_show_decisions_subtitle">Fragt einzeln nach Aufgaben ohne Datum und lange überfälligen Aufgaben.</string>
+    <string name="settings_decision_days">Lange überfällig</string>
+    <string name="settings_decision_days_text">Eine überfällige Aufgabe braucht eine Entscheidung nach mehr als:</string>
+    <plurals name="settings_decision_days_unit">
+        <item quantity="one">Tag</item>
+        <item quantity="other">Tagen</item>
+    </plurals>
+    <plurals name="settings_decision_days_value">
+        <item quantity="one">Nach mehr als %1$d Tag</item>
+        <item quantity="other">Nach mehr als %1$d Tagen</item>
+    </plurals>
+    <string name="settings_someday_text">Gilt für neue Entscheidungen. Daten, die schon in deinen Notizen stehen, bleiben.</string>
+    <string name="settings_decision_lists">Beteiligte Listen</string>
+    <string name="settings_decision_lists_hint">Schalte Listen wie Pack- oder Einkaufslisten ab. Neue Listen sind von selbst dabei.</string>
+    <string name="settings_decision_lists_all">Alle Listen</string>
+    <plurals name="settings_decision_lists_off">
+        <item quantity="one">%1$d Liste abgeschaltet</item>
+        <item quantity="other">%1$d Listen abgeschaltet</item>
+    </plurals>
 </resources>
