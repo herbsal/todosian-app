@@ -180,6 +180,8 @@ internal data class WidgetSnapshot(
             prefs.remove(stringPreferencesKey("${prefix}line_index"))
             prefs.remove(stringPreferencesKey("${prefix}is_done"))
             prefs.remove(stringPreferencesKey("${prefix}due_date"))
+            prefs.remove(stringPreferencesKey("${prefix}reminder"))
+            prefs.remove(stringPreferencesKey("${prefix}scheduled_date"))
         }
 
         prefs[KEY_WIDGET_HAS_FOLDER] = hasFolder
@@ -200,6 +202,8 @@ internal data class WidgetSnapshot(
             prefs[intPreferencesKey("${prefix}line_index")] = item.todo.lineIndex
             prefs[booleanPreferencesKey("${prefix}is_done")] = item.todo.isDone
             item.todo.dueDate?.let { prefs[stringPreferencesKey("${prefix}due_date")] = it }
+            item.todo.reminder?.let { prefs[stringPreferencesKey("${prefix}reminder")] = it }
+            item.todo.scheduledDate?.let { prefs[stringPreferencesKey("${prefix}scheduled_date")] = it }
         }
     }
 
@@ -234,6 +238,8 @@ internal data class WidgetSnapshot(
                             isDone = isDone,
                             lineIndex = lineIndex,
                             dueDate = dueDate,
+                            reminder = prefs[stringPreferencesKey("${prefix}reminder")],
+                            scheduledDate = prefs[stringPreferencesKey("${prefix}scheduled_date")],
                         ),
                         displayText = prefs[stringPreferencesKey("${prefix}display_text")] ?: text,
                         tagLine = prefs[stringPreferencesKey("${prefix}tag_line")] ?: "",
@@ -393,7 +399,7 @@ object WidgetRefresher {
                 category.todos.filter { DailyFocusFilter.matches(it, range, today) }.map { todo ->
                     WidgetTaskItem(categoryUri = category.uri.toString(), categoryName = category.displayName, todo = todo)
                 }
-            }.sortedWith(compareBy<WidgetTaskItem> { it.todo.dueDate.orEmpty() }.thenBy { it.categoryName.lowercase() }.thenBy { it.todo.lineIndex })
+            }.sortedWith(compareBy<WidgetTaskItem> { DailyFocusFilter.dayOf(it.todo).orEmpty() }.thenBy { it.categoryName.lowercase() }.thenBy { it.todo.lineIndex })
             val active = focusItems.filter { !it.todo.isDone }
             val completed = focusItems.filter { it.todo.isDone }
             return WidgetSnapshot(

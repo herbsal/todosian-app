@@ -23,6 +23,17 @@ class DailyFocusFilterTest {
     }
 
     @Test
+    fun tasksWithoutDueDateCountByReminderThenScheduledDate() {
+        val today = "2026-11-21"
+        fun matches(todo: Todo) = DailyFocusFilter.matches(todo, DailyFocusRange(DailyFocusMode.TODAY), today)
+        assertEquals(true, matches(todo(null).copy(reminder = "2026-11-21 08:00")))
+        assertEquals(true, matches(todo(null).copy(scheduledDate = today)))
+        assertEquals(false, matches(todo(null).copy(reminder = "2026-11-22 08:00", scheduledDate = today)))
+        // The due date decides when there is one, as in the calendar.
+        assertEquals(false, matches(todo("2026-11-25").copy(reminder = "2026-11-21 08:00")))
+    }
+
+    @Test
     fun limitedOverdueStopsAfterTheChosenDays() {
         // Across the turn of the year; day 3 still counts, day 4 does not.
         val picked = pick(

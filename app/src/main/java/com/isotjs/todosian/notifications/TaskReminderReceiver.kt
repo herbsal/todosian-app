@@ -1,19 +1,16 @@
 package com.isotjs.todosian.notifications
 
-import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.isotjs.todosian.data.undo.UndoKind
 import com.isotjs.todosian.data.undo.recordUndo
@@ -46,6 +43,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     TaskReminderScheduler.ACTION_FIRE -> showReminder(context, intent)
+                    ACTION_TEST -> showTest(context)
                     ACTION_DONE -> completeTodo(context, intent)
                     ACTION_SNOOZE_15 -> postpone(context, intent) { now, _ ->
                         now.plusMinutes(15).truncatedTo(ChronoUnit.MINUTES)
@@ -83,11 +81,12 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val markers = app.appSettingsRepository.settings.first().toTaskMarkers()
         val lines = app.fileRepository.readLines(target.fileUri.toUri()).getOrNull()
         // The todo may have been completed, edited or moved to another time since the alarm was set.
-        val stillOpen = lines != null &&
-            target.locate(lines, markers) != null
-        if (stillOpen) {
+        val lineIndex = lines?.let { target.locate(it, markers) }
+        if (lineIndex != null) {
+            // Marked even when Android blocks it, or the alarm would go off again at once. A blocked
+            // one is remembered and shown as soon as notifications are allowed again.
             TaskReminderScheduler.markNotified(context, target.key)
-            notify(context, target)
+            if (!notify(context, target, lineIndex)) TaskReminderScheduler.recordMissed(context, target.key)
         }
         TaskReminderScheduler.sync(context)
     }
@@ -132,17 +131,21 @@ class TaskReminderReceiver : BroadcastReceiver() {
         TaskReminderScheduler.sync(context)
     }
 
-    @SuppressLint("MissingPermission")
-    private fun notify(context: Context, target: Target) {
+    private fun notify(context: Context, target: Target, lineIndex: Int): Boolean {
         val appContext = context.applicationContext
-        if (!canPostNotifications(appContext)) return
+        if (!ReminderHealth.canShow(appContext)) return false
         createChannelIfNeeded(appContext)
 
-        val openApp = PendingIntent.getActivity(
+        // A tap opens the task for editing, as in the widget.
+        val openTask = PendingIntent.getActivity(
             appContext,
             0,
             Intent(appContext, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                data = TaskReminderScheduler.alarmUri(target.key)
+                putExtra(MainActivity.EXTRA_EDIT_TASK_CATEGORY, target.fileUri)
+                putExtra(MainActivity.EXTRA_EDIT_TASK_TEXT, target.text)
+                putExtra(MainActivity.EXTRA_EDIT_TASK_LINE, lineIndex)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -152,7 +155,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle((target.displayText ?: target.text).ifBlank { appContext.getString(R.string.notification_task_reminder_untitled) })
             .setContentText(appContext.getString(R.string.notification_task_reminder_body, time))
-            .setContentIntent(openApp)
+            .setContentIntent(openTask)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -162,12 +165,34 @@ class TaskReminderReceiver : BroadcastReceiver() {
             .addAction(0, appContext.getString(R.string.notification_task_reminder_later_choice), laterChoiceIntent(appContext, target))
             .build()
 
-        runCatching {
-            NotificationManagerCompat.from(appContext).notify(notificationId(target.key), notification)
-        }.getOrElse { throwable ->
-            if (throwable !is SecurityException) throw throwable
-        }
+        return post(appContext, notificationId(target.key), notification)
     }
+
+    /** The test from the reminder check: the same alarm, category and look as a real reminder. */
+    private fun showTest(context: Context) {
+        val appContext = context.applicationContext
+        if (!ReminderHealth.canShow(appContext)) return
+        createChannelIfNeeded(appContext)
+        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(appContext.getString(R.string.reminder_test_title))
+            .setContentText(appContext.getString(R.string.reminder_test_text))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        post(appContext, TEST_NOTIFICATION_ID, notification)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun post(context: Context, id: Int, notification: Notification): Boolean =
+        try {
+            NotificationManagerCompat.from(context).notify(id, notification)
+            true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Not allowed to show a reminder", e)
+            false
+        }
 
     private fun targetExtras(target: Target): android.os.Bundle =
         TaskReminderScheduler.reminderExtras(
@@ -230,13 +255,6 @@ class TaskReminderReceiver : BroadcastReceiver() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun canPostNotifications(context: Context): Boolean {
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-    }
-
     private data class Target(
         val key: String,
         val fileUri: String,
@@ -280,6 +298,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
         private const val TAG = "TaskReminderReceiver"
         const val CHANNEL_ID = "task_reminders"
         private const val NOTIFICATION_ID_BASE = 0x10000000
+        private const val TEST_NOTIFICATION_ID = 5002
+        const val ACTION_TEST = "com.isotjs.todosian.action.TASK_REMINDER_TEST"
         const val ACTION_DONE = "com.isotjs.todosian.action.TASK_REMINDER_DONE"
         const val ACTION_LATER = "com.isotjs.todosian.action.TASK_REMINDER_LATER"
         const val ACTION_TOMORROW = "com.isotjs.todosian.action.TASK_REMINDER_TOMORROW"

@@ -799,4 +799,24 @@
     </plurals>
     <string name="vault_chip">Vault: %1$s</string>
     <string name="home_hide_done_lists">Hide done lists</string>
+    <string name="reminder_health_title">Reminder check</string>
+    <string name="reminder_health_ok">Everything is set up, with a test reminder</string>
+    <string name="reminder_health_problem">Reminders may not show. Tap to fix.</string>
+    <string name="reminder_health_ok_text">Nothing blocks reminders on this device. A test reminder shows whether they really arrive.</string>
+    <string name="reminder_health_open_settings">Open settings</string>
+    <string name="reminder_issue_notifications">Notifications are turned off, so no reminder can show.</string>
+    <string name="reminder_issue_channel">The notification category “Task reminders” is turned off.</string>
+    <string name="reminder_issue_exact">Exact alarms are not allowed, so reminders may come late.</string>
+    <string name="reminder_issue_background">Battery use is set to “Restricted”, so reminders may not arrive. Set it to “Optimized” or “Unrestricted”.</string>
+    <string name="reminder_test_send">Test reminder</string>
+    <string name="reminder_test_planned">The test reminder comes in %1$d seconds. You can lock the phone now.</string>
+    <string name="reminder_test_title">Test reminder</string>
+    <string name="reminder_test_text">Reminders work on this device.</string>
+    <string name="reminder_warning_title">Reminders may not show</string>
+    <string name="reminder_warning_text">A setting on this phone blocks or delays them. Tap to fix it.</string>
+    <plurals name="reminder_warning_missed">
+        <item quantity="one">%1$d reminder was blocked. Tap to fix it.</item>
+        <item quantity="other">%1$d reminders were blocked. Tap to fix it.</item>
+    </plurals>
+    <string name="reminder_warning_hide">Hide for now</string>
 </resources>

@@ -799,4 +799,24 @@
     </plurals>
     <string name="vault_chip">Vault: %1$s</string>
     <string name="home_hide_done_lists">Erledigte ausblenden</string>
+    <string name="reminder_health_title">Erinnerungen prüfen</string>
+    <string name="reminder_health_ok">Alles richtig eingestellt, mit Testerinnerung</string>
+    <string name="reminder_health_problem">Erinnerungen erscheinen vielleicht nicht. Tippen zum Beheben.</string>
+    <string name="reminder_health_ok_text">Auf diesem Gerät blockiert nichts die Erinnerungen. Eine Testerinnerung zeigt, ob sie wirklich ankommen.</string>
+    <string name="reminder_health_open_settings">Einstellungen öffnen</string>
+    <string name="reminder_issue_notifications">Benachrichtigungen sind ausgeschaltet, deshalb kann keine Erinnerung erscheinen.</string>
+    <string name="reminder_issue_channel">Die Benachrichtigungskategorie „Erinnerungen an Aufgaben“ ist ausgeschaltet.</string>
+    <string name="reminder_issue_exact">Genaue Wecker sind nicht erlaubt, deshalb können Erinnerungen zu spät kommen.</string>
+    <string name="reminder_issue_background">Der Akkuverbrauch steht auf „Eingeschränkt“, deshalb kommen Erinnerungen vielleicht nicht an. Stelle ihn auf „Optimiert“ oder „Nicht eingeschränkt“.</string>
+    <string name="reminder_test_send">Testerinnerung</string>
+    <string name="reminder_test_planned">Die Testerinnerung kommt in %1$d Sekunden. Du kannst das Handy jetzt sperren.</string>
+    <string name="reminder_test_title">Testerinnerung</string>
+    <string name="reminder_test_text">Erinnerungen funktionieren auf diesem Gerät.</string>
+    <string name="reminder_warning_title">Erinnerungen erscheinen vielleicht nicht</string>
+    <string name="reminder_warning_text">Eine Einstellung auf diesem Handy blockiert oder verzögert sie. Tippen zum Beheben.</string>
+    <plurals name="reminder_warning_missed">
+        <item quantity="one">%1$d Erinnerung wurde blockiert. Tippen zum Beheben.</item>
+        <item quantity="other">%1$d Erinnerungen wurden blockiert. Tippen zum Beheben.</item>
+    </plurals>
+    <string name="reminder_warning_hide">Vorerst ausblenden</string>
 </resources>

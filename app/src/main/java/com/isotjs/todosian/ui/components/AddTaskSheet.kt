@@ -44,6 +44,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -64,7 +65,9 @@ import com.isotjs.todosian.utils.NaturalDates
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagRecognition
 import com.isotjs.todosian.utils.TagText
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -185,7 +188,11 @@ fun AddTaskSheet(
     }
 
     // Tags come from the folder of the list the task goes to; the list comes from the words first.
-    var definitions by remember { mutableStateOf(TagDefinitions.EMPTY) }
+    // The tags last read count from the first frame, so the sheet does not grow while it slides in.
+    var definitions by remember {
+        val expected = startList ?: quickList ?: defaultList ?: inbox ?: vaultLists.firstOrNull()
+        mutableStateOf(fileRepository.cachedTagDefinitions(expected?.uri) ?: TagDefinitions.EMPTY)
+    }
     val recognition = remember(text, ignoreDate, ignoreList, ignoredTags, chosenList, settings.tagRecognition, definitions, byName) {
         TaskInputRecognizer.recognize(
             text = text,
@@ -201,15 +208,22 @@ fun AddTaskSheet(
     // A quick-capture list that does not exist yet: no list to show, but its path to create on saving.
     val pendingQuickPath = quickPath.takeIf { chosenOrNamed == null && quickList == null }
     val target: Category? = chosenOrNamed ?: quickList ?: (if (pendingQuickPath != null) null else defaultList ?: inbox)
-    val loadedDefinitions by produceState(fileRepository.cachedTagDefinitions(target?.uri) ?: TagDefinitions.EMPTY, target?.uri) {
-        value = fileRepository.getTagDefinitions(target?.uri)
+    // A list that does not exist yet: any list of the vault stands for it, the tags are per vault.
+    val tagsFrom = target?.uri ?: vaultLists.firstOrNull()?.uri
+    val cachedDefinitions = remember(tagsFrom) { fileRepository.cachedTagDefinitions(tagsFrom) ?: TagDefinitions.EMPTY }
+    val loadedDefinitions by produceState(cachedDefinitions, tagsFrom) {
+        value = fileRepository.getTagDefinitions(tagsFrom)
     }
     LaunchedEffect(loadedDefinitions) {
         definitions = loadedDefinitions
         // Tags already in the text (e.g. from quick capture) move to the chips.
         draft.applyDefinitions(loadedDefinitions)
     }
-    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+    LaunchedEffect(Unit) {
+        // The keyboard follows once the sheet is up: both moving at once lays the form out anew in every frame.
+        withTimeoutOrNull(SHEET_OPEN_MS) { snapshotFlow { sheetState.currentValue }.first { it == SheetValue.Expanded } }
+        runCatching { focusRequester.requestFocus() }
+    }
 
     /** A new whole text (words and tags), e.g. with tag words turned into tags. */
     fun setText(full: String, cursor: Int = full.length, replaced: Map<String, String> = emptyMap()) {
@@ -524,6 +538,9 @@ fun AddTaskSheet(
         }
     }
 }
+
+/** The longest the keyboard waits for the sheet to be up. */
+private const val SHEET_OPEN_MS = 500L
 
 /** How far the small quick-capture sheet is pulled up to show all options. */
 private val PULL_UP_DISTANCE = 40.dp

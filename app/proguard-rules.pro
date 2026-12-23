@@ -36,3 +36,7 @@
 -keep class androidx.work.impl.WorkDatabase_Impl { *; }
 -keep class * extends androidx.room.RoomDatabase { *; }
 -keep class * implements androidx.room.RoomDatabase$Callback { *; }
+
+# Glance remembers placed widgets by the name of their GlanceAppWidget class. A renamed class would
+# leave widgets placed with an earlier build without updates.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget

@@ -28,10 +28,10 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Build debug APK
+      - name: Build optimized preview APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --console=plain
+          ./gradlew :app:assemblePreview --console=plain
 
       - name: Publish pre-release develop-latest
         env:
@@ -39,10 +39,10 @@ jobs:
         run: |
           short=$(git rev-parse --short HEAD)
           apk="todosian-develop-${short}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          cp app/build/outputs/apk/preview/app-preview.apk "$apk"
           gh release delete develop-latest --cleanup-tag --yes || true
           gh release create develop-latest "$apk" \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Todosian develop (${short})" \
-            --notes "Debug-APK aus develop, Stand ${short} ($(date -u +%Y-%m-%d)). Installiert sich als eigene App \"Todosian\" (com.isotjs.todosian.debug) neben einer Version aus F-Droid. Spätere APKs dieser Seite installieren sich als Update darüber."
+            --notes "Optimierte APK aus develop, Stand ${short} ($(date -u +%Y-%m-%d)). Installiert sich als eigene App \"Todosian\" (com.isotjs.todosian.debug) neben einer Version aus F-Droid. Spätere APKs dieser Seite installieren sich als Update darüber."

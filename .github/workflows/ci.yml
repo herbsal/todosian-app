@@ -32,5 +32,5 @@ jobs:
       - name: Run lint
         run: ./gradlew :app:lint --console=plain
 
-      - name: Build release APK (unsigned)
-        run: ./gradlew :app:assembleRelease --console=plain
+      - name: Build release APK (unsigned) and preview APK
+        run: ./gradlew :app:assembleRelease :app:assemblePreview --console=plain
