@@ -159,6 +159,8 @@ import com.isotjs.todosian.data.settings.ReminderRepeat
 import com.isotjs.todosian.sync.FolderWatchScheduler
 import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.ui.components.DailyFocusRangeDialog
+import com.isotjs.todosian.ui.components.ReminderHealthDialog
+import com.isotjs.todosian.ui.components.rememberReminderIssues
 import com.isotjs.todosian.ui.components.dailyFocusRangeLabel
 import com.isotjs.todosian.data.settings.NewTodoFilePosition
 import com.isotjs.todosian.data.settings.ThemeMode
@@ -1022,7 +1024,22 @@ fun SettingsScreen(
                     }
                     SettingsSection.REMINDERS -> {
                 item {
+                    val reminderIssues = rememberReminderIssues()
+                    var showReminderHealth by remember { mutableStateOf(false) }
+                    if (showReminderHealth) ReminderHealthDialog(issues = reminderIssues, onDismiss = { showReminderHealth = false })
                     SettingsGroup(title = null) {
+                        SettingsNavRow(
+                            icon = Icons.Filled.NotificationsActive,
+                            title = stringResource(R.string.reminder_health_title),
+                            subtitle = stringResource(
+                                if (reminderIssues.isEmpty()) R.string.reminder_health_ok else R.string.reminder_health_problem,
+                            ),
+                            contentColor = if (reminderIssues.isEmpty()) null else MaterialTheme.colorScheme.error,
+                            onClick = { showReminderHealth = true },
+                        )
+
+                        SettingsDivider()
+
                         SettingsNavRow(
                             icon = Icons.Filled.Schedule,
                             title = stringResource(R.string.settings_reminder_repeat),

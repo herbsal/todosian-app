@@ -54,6 +54,7 @@ class WidgetSnapshotTest {
                 item("Active task", lineIndex = 3),
                 item("Due task", lineIndex = 7, dueDate = "2026-10-12"),
                 item("Done task", isDone = true, lineIndex = 1),
+                item("Reminder").let { it.copy(todo = it.todo.copy(reminder = "2026-10-12 08:00", scheduledDate = "2026-10-11")) },
             ),
         )
 

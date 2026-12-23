@@ -82,6 +82,17 @@ android {
             val commit = providers.environmentVariable("GITHUB_SHA").orNull?.take(7).orEmpty()
             buildConfigField("String", "BUILD_COMMIT", "\"$commit\"")
         }
+        // The APK for the phone (GitHub release "develop-latest"): optimized like a release, but with
+        // the debug build's app id and key, so it installs over it and keeps folders and settings.
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-preview"
+            val commit = providers.environmentVariable("GITHUB_SHA").orNull?.take(7).orEmpty()
+            buildConfigField("String", "BUILD_COMMIT", "\"$commit\"")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -95,6 +106,10 @@ android {
 
 android.sourceSets {
     getByName("debug") {
+        res.directories += "src/debug/res"
+    }
+    // Same app name as the debug build it replaces on the phone.
+    getByName("preview") {
         res.directories += "src/debug/res"
     }
 }

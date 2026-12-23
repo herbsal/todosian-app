@@ -99,6 +99,10 @@ import java.time.LocalDate
 import com.isotjs.todosian.utils.QuickListPattern
 import com.isotjs.todosian.ui.components.AddTaskSheet
 import com.isotjs.todosian.ui.components.UndoSnackbarEffect
+import com.isotjs.todosian.ui.components.ReminderHealthDialog
+import com.isotjs.todosian.ui.components.ReminderWarningCard
+import com.isotjs.todosian.ui.components.rememberReminderIssues
+import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.ui.components.rememberTagDefinitions
 import com.isotjs.todosian.ui.components.TodoSortMenu
 import com.isotjs.todosian.ui.components.sortGroupNames
@@ -277,6 +281,16 @@ fun HomeScreen(
     var renameTarget by remember { mutableStateOf<Category?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<Category?>(null) }
+
+    // Reminders are planned but Android would not show them: say so instead of staying silent.
+    val reminderIssues = rememberReminderIssues()
+    var showReminderHealth by remember { mutableStateOf(false) }
+    var reminderWarningHidden by rememberSaveable { mutableStateOf(false) }
+    val remindersNeeded = remember(uiState, reminderIssues) {
+        reminderIssues.isNotEmpty() &&
+            (TaskReminderScheduler.hasPlanned(localContext) || TaskReminderScheduler.missedCount(localContext) > 0)
+    }
+    if (showReminderHealth) ReminderHealthDialog(issues = reminderIssues, onDismiss = { showReminderHealth = false })
 
     val scope = rememberCoroutineScope()
     if (showQuickAdd) {
@@ -688,16 +702,26 @@ fun HomeScreen(
           }
         },
         modifier = modifier.fillMaxSize(),
-    ) { padding ->
+    ) { scaffoldPadding ->
+      Column(modifier = Modifier.fillMaxSize().padding(scaffoldPadding)) {
+        if (remindersNeeded && !reminderWarningHidden) {
+            ReminderWarningCard(
+                onClick = { showReminderHealth = true },
+                onDismiss = { reminderWarningHidden = true },
+                modifier = Modifier
+                    .padding(horizontal = TodosianDimens.ScreenHorizontalPadding)
+                    .padding(bottom = 12.dp),
+            )
+        }
         if (shownTab == HomeTab.FOCUS) {
             DailyFocusScreen(
                 fileRepository = fileRepository,
                 appSettingsRepository = appSettingsRepository,
                 onBack = {},
                 embedded = true,
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.weight(1f),
             )
-            return@Scaffold
+            return@Column
         }
         val categories = remember(overviewCategories, settings.categorySort, vaults) {
             val sorted = when (settings.categorySort) {
@@ -733,8 +757,8 @@ fun HomeScreen(
             onRefresh = { viewModel.refresh(showLoading = false, showRefreshing = true) },
             enabled = !uiState.isLoading,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+                .weight(1f)
+                .fillMaxWidth()
                 .padding(horizontal = TodosianDimens.ScreenHorizontalPadding),
         ) {
             AnimatedContent(
@@ -880,6 +904,7 @@ fun HomeScreen(
                 }
             }
         }
+      }
     }
 }
 
