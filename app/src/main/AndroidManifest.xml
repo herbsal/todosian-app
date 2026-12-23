@@ -70,6 +70,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Quick capture from the widgets, without loading the home screen. -->
+        <activity
+            android:name=".ui.addtask.QuickAddActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:exported="false"
+            android:label="@string/quick_add_title"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.isotjs.todosian.quickadd"
+            android:theme="@style/Theme.Todosian.Translucent.Sheet"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".notifications.SnoozeActivity"
             android:excludeFromRecents="true"
