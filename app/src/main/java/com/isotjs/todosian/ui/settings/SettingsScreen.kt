@@ -74,6 +74,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterListOff
@@ -159,6 +160,10 @@ import com.isotjs.todosian.data.settings.ReminderRepeat
 import com.isotjs.todosian.sync.FolderWatchScheduler
 import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.ui.components.DailyFocusRangeDialog
+import com.isotjs.todosian.ui.components.NumberWheelDialog
+import com.isotjs.todosian.ui.home.monthsUnit
+import com.isotjs.todosian.ui.home.somedayLabel
+import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.ui.components.ReminderHealthDialog
 import com.isotjs.todosian.ui.components.rememberReminderIssues
 import com.isotjs.todosian.ui.components.dailyFocusRangeLabel
@@ -246,6 +251,9 @@ fun SettingsScreen(
     }
     var showResetDialog by remember { mutableStateOf(false) }
     var showDailyFocusRangeDialog by remember { mutableStateOf(false) }
+    var showDecisionDaysDialog by remember { mutableStateOf(false) }
+    var showSomedayDialog by remember { mutableStateOf(false) }
+    var showDecisionListsDialog by remember { mutableStateOf(false) }
     var showReminderTimeDialog by remember { mutableStateOf(false) }
     var showReminderRepeatDialog by remember { mutableStateOf(false) }
     var showFolderWatchDialog by remember { mutableStateOf(false) }
@@ -553,6 +561,47 @@ fun SettingsScreen(
                 defaultAddTaskFileUri = uri
             },
             onDismiss = { showDefaultAddTaskFileDialog = false },
+        )
+    }
+
+    if (showDecisionDaysDialog) {
+        NumberWheelDialog(
+            title = stringResource(R.string.settings_decision_days),
+            text = stringResource(R.string.settings_decision_days_text),
+            initial = settings.decisionOverdueDays,
+            range = 1..DecisionTasks.MAX_OVERDUE_DAYS,
+            unit = { pluralStringResource(R.plurals.settings_decision_days_unit, it) },
+            onConfirm = { appSettingsRepository.setDecisionOverdueDays(it) },
+            onDismiss = { showDecisionDaysDialog = false },
+        )
+    }
+
+    if (showSomedayDialog) {
+        NumberWheelDialog(
+            title = stringResource(R.string.decision_someday_dialog_title),
+            text = stringResource(R.string.settings_someday_text),
+            initial = settings.somedayMonths,
+            range = 0..DecisionTasks.MAX_SOMEDAY_MONTHS,
+            unit = { monthsUnit(it) },
+            firstLabel = stringResource(R.string.decision_never),
+            onConfirm = { appSettingsRepository.setSomedayMonths(it) },
+            onDismiss = { showSomedayDialog = false },
+        )
+    }
+
+    if (showDecisionListsDialog) {
+        ListChoiceDialog(
+            fileRepository = fileRepository,
+            title = stringResource(R.string.settings_decision_lists),
+            hint = stringResource(R.string.settings_decision_lists_hint),
+            isChecked = { key, changed -> (key !in settings.decisionExcludedLists) != (key in changed) },
+            onSave = { changed ->
+                // Stored are the lists switched off, so a new list takes part on its own.
+                val off = settings.decisionExcludedLists
+                appSettingsRepository.setDecisionExcludedLists((off - changed) + (changed - off))
+                showDecisionListsDialog = false
+            },
+            onDismiss = { showDecisionListsDialog = false },
         )
     }
 
@@ -955,6 +1004,51 @@ fun SettingsScreen(
                                     title = stringResource(R.string.settings_daily_focus_mode),
                                     subtitle = dailyFocusRangeLabel(LocalResources.current, settings.dailyFocusRange),
                                     onClick = { showDailyFocusRangeDialog = true },
+                                )
+                            }
+                        }
+
+                        if (settings.enableTasksPluginSupport) {
+                            SettingsDivider()
+
+                            SettingsSwitchRow(
+                                icon = Icons.Filled.QuestionMark,
+                                title = stringResource(R.string.settings_show_decisions),
+                                subtitle = stringResource(R.string.settings_show_decisions_subtitle),
+                                checked = settings.showDecisions,
+                                onCheckedChange = { appSettingsRepository.setShowDecisions(it) },
+                            )
+
+                            if (settings.showDecisions) {
+                                SettingsDivider()
+                                SettingsNavRow(
+                                    icon = Icons.Filled.QuestionMark,
+                                    title = stringResource(R.string.settings_decision_days),
+                                    subtitle = pluralStringResource(
+                                        R.plurals.settings_decision_days_value,
+                                        settings.decisionOverdueDays,
+                                        settings.decisionOverdueDays,
+                                    ),
+                                    onClick = { showDecisionDaysDialog = true },
+                                )
+                                SettingsDivider()
+                                SettingsNavRow(
+                                    icon = Icons.Filled.QuestionMark,
+                                    title = stringResource(R.string.decision_someday_dialog_title),
+                                    subtitle = somedayLabel(settings.somedayMonths),
+                                    onClick = { showSomedayDialog = true },
+                                )
+                                SettingsDivider()
+                                val listsOff = settings.decisionExcludedLists.size
+                                SettingsNavRow(
+                                    icon = Icons.Filled.QuestionMark,
+                                    title = stringResource(R.string.settings_decision_lists),
+                                    subtitle = if (listsOff == 0) {
+                                        stringResource(R.string.settings_decision_lists_all)
+                                    } else {
+                                        pluralStringResource(R.plurals.settings_decision_lists_off, listsOff, listsOff)
+                                    },
+                                    onClick = { showDecisionListsDialog = true },
                                 )
                             }
                         }
@@ -1693,17 +1787,37 @@ private fun NewTaskAlertDialog(
     onSave: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    ListChoiceDialog(
+        fileRepository = fileRepository,
+        title = stringResource(R.string.settings_new_task_alerts),
+        hint = stringResource(R.string.settings_new_task_alerts_hint),
+        isChecked = { key, changed -> (key in selected) != (key in changed) },
+        onSave = { changed -> onSave((selected - changed) + (changed - selected)) },
+        onDismiss = onDismiss,
+    )
+}
+
+/** All lists with a checkbox each. [isChecked] and [onSave] get the lists tapped since it opened. */
+@Composable
+private fun ListChoiceDialog(
+    fileRepository: FileRepository,
+    title: String,
+    hint: String,
+    isChecked: (key: String, changed: Set<String>) -> Boolean,
+    onSave: (changed: Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val categories by produceState<List<Category>?>(initialValue = null) {
         value = fileRepository.getCategories().getOrDefault(emptyList())
     }
-    var chosen by remember { mutableStateOf(selected) }
+    var changed by remember { mutableStateOf(emptySet<String>()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.settings_new_task_alerts)) },
+        title = { Text(text = title) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = stringResource(R.string.settings_new_task_alerts_hint),
+                    text = hint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -1714,7 +1828,7 @@ private fun NewTaskAlertDialog(
                 }
                 loaded.orEmpty().forEach { category ->
                     val key = category.uri.toString()
-                    val checked = key in chosen
+                    val checked = isChecked(key, changed)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -1722,7 +1836,7 @@ private fun NewTaskAlertDialog(
                             .toggleable(
                                 value = checked,
                                 role = Role.Checkbox,
-                                onValueChange = { on -> chosen = if (on) chosen + key else chosen - key },
+                                onValueChange = { changed = if (key in changed) changed - key else changed + key },
                             )
                             .padding(vertical = 4.dp),
                     ) {
@@ -1733,7 +1847,7 @@ private fun NewTaskAlertDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(chosen) }) { Text(text = stringResource(R.string.action_save)) }
+            TextButton(onClick = { onSave(changed) }) { Text(text = stringResource(R.string.action_save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.action_cancel)) }

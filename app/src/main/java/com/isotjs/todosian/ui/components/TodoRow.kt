@@ -300,7 +300,7 @@ internal data class TodoMetaItem(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TodoMetaLine(items: List<TodoMetaItem>, muted: Boolean) {
+internal fun TodoMetaLine(items: List<TodoMetaItem>, muted: Boolean) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
