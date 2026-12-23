@@ -7,9 +7,15 @@ import java.time.LocalDate
 
 /** Which tasks the daily focus shows; shared by the daily focus screen, its badge and the widget. */
 internal object DailyFocusFilter {
-    /** [today] as ISO date (yyyy-MM-dd), compared with the task's due date as text. */
+    /**
+     * The day a task counts for, as in the calendar: its due date, else the day of its ⏰, else its
+     * scheduled date; null when it has none of them.
+     */
+    fun dayOf(todo: Todo): String? = CalendarAgenda.dateOf(todo)?.toString()
+
+    /** [today] as ISO date (yyyy-MM-dd), compared with the task's day as text. */
     fun matches(todo: Todo, range: DailyFocusRange, today: String): Boolean {
-        val due = todo.dueDate ?: return false
+        val due = dayOf(todo) ?: return false
         return when (range.mode) {
             DailyFocusMode.TODAY -> due == today
             DailyFocusMode.TODAY_AND_OVERDUE -> due <= today && (
