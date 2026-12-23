@@ -298,11 +298,11 @@ class DailyFocusViewModel(
     }
 }
 
-// Sort: due date earliest -> highest priority -> category name -> line index.
+// Sort: day (due, else ⏰, else scheduled) earliest -> highest priority -> category name -> line index.
 private fun sortTasks(tasks: List<DailyFocusTask>): List<DailyFocusTask> {
     return tasks.sortedWith(
-        compareBy<DailyFocusTask> { it.todo.dueDate == null }
-            .thenBy { it.todo.dueDate ?: "" }
+        compareBy<DailyFocusTask> { DailyFocusFilter.dayOf(it.todo) == null }
+            .thenBy { DailyFocusFilter.dayOf(it.todo) ?: "" }
             .thenByDescending { it.todo.priority.priorityRank() }
             .thenBy { it.categoryName.lowercase() }
             .thenBy { it.todo.lineIndex },
