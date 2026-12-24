@@ -14,7 +14,7 @@ data class AppSettings(
     /** Keyword group (by name) used when [todoSort] is [TodoSort.TAG_GROUP]. */
     val todoSortGroup: String = "",
     val newTodoFilePosition: NewTodoFilePosition = NewTodoFilePosition.BOTTOM,
-    val enableTasksPluginSupport: Boolean = false,
+    val enableTasksPluginSupport: Boolean = true,
     val tasksPluginUseEmojisInUi: Boolean = false,
     val createdMarker: String? = null,
     val startMarker: String? = null,

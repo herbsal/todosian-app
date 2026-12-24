@@ -30,7 +30,7 @@ It is designed to work with a folder that is synced to your phone (for example v
 - Each Markdown file becomes a **category**.
 - **Add / edit / toggle / delete** todos and **subtasks**.
 - **Create / rename / delete** categories (files).
-- (Optional) Support for **Obsidian Tasks plugin** metadata (dates, priority, recurrence).
+- Support for **Obsidian Tasks plugin** metadata (dates, priority, recurrence); can be switched off.
 - **Daily Focus** view to see what's due today, overdue, or both.
 - Editable **due reminders** that fire once per day for tasks due soon.
 - Home screen **widgets**: a todo list with inline toggling and a quick-add widget.
@@ -47,7 +47,7 @@ Todos are parsed from lines that match:
 - [x] Done task
 ```
 
-When “Tasks plugin support” is enabled, Todosian also parses (and can write) common suffix metadata:
+While “Tasks plugin support” is enabled (the default), Todosian also parses (and can write) common suffix metadata:
 
 ```text
 - [ ] Write README 📅 2026-02-22 🔼 🔁 every week
