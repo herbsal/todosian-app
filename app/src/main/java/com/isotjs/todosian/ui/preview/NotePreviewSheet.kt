@@ -1,6 +1,8 @@
 package com.isotjs.todosian.ui.preview
 
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,6 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -40,20 +47,42 @@ import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.data.listVaultFiles
+import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.ui.components.TodosianLoadingIndicator
+import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.ObsidianLinks
 import com.isotjs.todosian.utils.ObsidianMarkdown
+import com.isotjs.todosian.utils.TaskMarkers
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
+import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
+import com.mikepenz.markdown.compose.components.MarkdownComponent
+import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownCheckBox
 import com.mikepenz.markdown.m3.Markdown
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** A note to show in the preview; with [todo] it opens at that task. */
+internal data class NotePreviewRequest(val noteUri: Uri, val todo: Todo? = null)
+
 /** What the preview shows of one note: read fresh from the file, never from the index. */
-private data class PreviewContent(val title: String, val relPath: String?, val folder: Uri?, val markdown: String?)
+private data class PreviewContent(
+    val title: String,
+    val relPath: String?,
+    val folder: Uri?,
+    val markdown: String?,
+    /** Where the wanted task is in [markdown]. */
+    val taskOffset: Int? = null,
+    /** Where Obsidian should open the note. */
+    val anchor: String? = null,
+)
 
 /**
  * The whole note, nicely rendered, in a bottom sheet: images from the vault, wikilinks open the
- * linked note in the same sheet, and a button opens the note in Obsidian.
+ * linked note in the same sheet, and a button opens the note in Obsidian. With [todo] the sheet
+ * opens at that task and highlights it, and Obsidian opens at the heading above it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +90,8 @@ internal fun NotePreviewSheet(
     noteUri: Uri,
     onDismiss: () -> Unit,
     onObsidianMissing: () -> Unit,
+    todo: Todo? = null,
+    markers: TaskMarkers = TaskMarkers.Default,
 ) {
     val context = LocalContext.current
     val stack = remember(noteUri) { mutableStateListOf(noteUri) }
@@ -69,7 +100,7 @@ internal fun NotePreviewSheet(
 
     LaunchedEffect(current) {
         content = null
-        content = withContext(Dispatchers.IO) { loadPreview(context, current) }
+        content = withContext(Dispatchers.IO) { loadPreview(context, current, todo.takeIf { stack.size == 1 }, markers) }
     }
 
     val defaultHandler = LocalUriHandler.current
@@ -109,7 +140,9 @@ internal fun NotePreviewSheet(
                 if (shown?.relPath != null && shown.folder != null) {
                     TextButton(onClick = {
                         val vault = ObsidianLinks.vaultName(context, shown.folder)
-                        if (!ObsidianLinks.launch(context, ObsidianLinks.openNoteUri(vault, shown.relPath + ".md"))) onObsidianMissing()
+                        val link = shown.anchor?.let { ObsidianLinks.openNoteAtUri(vault, shown.relPath, it) }
+                            ?: ObsidianLinks.openNoteUri(vault, shown.relPath + ".md")
+                        if (!ObsidianLinks.launch(context, link)) onObsidianMissing()
                     }) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                         Text(stringResource(R.string.preview_open_in_obsidian), modifier = Modifier.padding(start = 6.dp))
@@ -127,23 +160,70 @@ internal fun NotePreviewSheet(
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
                 else -> CompositionLocalProvider(LocalUriHandler provides handler) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Markdown(
-                            content = markdown,
-                            imageTransformer = Coil3ImageTransformerImpl,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    NoteText(markdown = markdown, taskOffset = content?.taskOffset)
                 }
             }
         }
     }
 }
 
-private fun loadPreview(context: android.content.Context, uri: Uri): PreviewContent {
+/** The rendered note; it scrolls to the paragraph around [taskOffset] and highlights it. */
+@Composable
+private fun NoteText(markdown: String, taskOffset: Int?) {
+    val scrollState = rememberScrollState()
+    var textCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var taskTop by remember { mutableStateOf<Int?>(null) }
+    val dragged by scrollState.interactionSource.collectIsDraggedAsState()
+    var movedByUser by remember { mutableStateOf(false) }
+    LaunchedEffect(dragged) { if (dragged) movedByUser = true }
+    // Images above the task load later and push it down: follow it until the user scrolls.
+    LaunchedEffect(taskTop, scrollState.viewportSize, scrollState.maxValue) {
+        val top = taskTop ?: return@LaunchedEffect
+        if (!movedByUser) scrollState.scrollTo((top - scrollState.viewportSize / 3).coerceAtLeast(0))
+    }
+    val highlight = MaterialTheme.colorScheme.secondaryContainer
+    val components = remember(taskOffset, highlight) {
+        val paragraph: MarkdownComponent = { model ->
+            if (taskOffset != null && taskOffset >= model.node.startOffset && taskOffset < model.node.endOffset) {
+                Box(
+                    modifier = Modifier
+                        .onGloballyPositioned { task ->
+                            val text = textCoordinates
+                            if (text != null && text.isAttached) taskTop = text.localPositionOf(task, Offset.Zero).y.roundToInt()
+                        }
+                        .fillMaxWidth()
+                        .background(highlight, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    CurrentComponentsBridge.paragraph(model)
+                }
+            } else {
+                CurrentComponentsBridge.paragraph(model)
+            }
+        }
+        markdownComponents(
+            paragraph = paragraph,
+            checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) },
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(scrollState)
+            .onPlaced { textCoordinates = it }
+            .padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Markdown(
+            content = markdown,
+            imageTransformer = Coil3ImageTransformerImpl,
+            components = components,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private fun loadPreview(context: android.content.Context, uri: Uri, todo: Todo?, markers: TaskMarkers): PreviewContent {
     val info = VaultSync.get(context).noteInfo(uri)
     val title = info?.second?.substringAfterLast('/')
         ?: runCatching { androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)?.name?.removeSuffix(".md") }.getOrNull()
@@ -155,6 +235,21 @@ private fun loadPreview(context: android.content.Context, uri: Uri): PreviewCont
     val noteDir = info?.second?.substringBeforeLast('/', "").orEmpty()
     // The vault's files are listed only when the note embeds something.
     val files by lazy { folder?.let { runCatching { listVaultFiles(context, it) }.getOrNull() } }
-    val markdown = ObsidianMarkdown.prepare(text) { link -> files?.find(link, noteDir)?.toString() }
-    return PreviewContent(title, info?.second, folder, markdown)
+    // The file may have changed since the list was read: find the task again by its text.
+    val lines = text.lines()
+    val line = todo?.let { wanted ->
+        MarkdownParser.parse(lines, markers)
+            .filter { it.text == wanted.text }
+            .minWithOrNull(compareBy({ it.isDone != wanted.isDone }, { abs(it.lineIndex - wanted.lineIndex) }))
+            ?.lineIndex
+    }
+    val prepared = ObsidianMarkdown.prepareAt(text, line) { link -> files?.find(link, noteDir)?.toString() }
+    return PreviewContent(
+        title = title,
+        relPath = info?.second,
+        folder = folder,
+        markdown = prepared.markdown,
+        taskOffset = prepared.offset,
+        anchor = line?.let { ObsidianMarkdown.anchorOf(lines, it) },
+    )
 }

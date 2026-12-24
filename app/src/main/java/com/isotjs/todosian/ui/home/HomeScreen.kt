@@ -108,6 +108,7 @@ import com.isotjs.todosian.ui.components.rememberTagDefinitions
 import com.isotjs.todosian.ui.components.TodoSortMenu
 import com.isotjs.todosian.ui.components.sortGroupNames
 import com.isotjs.todosian.data.VaultSync
+import com.isotjs.todosian.ui.preview.NotePreviewRequest
 import com.isotjs.todosian.ui.preview.NotePreviewSheet
 import com.isotjs.todosian.utils.ObsidianLinks
 import androidx.compose.material.icons.automirrored.filled.List
@@ -284,7 +285,7 @@ fun HomeScreen(
         }
     }
     var showSearch by remember { mutableStateOf(false) }
-    var previewUri by remember { mutableStateOf<Uri?>(null) }
+    var preview by remember { mutableStateOf<NotePreviewRequest?>(null) }
     var conflictToMerge by remember { mutableStateOf<NoteConflict?>(null) }
     val localContext = androidx.compose.ui.platform.LocalContext.current
     var newCategoryName by remember { mutableStateOf("") }
@@ -512,7 +513,7 @@ fun HomeScreen(
                 showSearch = false
                 onOpenCategory(uri)
             },
-            onPreview = { previewUri = it },
+            onPreview = { preview = NotePreviewRequest(it) },
             onSearchInObsidian = { query ->
                 val folder = shownVault ?: fileRepository.getFolderUri()
                 if (folder != null) {
@@ -526,10 +527,12 @@ fun HomeScreen(
         )
     }
 
-    previewUri?.let { uri ->
+    preview?.let { request ->
         NotePreviewSheet(
-            noteUri = uri,
-            onDismiss = { previewUri = null },
+            noteUri = request.noteUri,
+            todo = request.todo,
+            markers = settings.toTaskMarkers(),
+            onDismiss = { preview = null },
             onObsidianMissing = {
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }
             },
@@ -756,6 +759,7 @@ fun HomeScreen(
                 tagDisplay = tagDisplay,
                 onDecide = { item, decision -> viewModel.decide(item.category.uri, item.todo, decision) },
                 onOpenList = { onOpenCategory(it.uri) },
+                onShowNote = { preview = NotePreviewRequest(it.category.uri, it.todo) },
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = TodosianDimens.ScreenHorizontalPadding),

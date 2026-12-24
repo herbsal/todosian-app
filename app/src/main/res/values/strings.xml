@@ -625,6 +625,7 @@
     <string name="settings_merged_restored">Restored</string>
     <string name="settings_merged_restore_failed">Could not restore</string>
     <string name="preview_show_note">Show note</string>
+    <string name="preview_show_in_note">Show in note</string>
     <string name="preview_open_in_obsidian">Obsidian</string>
     <string name="preview_unreadable">This note could not be read.</string>
     <string name="preview_obsidian_missing">Obsidian is not installed.</string>
