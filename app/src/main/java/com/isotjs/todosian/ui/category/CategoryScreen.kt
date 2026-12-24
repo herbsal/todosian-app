@@ -282,7 +282,7 @@ fun CategoryScreen(
 
     // New tasks: the same "Add task" sheet as everywhere, with this list chosen and changeable.
     var addTaskText by remember { mutableStateOf<String?>(null) }
-    // The task being edited, shown in its note above the sheet; the draft stays.
+    // A task shown in its note; while it is being edited, above the sheet, so the draft stays.
     var previewTodo by remember { mutableStateOf<Todo?>(null) }
     var autoOpenedAddTodo by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -961,6 +961,7 @@ fun CategoryScreen(
                                 showDivider = index > 0,
                                 onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
                                 onEdit = { openEdit(todo) },
+                                onShowNote = { previewTodo = todo },
                                 onAddSubtask = {
                                     sheetMode = TodoSheetMode.AddSubtask
                                     sheetParentTodo = todo
@@ -1007,6 +1008,7 @@ fun CategoryScreen(
                                 showDivider = index > 0,
                                 onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
                                 onEdit = { openEdit(todo) },
+                                onShowNote = { previewTodo = todo },
                                 onAddSubtask = {
                                     sheetMode = TodoSheetMode.AddSubtask
                                     sheetParentTodo = todo
@@ -1051,6 +1053,7 @@ fun CategoryScreen(
                                 showDivider = index > 0,
                                 onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
                                 onEdit = { openEdit(todo) },
+                                onShowNote = { previewTodo = todo },
                                 onAddSubtask = {
                                     sheetMode = TodoSheetMode.AddSubtask
                                     sheetParentTodo = todo
