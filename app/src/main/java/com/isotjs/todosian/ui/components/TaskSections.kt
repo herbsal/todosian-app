@@ -63,6 +63,7 @@ fun GroupedTaskRow(
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
     onDelete: (() -> Unit)? = null,
+    onShowNote: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -79,6 +80,7 @@ fun GroupedTaskRow(
             onAddSubtask = {},
             onRequestDelete = onDelete ?: {},
             onRequestMove = null,
+            onShowNote = onShowNote,
             allowMove = false,
             showSubtaskButton = false,
             tagDefinitions = tagDefinitions,
@@ -116,6 +118,7 @@ fun LazyListScope.groupedTaskRows(
     onToggle: (TaskItem) -> Unit,
     onEdit: (TaskItem) -> Unit,
     onDelete: ((TaskItem) -> Unit)? = null,
+    onShowNote: ((TaskItem) -> Unit)? = null,
     extraRows: Int = 0,
 ) {
     itemsIndexed(items, key = { _, t -> "$section:${t.listUri}:${t.todo.lineIndex}:${t.todo.text}" }) { index, item ->
@@ -130,6 +133,7 @@ fun LazyListScope.groupedTaskRows(
             onToggle = { onToggle(item) },
             onEdit = { onEdit(item) },
             onDelete = onDelete?.let { delete -> { delete(item) } },
+            onShowNote = onShowNote?.let { show -> { show(item) } },
             modifier = Modifier.animateItem(),
         )
     }

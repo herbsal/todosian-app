@@ -57,7 +57,8 @@ private const val MAX_HITS = 200
 internal fun SearchSheet(
     categories: List<Category>,
     onOpenCategory: (Uri) -> Unit,
-    onPreview: (Uri) -> Unit,
+    /** Shows the note; at the task when one is given. */
+    onPreview: (Uri, Todo?) -> Unit,
     onSearchInObsidian: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -100,7 +101,7 @@ internal fun SearchSheet(
                             supportingContent = { Text(stringResource(R.string.search_list)) },
                             leadingContent = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
                             trailingContent = {
-                                IconButton(onClick = { onPreview(hit.category.uri) }) {
+                                IconButton(onClick = { onPreview(hit.category.uri, null) }) {
                                     Icon(Icons.AutoMirrored.Filled.Article, contentDescription = stringResource(R.string.preview_show_note))
                                 }
                             },
@@ -114,6 +115,11 @@ internal fun SearchSheet(
                                     if (hit.todo.isDone) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
                                     contentDescription = null,
                                 )
+                            },
+                            trailingContent = {
+                                IconButton(onClick = { onPreview(hit.category.uri, hit.todo) }) {
+                                    Icon(Icons.AutoMirrored.Filled.Article, contentDescription = stringResource(R.string.preview_show_in_note))
+                                }
                             },
                             modifier = Modifier.clickable { onOpenCategory(hit.category.uri) },
                         )

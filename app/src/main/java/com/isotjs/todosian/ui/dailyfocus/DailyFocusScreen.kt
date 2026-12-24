@@ -83,6 +83,9 @@ import com.isotjs.todosian.ui.components.TodoSheetMode
 import com.isotjs.todosian.ui.components.TodosianDimens
 import com.isotjs.todosian.ui.components.TodosianEmptyState
 import com.isotjs.todosian.ui.components.TodosianLoadingIndicator
+import com.isotjs.todosian.ui.preview.NotePreviewRequest
+import com.isotjs.todosian.ui.preview.NotePreviewSheet
+import com.isotjs.todosian.ui.preview.ShowInNoteButton
 import com.isotjs.todosian.utils.MarkdownParser
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -153,6 +156,8 @@ fun DailyFocusScreen(
     var sheetMeta by remember { mutableStateOf(MarkdownParser.TasksMeta()) }
     var sheetTask by remember { mutableStateOf<DailyFocusTask?>(null) }
     val sheetTagDefinitions = rememberTagDefinitions(fileRepository, sheetTask?.categoryUri)
+    // A task shown in its note; while it is being edited, above the sheet, so the draft stays.
+    var preview by remember { mutableStateOf<NotePreviewRequest?>(null) }
     var deleteTodoTarget by remember { mutableStateOf<DailyFocusTask?>(null) }
     var tagFilterKeys by rememberSaveable { mutableStateOf("") }
     val selectedTagKeys = remember(tagFilterKeys) { tagFilterKeys.split(TAG_FILTER_SEPARATOR).filter { it.isNotEmpty() }.toSet() }
@@ -203,10 +208,16 @@ fun DailyFocusScreen(
                     .padding(bottom = 16.dp)
                     .verticalScroll(scrollState),
             ) {
-                Text(
-                    text = stringResource(R.string.category_edit_todo_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.category_edit_todo_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    sheetTask?.let { task ->
+                        ShowInNoteButton(onClick = { preview = NotePreviewRequest(task.categoryUri, task.todo) })
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = sheetText,
@@ -287,6 +298,18 @@ fun DailyFocusScreen(
                 }
             }
         }
+    }
+
+    preview?.let { request ->
+        NotePreviewSheet(
+            noteUri = request.noteUri,
+            todo = request.todo,
+            markers = settings.toTaskMarkers(),
+            onDismiss = { preview = null },
+            onObsidianMissing = {
+                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }
+            },
+        )
     }
 
     if (deleteTodoTarget != null) {
@@ -447,6 +470,7 @@ fun DailyFocusScreen(
                     onToggle = { item -> byItem[item]?.let { viewModel.toggleTodo(it) } },
                     onEdit = { item -> byItem[item]?.let(::openEditor) },
                     onDelete = { item -> deleteTodoTarget = byItem[item] },
+                    onShowNote = { item -> preview = NotePreviewRequest(item.listUri, item.todo) },
                 )
             }
             item { Spacer(modifier = Modifier.height(24.dp)) }

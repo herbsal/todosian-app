@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -164,6 +165,15 @@ internal fun NotePreviewSheet(
                 }
             }
         }
+    }
+}
+
+/** For the title row of a sheet about one task: opens the preview at that task. */
+@Composable
+internal fun ShowInNoteButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Icon(Icons.AutoMirrored.Filled.Article, contentDescription = null)
+        Text(stringResource(R.string.preview_show_in_note), modifier = Modifier.padding(start = 6.dp))
     }
 }
 
