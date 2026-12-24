@@ -332,7 +332,7 @@ class SharedPrefsAppSettingsRepository(
             todoSort = todoSort,
             todoSortGroup = prefs.getString(KEY_TODO_SORT_GROUP, null).orEmpty(),
             newTodoFilePosition = newTodoFilePosition,
-            enableTasksPluginSupport = prefs.getBoolean(KEY_TASKS_PLUGIN, false),
+            enableTasksPluginSupport = prefs.getBoolean(KEY_TASKS_PLUGIN, true),
             tasksPluginUseEmojisInUi = prefs.getBoolean(KEY_TASKS_PLUGIN_UI_EMOJIS, false),
             createdMarker = prefs.getString(KEY_CREATED_MARKER, null)?.takeIf { it.isNotBlank() },
             startMarker = prefs.getString(KEY_START_MARKER, null)?.takeIf { it.isNotBlank() },
