@@ -76,6 +76,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.isotjs.todosian.R
 import com.isotjs.todosian.ui.components.UndoSnackbarEffect
 import com.isotjs.todosian.ui.preview.NotePreviewSheet
+import com.isotjs.todosian.ui.preview.ShowInNoteButton
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettingsRepository
@@ -281,6 +282,8 @@ fun CategoryScreen(
 
     // New tasks: the same "Add task" sheet as everywhere, with this list chosen and changeable.
     var addTaskText by remember { mutableStateOf<String?>(null) }
+    // The task being edited, shown in its note above the sheet; the draft stays.
+    var previewTodo by remember { mutableStateOf<Todo?>(null) }
     var autoOpenedAddTodo by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (autoOpenAddTodo && !autoOpenedAddTodo) {
@@ -397,10 +400,16 @@ fun CategoryScreen(
                     .verticalScroll(scrollState)
                     .clearFocusOnTap(),
             ) {
-                Text(
-                    text = stringResource(titleRes),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(titleRes),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    (sheetMode as? TodoSheetMode.Edit)?.let { edit ->
+                        ShowInNoteButton(onClick = { previewTodo = edit.todo })
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 // Tag recognition always for a new task, as in quick capture: it also switches
                 // the list words. The AI cleanup also when editing an existing task.
@@ -781,10 +790,15 @@ fun CategoryScreen(
     }
 
     var showPreview by remember { mutableStateOf(false) }
-    if (showPreview) {
+    if (showPreview || previewTodo != null) {
         NotePreviewSheet(
             noteUri = categoryUri,
-            onDismiss = { showPreview = false },
+            todo = previewTodo,
+            markers = settings.toTaskMarkers(),
+            onDismiss = {
+                showPreview = false
+                previewTodo = null
+            },
             onObsidianMissing = {
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }
             },
