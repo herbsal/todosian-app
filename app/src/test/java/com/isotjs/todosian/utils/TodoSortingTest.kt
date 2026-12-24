@@ -12,8 +12,8 @@ class TodoSortingTest {
         listOf("## Aufwand", "- 5 Min: #5min", "- 30 Min: #30min", "- 2 Std: #2h", "## Person", "- Michael: #michael"),
     )
 
-    private fun todo(line: Int, text: String, indent: Int = 0, due: String? = null, reminder: String? = null, prio: TasksPriority? = null) =
-        Todo(id = "$line", text = text, isDone = false, lineIndex = line, indentLevel = indent, dueDate = due, reminder = reminder, priority = prio)
+    private fun todo(line: Int, text: String, indent: Int = 0, due: String? = null, reminder: String? = null, prio: TasksPriority? = null, parent: Int? = null) =
+        Todo(id = "$line", text = text, isDone = false, lineIndex = line, indentLevel = indent, dueDate = due, reminder = reminder, priority = prio, parentLine = parent)
 
     private fun texts(list: List<Todo>) = list.map { it.text }
 
@@ -27,7 +27,7 @@ class TodoSortingTest {
     fun `tag group follows the keyword note and keeps subtasks`() {
         val list = listOf(
             todo(0, "lang #2h"),
-            todo(1, "schritt", indent = 1),
+            todo(1, "schritt", indent = 1, parent = 0),
             todo(2, "ohne"),
             todo(3, "kurz #5min"),
             todo(4, "mittel #30min"),

@@ -1,5 +1,7 @@
 package com.isotjs.todosian.ui.home
 
+import com.isotjs.todosian.utils.TaskCompletion
+import com.isotjs.todosian.utils.CompletionOptions
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.StringRes
@@ -60,7 +62,12 @@ fun decisionKey(categoryUri: Uri, todo: Todo): String =
 fun decisionItems(categories: List<Category>, settings: AppSettings, today: LocalDate = LocalDate.now()): List<DecisionItem> {
     val items = categories.filter { it.uri.toString() !in settings.decisionExcludedLists }.flatMap { category ->
         category.openTodos.mapNotNull { todo ->
-            DecisionTasks.reasonFor(todo, today, settings.decisionOverdueDays)?.let { DecisionItem(category, todo, it) }
+            DecisionTasks.reasonFor(
+                todo = todo,
+                today = today,
+                overdueDays = settings.decisionOverdueDays,
+                parentOpen = category.tree.parentOf(todo)?.isDone == false,
+            )?.let { DecisionItem(category, todo, it) }
         }
     }
     return DecisionTasks.sorted(items) { it.todo }
@@ -129,7 +136,7 @@ class HomeViewModel(
     }
 
     /** Ticks a task off (or on) right from the home screen; recurring tasks get their next instance. */
-    fun toggleTodo(categoryUri: Uri, todo: com.isotjs.todosian.data.model.Todo) {
+    fun toggleTodo(categoryUri: Uri, todo: Todo, options: CompletionOptions = CompletionOptions()) {
         viewModelScope.launch {
             val settings = appSettingsRepository.settings.first()
             val markers = settings.toTaskMarkers()
@@ -140,7 +147,7 @@ class HomeViewModel(
                     } else {
                         MarkdownParser.locateOpenTodo(lines, todo.text, todo.lineIndex, markers)
                     } ?: return@updateLines null
-                    MarkdownParser.tryToggleLine(lines, index, settings.enableTasksPluginSupport, markers = markers)
+                    TaskCompletion.toggle(lines, index, settings.enableTasksPluginSupport, options, markers = markers)
                 }
             }
             when {
@@ -165,7 +172,7 @@ class HomeViewModel(
                     val settings = appSettingsRepository.settings.first()
                     val markers = settings.toTaskMarkers()
                     val kind = when (decision) {
-                        TaskDecision.Done -> UndoKind.CHECK
+                        is TaskDecision.Done -> UndoKind.CHECK
                         TaskDecision.Delete -> UndoKind.DELETE
                         is TaskDecision.MoveTo, is TaskDecision.Someday -> UndoKind.EDIT
                     }

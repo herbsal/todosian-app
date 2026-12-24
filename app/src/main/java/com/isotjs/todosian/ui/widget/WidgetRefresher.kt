@@ -1,5 +1,7 @@
 package com.isotjs.todosian.ui.widget
 
+import com.isotjs.todosian.ui.components.shortLabel
+import com.isotjs.todosian.ui.components.parentLabel
 import android.content.Context
 import androidx.core.net.toUri
 import com.isotjs.todosian.utils.TagDefinitions
@@ -177,6 +179,7 @@ internal data class WidgetSnapshot(
             prefs.remove(stringPreferencesKey("${prefix}text"))
             prefs.remove(stringPreferencesKey("${prefix}display_text"))
             prefs.remove(stringPreferencesKey("${prefix}tag_line"))
+            prefs.remove(stringPreferencesKey("${prefix}parent_label"))
             prefs.remove(stringPreferencesKey("${prefix}line_index"))
             prefs.remove(stringPreferencesKey("${prefix}is_done"))
             prefs.remove(stringPreferencesKey("${prefix}due_date"))
@@ -201,6 +204,7 @@ internal data class WidgetSnapshot(
             prefs[stringPreferencesKey("${prefix}tag_line")] = item.tagLine
             prefs[intPreferencesKey("${prefix}line_index")] = item.todo.lineIndex
             prefs[booleanPreferencesKey("${prefix}is_done")] = item.todo.isDone
+            item.parentLabel?.let { prefs[stringPreferencesKey("${prefix}parent_label")] = it }
             item.todo.dueDate?.let { prefs[stringPreferencesKey("${prefix}due_date")] = it }
             item.todo.reminder?.let { prefs[stringPreferencesKey("${prefix}reminder")] = it }
             item.todo.scheduledDate?.let { prefs[stringPreferencesKey("${prefix}scheduled_date")] = it }
@@ -243,6 +247,7 @@ internal data class WidgetSnapshot(
                         ),
                         displayText = prefs[stringPreferencesKey("${prefix}display_text")] ?: text,
                         tagLine = prefs[stringPreferencesKey("${prefix}tag_line")] ?: "",
+                        parentLabel = prefs[stringPreferencesKey("${prefix}parent_label")],
                     )
                 )
             }
@@ -379,6 +384,9 @@ object WidgetRefresher {
                 .contains(KEY_WIDGET_HAS_FOLDER)
         }.getOrDefault(false)
 
+    private fun parentLabelOf(category: Category, todo: Todo): String? =
+        category.tree.parentOf(todo)?.let { parentLabel(shortLabel(it.text), it.isDone) }
+
     /**
      * Builds the snapshot for one widget instance. For "All lists" the items are aggregated across
      * every note (active first, then completed), capped at [MAX_TASKS]; for a bound note only that
@@ -397,7 +405,12 @@ object WidgetRefresher {
             val today = LocalDate.now().toString()
             val focusItems = categories.flatMap { category ->
                 category.todos.filter { DailyFocusFilter.matches(it, range, today) }.map { todo ->
-                    WidgetTaskItem(categoryUri = category.uri.toString(), categoryName = category.displayName, todo = todo)
+                    WidgetTaskItem(
+                        categoryUri = category.uri.toString(),
+                        categoryName = category.displayName,
+                        todo = todo,
+                        parentLabel = parentLabelOf(category, todo),
+                    )
                 }
             }.sortedWith(compareBy<WidgetTaskItem> { DailyFocusFilter.dayOf(it.todo).orEmpty() }.thenBy { it.categoryName.lowercase() }.thenBy { it.todo.lineIndex })
             val active = focusItems.filter { !it.todo.isDone }
@@ -448,6 +461,7 @@ object WidgetRefresher {
                         categoryUri = category.uri.toString(),
                         categoryName = category.displayName,
                         todo = todo,
+                        parentLabel = parentLabelOf(category, todo),
                     )
                 }
         }

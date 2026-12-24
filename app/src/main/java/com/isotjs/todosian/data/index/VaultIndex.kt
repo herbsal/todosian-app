@@ -81,7 +81,7 @@ class VaultIndex(private val store: IndexStore) {
 
     companion object {
         /** Raise when what is stored per note changes; the index is then rebuilt from the vault. */
-        const val VERSION = 1
+        const val VERSION = 2
         private const val KEY_VERSION = "index_version"
 
         @Volatile private var instance: VaultIndex? = null

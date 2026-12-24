@@ -898,4 +898,51 @@
     <string name="settings_tasks_plugin_off_text">Solange sie aus ist:\n\n• Daten, Erinnerungszeiten, Priorität und Wiederholung sind ausgeblendet und lassen sich in der App nicht setzen.\n• Der Tab „Entscheiden“ fehlt.\n• Die tägliche Erinnerung an bald fällige Aufgaben entfällt.\n• Beim Abhaken einer wiederkehrenden Aufgabe entsteht keine nächste.\n\nWas schon in deinen Notizen steht, bleibt erhalten.</string>
     <string name="settings_tasks_plugin_off_keep">Anlassen</string>
     <string name="settings_tasks_plugin_off_confirm">Ausschalten</string>
+    <string name="subtasks_progress">%1$d/%2$d</string>
+    <string name="subtasks_label">Unteraufgaben: %1$s</string>
+    <plurals name="subtasks_open">
+        <item quantity="one">noch %1$d offen</item>
+        <item quantity="other">noch %1$d offen</item>
+    </plurals>
+    <string name="subtasks_unfold">Unteraufgaben zeigen</string>
+    <string name="subtasks_fold">Unteraufgaben ausblenden</string>
+    <string name="subtasks_all_done">Alle Unteraufgaben erledigt. „%1$s“ auch?</string>
+    <string name="subtasks_all_done_action">Abhaken</string>
+    <string name="cd_subtask_of">Unteraufgabe von %1$s</string>
+    <string name="complete_title">„%1$s“ erledigen</string>
+    <plurals name="complete_open_subtasks">
+        <item quantity="one">Noch %1$d Unteraufgabe offen</item>
+        <item quantity="other">Noch %1$d Unteraufgaben offen</item>
+    </plurals>
+    <string name="complete_subtask_names">%1$s: %2$s</string>
+    <string name="complete_past_next">Der nächste Termin wäre %1$s und damit schon vorbei. Stattdessen: %2$s</string>
+    <plurals name="complete_overdue_subtasks">
+        <item quantity="one">%1$d Unteraufgabe wäre dann schon überfällig. Auf heute legen</item>
+        <item quantity="other">%1$d Unteraufgaben wären dann schon überfällig. Auf heute legen</item>
+    </plurals>
+    <string name="complete_confirm">Erledigen</string>
+    <string name="complete_only_task">Nur Hauptaufgabe</string>
+    <string name="complete_take_along">Offene zum nächsten Termin mitnehmen</string>
+    <string name="complete_all">Alle %1$d erledigen</string>
+    <string name="date_hint_after_parent">nach der Hauptaufgabe</string>
+    <string name="date_hint_after_next_parent">nach dem nächsten Termin der Hauptaufgabe</string>
+    <string name="date_hint_missed">Termin verpasst</string>
+    <string name="date_hint_start">Start nach der Fälligkeit</string>
+    <string name="date_hint_reminder">Erinnerung nach der Fälligkeit</string>
+    <plurals name="date_hint_moved_later">
+        <item quantity="one">Um %1$d Tag nach hinten verschoben</item>
+        <item quantity="other">Um %1$d Tage nach hinten verschoben</item>
+    </plurals>
+    <plurals name="date_hint_moved_earlier">
+        <item quantity="one">Um %1$d Tag vorgezogen</item>
+        <item quantity="other">Um %1$d Tage vorgezogen</item>
+    </plurals>
+    <plurals name="date_hint_shift_subtasks">
+        <item quantity="one">%1$d Unteraufgabe auch verschieben</item>
+        <item quantity="other">%1$d Unteraufgaben auch verschieben</item>
+    </plurals>
+    <string name="date_hint_move_parent">Hauptaufgabe verschieben auf: %1$s</string>
+    <string name="date_hint_move_to">Verschieben auf: %1$s</string>
+    <string name="date_hint_start_fix">Start auf die Fälligkeit legen</string>
+    <string name="date_hint_reminder_fix">Am Fälligkeitstag erinnern</string>
 </resources>

@@ -1,5 +1,9 @@
 package com.isotjs.todosian.ui.dailyfocus
 
+import com.isotjs.todosian.utils.RelatedMoves
+import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
+import com.isotjs.todosian.ui.components.rememberTaskCompleter
+import com.isotjs.todosian.ui.components.DateCheckHints
 import com.isotjs.todosian.utils.TagDisplaySettings
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -163,6 +167,9 @@ fun DailyFocusScreen(
     var sheetText by remember { mutableStateOf("") }
     var sheetMeta by remember { mutableStateOf(MarkdownParser.TasksMeta()) }
     var sheetTask by remember { mutableStateOf<DailyFocusTask?>(null) }
+    var sheetMoves by remember { mutableStateOf(RelatedMoves()) }
+    val completer = rememberTaskCompleter()
+    val unfolded = rememberUnfoldedTasks()
     val sheetTagDefinitions = rememberTagDefinitions(fileRepository, sheetTask?.categoryUri)
     // A task shown in its note; while it is being edited, above the sheet, so the draft stays.
     var preview by remember { mutableStateOf<NotePreviewRequest?>(null) }
@@ -203,6 +210,7 @@ fun DailyFocusScreen(
         sheetText = ""
         sheetMeta = MarkdownParser.TasksMeta()
         sheetTask = null
+        sheetMoves = RelatedMoves()
     }
 
     if (sheetMode != null) {
@@ -273,6 +281,15 @@ fun DailyFocusScreen(
                                 }
                             },
                     )
+                    DateCheckHints(
+                        meta = sheetMeta,
+                        onMetaChange = { sheetMeta = it },
+                        todo = sheetTask?.todo,
+                        tree = sheetTask?.tree,
+                        parent = sheetTask?.let { it.tree?.parentOf(it.todo) },
+                        moves = sheetMoves,
+                        onMovesChange = { sheetMoves = it },
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -298,6 +315,7 @@ fun DailyFocusScreen(
                                     task = task,
                                     newText = sheetText,
                                     meta = if (settings.enableTasksPluginSupport) sheetMeta else null,
+                                    moves = sheetMoves,
                                 )
                             }
                             scope.launch {
@@ -465,7 +483,9 @@ fun DailyFocusScreen(
                             vaultColor = first.vault?.let { LocalVaultColors.current[it] },
                         )
                     }
-                    val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.listName, it.vault, it.listName) }
+                    val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.listName, it.vault, it.listName, it.tree) }
+                    // An unfolded subtask is not one of the tasks in focus itself.
+                    fun taskOf(item: TaskItem) = byItem[item] ?: first.copy(todo = item.todo, tree = item.tree)
                     groupedTaskRows(
                         section = "focus",
                         items = byItem.keys.toList(),
@@ -473,10 +493,13 @@ fun DailyFocusScreen(
                         settings = settings,
                         tagDefinitionsOf = { tagDefinitionsByCategory[it] ?: TagDefinitions.EMPTY },
                         tagDisplay = tagDisplay,
-                        onToggle = { item -> byItem[item]?.let { viewModel.toggleTodo(it) } },
-                        onEdit = { item -> byItem[item]?.let(::openEditor) },
-                        onDelete = { item -> deleteTodoTarget = byItem[item] },
+                        onToggle = { item ->
+                            completer.toggle(item.todo, item.tree, settings.enableTasksPluginSupport) { viewModel.toggleTodo(taskOf(item), it) }
+                        },
+                        onEdit = { item -> openEditor(taskOf(item)) },
+                        onDelete = { item -> deleteTodoTarget = taskOf(item) },
                         onShowNote = { item -> preview = NotePreviewRequest(item.listUri, item.todo) },
+                        unfolded = unfolded,
                     )
                 }
                 item { Spacer(modifier = Modifier.height(24.dp)) }

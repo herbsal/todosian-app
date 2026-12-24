@@ -1,5 +1,7 @@
 package com.isotjs.todosian.ui.home
 
+import com.isotjs.todosian.ui.components.shortLabel
+import com.isotjs.todosian.ui.components.parentLabel
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -109,6 +111,16 @@ internal fun SearchSheet(
                         )
                         is SearchHit.TaskHit -> ListItem(
                             headlineContent = { Text(hit.todo.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            overlineContent = hit.category.tree.parentOf(hit.todo)?.let { parent ->
+                                {
+                                    Text(
+                                        text = parentLabel(shortLabel(parent.text), parent.isDone),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            },
                             supportingContent = { Text(hit.category.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingContent = {
                                 Icon(

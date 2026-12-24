@@ -1,5 +1,6 @@
 package com.isotjs.todosian.ui.home
 
+import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,27 +78,33 @@ import java.time.format.TextStyle
 
 private fun Category.shortName(): String = pathInVault.substringAfterLast('/')
 
-private fun Category.item(todo: Todo) = TaskItem(todo, uri, shortName(), vault, pathInVault)
+private fun Category.item(todo: Todo) = TaskItem(todo, uri, shortName(), vault, pathInVault, tree)
+
+/** The tasks of the list that are not subtasks and hold something open, themselves or in a subtask. */
+private fun openBlocks(category: Category): List<Todo> = category.tree.roots.filter { !category.tree.isFinished(it) }
+
+/** The day a block comes up: that of its task, or of the first open subtask when the task is done. */
+private fun blockDay(category: Category, todo: Todo): LocalDate? =
+    if (todo.isDone) category.tree.openSubtasksOf(todo).mapNotNull(CalendarAgenda::dateOf).minOrNull() else CalendarAgenda.dateOf(todo)
 
 /**
- * The first open tasks of a list. In file order (the default) dated ones come first (earliest
- * first), then the rest in file order; any other order is the one chosen with the sort button.
+ * The first tasks of a list with something open. In file order (the default) dated ones come first
+ * (earliest first), then the rest in file order; any other order is the one chosen with the sort button.
  */
 internal fun previewTasks(category: Category, count: Int, settings: AppSettings, definitions: TagDefinitions): List<Todo> {
-    val topLevel = category.openTodos.filter { it.indentLevel == 0 }
+    val blocks = openBlocks(category)
     if (settings.todoSort != TodoSort.FILE_ORDER) {
-        return TodoSorting.sortAcrossLists(topLevel, settings.todoSort, settings.todoSortGroup, { it }, { definitions }).take(count)
+        return TodoSorting.sortAcrossLists(blocks, settings.todoSort, settings.todoSortGroup, { it }, { definitions }).take(count)
     }
-    val (dated, undated) = topLevel.partition { CalendarAgenda.dateOf(it) != null }
-    return (dated.sortedBy { CalendarAgenda.dateOf(it) } + undated).take(count)
+    val (dated, undated) = blocks.partition { blockDay(category, it) != null }
+    return (dated.sortedBy { blockDay(category, it) } + undated).take(count)
 }
 
-/** The tasks of the lists tab as its filter sees them: the open ones that are not subtasks. */
+/** The tasks of the lists tab as its filter sees them: the open ones, subtasks too. */
 internal fun listFilterTasks(categories: List<Category>, tagDefinitions: Map<Uri, TagDefinitions>): List<FilterTask> =
     categories.flatMap { category ->
         val definitions = tagDefinitions[category.uri] ?: TagDefinitions.EMPTY
-        category.openTodos.filter { it.indentLevel == 0 }
-            .map { FilterTask(it.text, definitions, category.vault?.toString(), category.pathInVault) }
+        category.openTodos.map { FilterTask(it.text, definitions, category.vault?.toString(), category.pathInVault) }
     }
 
 /** Tasks of several lists in the order of the sort button; in file order as given. */
@@ -124,19 +131,20 @@ internal fun HomeTaskSections(
     /** The filter in force, or null for all tasks. */
     filter: TaskFilter? = null,
 ) {
+    val unfolded = rememberUnfoldedTasks()
     LazyColumn(
         contentPadding = PaddingValues(bottom = 96.dp),
         modifier = modifier.fillMaxSize(),
     ) {
         header()
-        if (filter != null && categories.none { c -> c.openTodos.any { it.indentLevel == 0 && filter.matches(it.text, c.vault?.toString(), c.pathInVault) } }) {
+        if (filter != null && categories.none { c -> c.openTodos.any { filter.matches(it.text, c.vault?.toString(), c.pathInVault) } }) {
             item(key = "filter-empty") { FilterEmptyText() }
         }
         categories.forEach { category ->
             val key = category.uri.toString()
             val definitions = tagDefinitions[category.uri] ?: TagDefinitions.EMPTY
             // With a filter: only its tasks, all of them, and lists without any are left out.
-            val matching = filter?.let { chosen -> category.openTodos.filter { it.indentLevel == 0 && chosen.matches(it.text, category.vault?.toString(), category.pathInVault) } }
+            val matching = filter?.let { chosen -> category.openTodos.filter { chosen.matches(it.text, category.vault?.toString(), category.pathInVault) } }
             if (matching != null && matching.isEmpty()) return@forEach
             val collapsed = key in settings.homeCollapsed
             val open = matching?.size ?: (category.todoCount - category.doneCount)
@@ -157,7 +165,7 @@ internal fun HomeTaskSections(
                 } else {
                     previewTasks(category, settings.homeTasksPerList, settings, definitions)
                 }
-                val more = if (matching != null) 0 else category.openTodos.count { it.indentLevel == 0 } - preview.size
+                val more = if (matching != null) 0 else openBlocks(category).size - preview.size
                 val rows = preview.size + if (more > 0) 1 else 0
                 if (preview.isEmpty()) {
                     item(key = "empty:$key") {
@@ -180,6 +188,7 @@ internal fun HomeTaskSections(
                     onEdit = { onOpenCategory(category.uri) },
                     onShowNote = onShowNote,
                     extraRows = rows - preview.size,
+                    unfolded = unfolded,
                 )
                 if (more > 0) {
                     item(key = "more:$key") {
@@ -277,6 +286,7 @@ internal fun CalendarTab(
     modifier: Modifier = Modifier,
 ) {
     var mode by rememberSaveable { mutableStateOf(CalendarMode.MONTH) }
+    val unfolded = rememberUnfoldedTasks()
     val today = LocalDate.now()
     var month by rememberSaveable { mutableStateOf(today.withDayOfMonth(1).toString()) }
     var selected by rememberSaveable { mutableStateOf(today.toString()) }
@@ -352,13 +362,13 @@ internal fun CalendarTab(
                         )
                     }
                 }
-                groupedTaskRows("day", dayTasks, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote)
+                groupedTaskRows("day", dayTasks, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote, unfolded = unfolded)
                 val overdue = byDate.filterKeys { it < today }.toSortedMap().values.flatten()
                 if (selectedDay == today && overdue.isNotEmpty()) {
                     item(key = "overdue-header") {
                         TaskSectionHeader(text = stringResource(R.string.calendar_overdue) + " · ${overdue.size}", color = MaterialTheme.colorScheme.error)
                     }
-                    groupedTaskRows("overdue", overdue, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote)
+                    groupedTaskRows("overdue", overdue, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote, unfolded = unfolded)
                 }
             } else {
                 val agenda = CalendarAgenda.agenda(tasks, today) { it.todo }
@@ -379,7 +389,7 @@ internal fun CalendarTab(
                             color = if (bucket == AgendaBucket.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    groupedTaskRows(bucket.name, items, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote)
+                    groupedTaskRows(bucket.name, items, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote, unfolded = unfolded)
                 }
             }
         }

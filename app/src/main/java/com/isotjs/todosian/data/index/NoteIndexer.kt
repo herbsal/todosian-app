@@ -14,8 +14,24 @@ object NoteIndexer {
             hash = sha256(bytes),
             lines = lines,
             lineHashes = LongArray(lines.size) { lineHash(lines[it]) },
-            taskLines = lines.mapIndexedNotNull { index, line -> if (MarkdownParser.isTaskLine(line)) TaskLine(index, line) else null },
+            taskLines = taskLinesOf(lines),
         )
+    }
+
+    /** The task lines, and the other list items and headings that an indented task follows. */
+    private fun taskLinesOf(lines: List<String>): List<TaskLine> {
+        val result = ArrayList<TaskLine>()
+        val structure = ArrayList<TaskLine>()
+        lines.forEachIndexed { index, line ->
+            if (MarkdownParser.isTaskLine(line)) {
+                if (line[0].isWhitespace()) result += structure
+                structure.clear()
+                result += TaskLine(index, line)
+            } else {
+                MarkdownParser.structureOf(line)?.let { structure += TaskLine(index, it) }
+            }
+        }
+        return result
     }
 
     /** Lines as `BufferedReader.readLines()` yields them: split at \n, \r\n or \r, no empty last line. */

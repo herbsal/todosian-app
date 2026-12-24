@@ -1,5 +1,6 @@
 package com.isotjs.todosian.ui.widget
 
+import com.isotjs.todosian.utils.TaskCompletion
 import android.content.Context
 import android.util.Log
 import androidx.annotation.Keep
@@ -71,7 +72,7 @@ class ToggleTaskAction : ActionCallback {
                     return@updateLines null
                 }
 
-                val updatedLines = MarkdownParser.tryToggleLine(
+                val updatedLines = TaskCompletion.toggle(
                     lines = lines,
                     lineIndex = targetIndex,
                     enableTasksPlugin = settings.enableTasksPluginSupport,

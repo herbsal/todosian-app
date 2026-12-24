@@ -24,6 +24,9 @@ data class TaskMarkers(
 private const val ON_COMPLETION_MARKER = "🏁"
 private const val ON_COMPLETION_DELETE = "delete"
 
+/** Enough for a daily task left alone for over ten years. */
+private const val MAX_SKIPPED_REPETITIONS = 4000
+
 /** Todosian's own reminder field, written right after the description: `⏰ 2026-11-24 19:00`. */
 const val REMINDER_MARKER = "⏰"
 
@@ -33,6 +36,9 @@ private val REMINDER_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yy
 
 object MarkdownParser {
     private val todoRegex = Regex("""^([ \t]*)- \[(x| )\] (.*)$""")
+
+    // Headings and list items that are not tasks: they end the task above for what follows deeper.
+    private val structureRegex = Regex("""^([ \t]*)(?:#{1,6}|[-*+]|\d+[.)])(?:\s.*)?$""")
 
     private val prioritySuffixRegex = Regex("""\s(🔺|⏫|🔼|🔽|⏬️?|⏬)\s*$""")
 
@@ -158,10 +164,29 @@ object MarkdownParser {
     /** Whether [parse] reads a task from [line]; other lines never matter to it. */
     fun isTaskLine(line: String): Boolean = todoRegex.matches(line)
 
+    /**
+     * What the note index keeps of a line that is not a task: its indent and a list marker when the
+     * line separates a following subtask from a task above, else null. Never the text itself.
+     */
+    fun structureOf(line: String): String? = structureRegex.matchEntire(line)?.let { it.groupValues[1] + "-" }
+
     fun parse(lines: List<String>, markers: TaskMarkers = TaskMarkers.Default): List<Todo> {
+        // The tasks the current line may be nested in, as line to indent level, innermost last.
+        val open = ArrayDeque<Pair<Int, Int>>()
         return lines.mapIndexedNotNull { index, line ->
-            val match = todoRegex.matchEntire(line) ?: return@mapIndexedNotNull null
+            val match = todoRegex.matchEntire(line)
+            if (match == null) {
+                structureRegex.matchEntire(line)?.let { other ->
+                    val level = indentLevel(other.groupValues[1])
+                    while (open.isNotEmpty() && open.last().second >= level) open.removeLast()
+                }
+                return@mapIndexedNotNull null
+            }
             val indentPrefix = match.groupValues[1]
+            val level = indentLevel(indentPrefix)
+            while (open.isNotEmpty() && open.last().second >= level) open.removeLast()
+            val parentLine = open.lastOrNull()?.first
+            open.addLast(index to level)
             val isDone = match.groupValues[2] == "x"
             val remainder = match.groupValues[3]
 
@@ -171,7 +196,7 @@ object MarkdownParser {
                 text = parsed.mainText,
                 isDone = isDone,
                 lineIndex = index,
-                indentLevel = indentLevel(indentPrefix),
+                indentLevel = level,
                 dueDate = parsed.meta.dueDate,
                 startDate = parsed.meta.startDate,
                 scheduledDate = parsed.meta.scheduledDate,
@@ -182,6 +207,7 @@ object MarkdownParser {
                 onCompletion = parsed.meta.onCompletion,
                 reminder = parsed.meta.reminder,
                 taskId = parsed.meta.id ?: blockIdRegex.find(parsed.mainText)?.let { "^" + it.groupValues[1] },
+                parentLine = parentLine,
             )
         }
     }
@@ -192,6 +218,7 @@ object MarkdownParser {
         enableTasksPlugin: Boolean,
         today: LocalDate = LocalDate.now(),
         markers: TaskMarkers = TaskMarkers.Default,
+        nextFromToday: Boolean = false,
     ): List<String> {
         if (lineIndex !in lines.indices) return lines
 
@@ -228,15 +255,7 @@ object MarkdownParser {
             val rule = parsed.meta.recurrence?.takeIf { it.isNotBlank() }
             val doneOn = parsed.meta.completionDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             if (rule != null && doneOn != null) {
-                val added = buildRecurredTaskLine(
-                    indentPrefix = indentPrefix,
-                    taskText = parsed.mainText,
-                    originalMeta = parsed.meta.copy(completionDate = null),
-                    rule = rule,
-                    today = doneOn,
-                    markers = markers,
-                )
-                if (added != null && withoutTaskId(lines[lineIndex - 1]) == withoutTaskId(added)) {
+                if (withoutTaskId(lines[lineIndex - 1]) in nextLinesOf(line, doneOn, markers)) {
                     updatedLines.removeAt(lineIndex - 1)
                 }
             }
@@ -252,11 +271,12 @@ object MarkdownParser {
                     rule = rule,
                     today = today,
                     markers = markers,
+                    fromToday = nextFromToday,
                 )
             }
             // 🏁 delete drops the finished line like Obsidian Tasks does, unless subtasks would lose their parent.
             val deleteDone = parsed.meta.onCompletion.equals(ON_COMPLETION_DELETE, ignoreCase = true) &&
-                !hasSubtasks(lines, lineIndex)
+                parse(lines, markers).none { it.parentLine == lineIndex }
             if (nextLine != null || deleteDone) {
                 return updatedLines.toMutableList().apply {
                     if (deleteDone) removeAt(lineIndex)
@@ -274,11 +294,12 @@ object MarkdownParser {
         enableTasksPlugin: Boolean,
         today: LocalDate = LocalDate.now(),
         markers: TaskMarkers = TaskMarkers.Default,
+        nextFromToday: Boolean = false,
     ): List<String>? {
         if (lineIndex !in lines.indices) return null
         val line = lines[lineIndex]
         if (!isTodoLine(line)) return null
-        return toggleLine(lines, lineIndex, enableTasksPlugin, today, markers)
+        return toggleLine(lines, lineIndex, enableTasksPlugin, today, markers, nextFromToday)
     }
 
     fun addTodo(
@@ -357,42 +378,15 @@ object MarkdownParser {
         return lines.toMutableList().apply { add(insertIndex, newLine) }
     }
 
+    /** Removes the task and its subtasks; notes between them stay. */
     fun tryDeleteTodoWithSubtasks(lines: List<String>, lineIndex: Int): List<String>? {
-        if (lineIndex !in lines.indices) return null
-        val line = lines[lineIndex]
-        val match = todoRegex.matchEntire(line) ?: return null
-        val parentIndent = indentLevel(match.groupValues[1])
-
-        var endIndex = lineIndex + 1
-        while (endIndex < lines.size) {
-            val nextLine = lines[endIndex]
-            val nextMatch = todoRegex.matchEntire(nextLine) ?: break
-            val nextIndent = indentLevel(nextMatch.groupValues[1])
-            if (nextIndent > parentIndent) {
-                endIndex++
-            } else {
-                break
-            }
-        }
-
-        return lines.toMutableList().apply {
-            subList(lineIndex, endIndex).clear()
-        }
+        val tree = TaskTree(parse(lines))
+        val todo = tree.at(lineIndex) ?: return null
+        val removed = tree.subtasksOf(todo).mapTo(hashSetOf(lineIndex)) { it.lineIndex }
+        return lines.filterIndexed { index, _ -> index !in removed }
     }
 
-    fun hasSubtasks(lines: List<String>, lineIndex: Int): Boolean {
-        if (lineIndex !in lines.indices) return false
-        val line = lines[lineIndex]
-        val match = todoRegex.matchEntire(line) ?: return false
-        val parentIndent = indentLevel(match.groupValues[1])
-
-        val nextIndex = lineIndex + 1
-        if (nextIndex !in lines.indices) return false
-        val nextLine = lines[nextIndex]
-        val nextMatch = todoRegex.matchEntire(nextLine) ?: return false
-        val nextIndent = indentLevel(nextMatch.groupValues[1])
-        return nextIndent > parentIndent
-    }
+    fun hasSubtasks(lines: List<String>, lineIndex: Int): Boolean = parse(lines).any { it.parentLine == lineIndex }
 
     fun editTodoText(
         lines: List<String>,
@@ -456,21 +450,10 @@ object MarkdownParser {
         targetLines: List<String>,
     ): Pair<List<String>, List<String>>? {
         if (lineIndex !in sourceLines.indices) return null
-        val line = sourceLines[lineIndex]
-        val match = todoRegex.matchEntire(line) ?: return null
-        val parentIndent = indentLevel(match.groupValues[1])
-
-        var endIndex = lineIndex + 1
-        while (endIndex < sourceLines.size) {
-            val nextLine = sourceLines[endIndex]
-            val nextMatch = todoRegex.matchEntire(nextLine) ?: break
-            val nextIndent = indentLevel(nextMatch.groupValues[1])
-            if (nextIndent > parentIndent) {
-                endIndex++
-            } else {
-                break
-            }
-        }
+        val tree = TaskTree(parse(sourceLines))
+        val todo = tree.at(lineIndex) ?: return null
+        // Up to the last subtask, with the notes in between.
+        val endIndex = (tree.subtasksOf(todo).lastOrNull() ?: todo).lineIndex + 1
 
         val block = sourceLines.subList(lineIndex, endIndex)
         val newSourceLines = sourceLines.toMutableList().apply {
@@ -533,39 +516,94 @@ object MarkdownParser {
         rule: String,
         today: LocalDate,
         markers: TaskMarkers,
+        fromToday: Boolean = false,
     ): String? {
+        val newMeta = nextMeta(originalMeta.copy(recurrence = rule), today, fromToday) ?: return null
+        return "$indentPrefix- [ ] $taskText${newMeta.toSuffixString(markers)}"
+    }
+
+    /**
+     * The fields of the next repetition of a task with [meta] that is done on [today]; null when it
+     * does not repeat. The rule counts from the task's own date, so after a long time the next one
+     * may still be past; [fromToday] goes on to the first one that is not.
+     */
+    fun nextMeta(meta: TasksMeta, today: LocalDate, fromToday: Boolean = false): TasksMeta? {
+        var next = nextMetaOnce(meta, today) ?: return null
+        if (fromToday) {
+            var steps = 0
+            while (next.day()?.isBefore(today) == true && steps++ < MAX_SKIPPED_REPETITIONS) {
+                val following = nextMetaOnce(next, today) ?: break
+                if (following.day() == next.day()) break
+                next = following
+            }
+        }
+        return next
+    }
+
+    private fun nextMetaOnce(meta: TasksMeta, today: LocalDate): TasksMeta? {
+        val rule = meta.recurrence?.takeIf { it.isNotBlank() } ?: return null
         val next = RecurrenceEngine.nextOccurrence(
             ruleText = rule,
-            dueDate = originalMeta.dueDate,
-            scheduledDate = originalMeta.scheduledDate,
-            startDate = originalMeta.startDate,
+            dueDate = meta.dueDate,
+            scheduledDate = meta.scheduledDate,
+            startDate = meta.startDate,
             today = today,
         ) ?: return null
 
         // A recurring task without any date would come back without one, and so never show up
         // as due: the next one is due on the rule's next date ("every week" → in a week).
         val undated = next.dueDate == null && next.scheduledDate == null && next.startDate == null &&
-            originalMeta.reminder == null
-        val newMeta = TasksMeta(
+            meta.reminder == null
+        return meta.copy(
             dueDate = (if (undated) next.reference else next.dueDate)?.toString(),
             scheduledDate = next.scheduledDate?.toString(),
             startDate = next.startDate?.toString(),
             completionDate = null,
-            createdDate = if (originalMeta.createdDate != null) today.toString() else null,
-            priority = originalMeta.priority,
-            recurrence = originalMeta.recurrence,
-            onCompletion = originalMeta.onCompletion,
-            reminder = nextReminder(originalMeta, next, rule, today),
+            createdDate = if (meta.createdDate != null) today.toString() else null,
+            reminder = nextReminder(meta, next, rule, today),
+            id = null,
         )
+    }
 
-        return buildString {
-            append(indentPrefix)
-            append("- [ ] ")
-            append(taskText)
-            val suffix = newMeta.toSuffixString(markers)
-            if (suffix.isNotEmpty()) append(suffix)
+    /** Both lines that finishing the done task [line] on [doneOn] may have added, without 🆔. */
+    internal fun nextLinesOf(line: String, doneOn: LocalDate, markers: TaskMarkers): Set<String> {
+        val match = todoRegex.matchEntire(line) ?: return emptySet()
+        val parsed = parseRemainder(match.groupValues[3], markers)
+        val rule = parsed.meta.recurrence?.takeIf { it.isNotBlank() } ?: return emptySet()
+        return listOf(false, true).mapNotNullTo(HashSet()) { fromToday ->
+            buildRecurredTaskLine(match.groupValues[1], parsed.mainText, parsed.meta, rule, doneOn, markers, fromToday)
+                ?.let(::withoutTaskId)
         }
     }
+
+    /** The open task [line] ticked off, without a next repetition. */
+    internal fun finishedLine(line: String, enableTasksPlugin: Boolean, today: LocalDate, markers: TaskMarkers): String {
+        val match = todoRegex.matchEntire(line) ?: return line
+        val remainder = match.groupValues[3]
+        val done = if (enableTasksPlugin) removeCompletionDate(remainder, markers) + " ${markers.done} $today" else remainder
+        return "${match.groupValues[1]}- [x] ${done.trimEnd()}"
+    }
+
+    /**
+     * The task [line] as an open task with its fields changed by [change]. With [asCopy] it is a new
+     * task, so the ids of the original are left out.
+     */
+    internal fun reopenedLine(line: String, markers: TaskMarkers, asCopy: Boolean, change: (TasksMeta) -> TasksMeta): String {
+        val match = todoRegex.matchEntire(line) ?: return line
+        val parsed = parseRemainder(match.groupValues[3], markers)
+        val meta = change(parsed.meta.copy(completionDate = null, id = if (asCopy) null else parsed.meta.id))
+        val text = if (asCopy) parsed.mainText.replace(blockIdRegex, "") else parsed.mainText
+        return "${match.groupValues[1]}- [ ] $text${meta.toSuffixString(markers)}"
+    }
+
+    /** The task [line] with its fields changed by [change], everything else as it is. */
+    internal fun withMeta(line: String, markers: TaskMarkers, change: (TasksMeta) -> TasksMeta): String {
+        val match = todoRegex.matchEntire(line) ?: return line
+        val parsed = parseRemainder(match.groupValues[3], markers)
+        return "${match.groupValues[1]}- [${match.groupValues[2]}] ${parsed.mainText}${change(parsed.meta).toSuffixString(markers)}"
+    }
+
+    internal fun indentOf(line: String): Int = indentLevel(line.takeWhile { it == ' ' || it == '\t' })
 
     /**
      * Moves the reminder of a recurring task along with it: by the same number of days as its
@@ -663,6 +701,22 @@ object MarkdownParser {
         /** Obsidian Tasks `🆔`; written last. The app never shows it. */
         val id: String? = null,
     ) {
+        /** The day the task counts for, as in the calendar: due, else ⏰, else scheduled; last the start. */
+        fun day(): LocalDate? =
+            TodoDates.parseDate(dueDate) ?: parseReminder(reminder)?.toLocalDate()
+                ?: TodoDates.parseDate(scheduledDate) ?: TodoDates.parseDate(startDate)
+
+        /** Every date moved by [days]; the created and done dates stay. */
+        fun shifted(days: Long): TasksMeta {
+            fun move(date: String?) = TodoDates.parseDate(date)?.plusDays(days)?.toString() ?: date
+            return copy(
+                dueDate = move(dueDate),
+                scheduledDate = move(scheduledDate),
+                startDate = move(startDate),
+                reminder = parseReminder(reminder)?.plusDays(days)?.let(::formatReminder) ?: reminder,
+            )
+        }
+
         fun toSuffixString(markers: TaskMarkers = TaskMarkers.Default): String {
             val parts = ArrayList<String>(9)
             if (!reminder.isNullOrBlank()) parts.add("$REMINDER_MARKER ${reminder.trim()}")
@@ -810,3 +864,16 @@ object MarkdownParser {
         }
     }
 }
+
+/** The Obsidian Tasks fields of a parsed task. */
+fun Todo.toMeta(): MarkdownParser.TasksMeta = MarkdownParser.TasksMeta(
+    dueDate = dueDate,
+    startDate = startDate,
+    scheduledDate = scheduledDate,
+    completionDate = completionDate,
+    createdDate = createdDate,
+    priority = priority,
+    recurrence = recurrence,
+    onCompletion = onCompletion,
+    reminder = reminder,
+)

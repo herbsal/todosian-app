@@ -18,8 +18,17 @@ object TodoSorting {
         groupName: String = "",
         definitions: TagDefinitions = TagDefinitions.EMPTY,
         locale: Locale = Locale.getDefault(),
-    ): List<Todo> {
-        val byLine = todos.sortedBy { it.lineIndex }
+    ): List<Todo> = sortBlocks(TaskTree(todos), sort, groupName, definitions, locale).flatten()
+
+    /** The tasks of a list in blocks: each task followed by its subtasks. */
+    fun sortBlocks(
+        tree: TaskTree,
+        sort: TodoSort,
+        groupName: String = "",
+        definitions: TagDefinitions = TagDefinitions.EMPTY,
+        locale: Locale = Locale.getDefault(),
+    ): List<List<Todo>> {
+        val byLine = tree.roots.map { listOf(it) + tree.subtasksOf(it) }
         val comparator: Comparator<Todo> = when (sort) {
             TodoSort.FILE_ORDER -> return byLine
             TodoSort.TAG_GROUP -> {
@@ -29,7 +38,8 @@ object TodoSorting {
             }
             else -> todoComparator(sort, locale)
         }
-        return keepingSubtasks(byLine, comparator)
+        // sortedWith is stable, so equal tasks keep their file order.
+        return byLine.sortedWith { a, b -> comparator.compare(a.first(), b.first()) }
     }
 
     /**
@@ -78,15 +88,6 @@ object TodoSorting {
         val tags = TagText.tagsIn(text)
         val index = group.terms.indexOfFirst { term -> tags.any { term.matches(it) } }
         return if (index < 0) Int.MAX_VALUE else index
-    }
-
-    private fun keepingSubtasks(byLine: List<Todo>, comparator: Comparator<Todo>): List<Todo> {
-        val blocks = ArrayList<MutableList<Todo>>()
-        for (todo in byLine) {
-            if (todo.indentLevel == 0 || blocks.isEmpty()) blocks.add(mutableListOf(todo)) else blocks.last().add(todo)
-        }
-        // sortedWith is stable, so equal tasks keep their file order.
-        return blocks.sortedWith { a, b -> comparator.compare(a.first(), b.first()) }.flatten()
     }
 }
 

@@ -1,5 +1,14 @@
 package com.isotjs.todosian.ui.components
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import com.isotjs.todosian.utils.TaskCompletion
+import com.isotjs.todosian.utils.MarkdownParser
+import com.isotjs.todosian.data.undo.recordUndo
+import com.isotjs.todosian.data.settings.AppSettings
+import com.isotjs.todosian.TodosianApplication
+import androidx.core.net.toUri
+import androidx.compose.ui.platform.LocalContext
 import android.content.res.Resources
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -25,11 +34,12 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun UndoSnackbarEffect(snackbarHostState: SnackbarHostState, fileRepository: FileRepository, onApplied: () -> Unit) {
     val resources = LocalResources.current
+    val app = LocalContext.current.applicationContext as TodosianApplication
     val currentOnApplied by rememberUpdatedState(onApplied)
     LaunchedEffect(snackbarHostState, fileRepository) {
         // A newer action replaces the message of the one before.
         UndoHistory.recorded.collectLatest { entry ->
-            offerTaskUndo(entry, snackbarHostState, fileRepository, resources) { currentOnApplied() }
+            offerTaskUndo(entry, snackbarHostState, fileRepository, app.appSettingsRepository.current, resources) { currentOnApplied() }
         }
     }
 }
@@ -39,9 +49,11 @@ private suspend fun offerTaskUndo(
     entry: UndoEntry,
     snackbarHostState: SnackbarHostState,
     fileRepository: FileRepository,
+    settings: AppSettings,
     resources: Resources,
     onApplied: () -> Unit,
 ) {
+    if (entry.kind == UndoKind.CHECK && offerParent(entry, snackbarHostState, fileRepository, settings, resources, onApplied)) return
     val label = shortLabel(entry.label)
     val undo = snackbarHostState.showSnackbar(
         message = resources.getString(undoMessage(entry.kind), label),
@@ -61,6 +73,40 @@ private suspend fun offerTaskUndo(
     if (!report(fileRepository.applyUndo(entry, forward = true), snackbarHostState, resources)) return
     UndoHistory.redone(entry)
     onApplied()
+}
+
+/**
+ * After the last open subtask: offers to tick off its task too, instead of "Undo" (which stays in
+ * the history). False when there is no such task.
+ */
+private suspend fun offerParent(
+    entry: UndoEntry,
+    snackbarHostState: SnackbarHostState,
+    fileRepository: FileRepository,
+    settings: AppSettings,
+    resources: Resources,
+    onApplied: () -> Unit,
+): Boolean {
+    val change = entry.changes.singleOrNull() ?: return false
+    val markers = settings.toTaskMarkers()
+    val parent = TaskCompletion.parentToOffer(change.before, change.after, markers) ?: return false
+    val answer = snackbarHostState.showSnackbar(
+        message = resources.getString(R.string.subtasks_all_done, shortLabel(parent.text)),
+        actionLabel = resources.getString(R.string.subtasks_all_done_action),
+        duration = SnackbarDuration.Long,
+    )
+    if (answer != SnackbarResult.ActionPerformed) return true
+    // Recording this tick starts the next message, which ends this one; the note still has to be shown anew.
+    withContext(NonCancellable) {
+        val result = recordUndo(UndoKind.CHECK, parent.text) {
+            fileRepository.updateLines(change.uri.toUri()) { lines ->
+                val index = MarkdownParser.locateOpenTodo(lines, parent.text, parent.lineIndex, markers) ?: return@updateLines null
+                TaskCompletion.toggle(lines, index, settings.enableTasksPluginSupport, markers = markers)
+            }
+        }
+        if (result.getOrNull() != null) onApplied()
+    }
+    return true
 }
 
 /** True when it worked; otherwise says why nothing was written. */

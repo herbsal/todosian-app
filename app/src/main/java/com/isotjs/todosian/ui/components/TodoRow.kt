@@ -1,5 +1,14 @@
 package com.isotjs.todosian.ui.components
 
+import com.isotjs.todosian.utils.TaskTree
+import com.isotjs.todosian.utils.RowPlace
+import com.isotjs.todosian.utils.DateHint
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.clickable
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDefinitions
@@ -122,12 +131,26 @@ fun TodoRow(
     tagDisplay: TagDisplaySettings = TagDisplaySettings(),
     shape: Shape = MaterialTheme.shapes.large,
     showDivider: Boolean = false,
+    /** Where the row stands below its parent task; indents it and draws the connecting line. */
+    place: RowPlace = RowPlace(),
+    /** The task this one belongs to, written above the title when it is not shown right above. */
+    parent: Todo? = null,
+    /** How far the subtasks are, e.g. "1/3". */
+    badge: String? = null,
+    onBadgeClick: (() -> Unit)? = null,
+    badgeClickLabel: String? = null,
+    /** Dates that do not fit, see [DateHint]. */
+    hint: DateHint? = null,
+    /** Only there to show what a subtask belongs to. */
+    dimmed: Boolean = false,
 ) {
     // Keywords appear below the title instead of #tags in the text; people as initials on the right.
     val display = remember(todo.text, tagDefinitions, tagDisplay) { TagDisplay.split(todo.text, tagDefinitions, tagDisplay) }
     val people = remember(display) { display.badges.filter { it.isPerson } }
     val otherBadges = remember(display) { display.badges.filterNot { it.isPerson } }
-    val indentPadding = (todo.indentLevel * 16).coerceAtMost(48).dp
+    val depth = place.depth.coerceAtMost(MAX_SHOWN_DEPTH)
+    val indentPadding = SubtaskIndent * depth
+    val lineColor = MaterialTheme.colorScheme.outlineVariant
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when (value) {
@@ -158,9 +181,11 @@ fun TodoRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape)
-                    .clip(shape),
+                    .clip(shape)
+                    .drawBehind { drawSubtaskLines(place, depth, lineColor) }
+                    .alpha(if (dimmed) 0.6f else 1f),
             ) {
-                if (showDivider) {
+                if (showDivider && depth == 0) {
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                         modifier = Modifier
@@ -199,6 +224,20 @@ fun TodoRow(
                             animationSpec = tween(300),
                             label = "todo-text-color",
                         )
+                        if (parent != null) {
+                            val parentTitle = remember(parent.text, tagDefinitions, tagDisplay) {
+                                TagDisplay.split(parent.text, tagDefinitions, tagDisplay).title
+                            }
+                            val description = stringResource(R.string.cd_subtask_of, parentTitle)
+                            Text(
+                                text = parentLabel(parentTitle, parent.isDone),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { contentDescription = description },
+                            )
+                        }
                         Text(
                             text = display.title,
                             style = MaterialTheme.typography.bodyLarge,
@@ -212,11 +251,19 @@ fun TodoRow(
                             enableTasksPluginSupport = enableTasksPluginSupport,
                             useEmojisInUi = useEmojisInUi,
                             badges = otherBadges,
-                        )
+                        ) + listOfNotNull(hint?.let { TodoMetaItem(text = dateHintLabel(it), tone = MetaTone.URGENT) })
                         if (metaItems.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(2.dp))
                             TodoMetaLine(items = metaItems, muted = todo.isDone)
                         }
+                    }
+                    if (badge != null) {
+                        SubtaskBadge(
+                            text = badge,
+                            onClick = onBadgeClick,
+                            onClickLabel = badgeClickLabel,
+                            modifier = Modifier.padding(start = 8.dp, top = 6.dp),
+                        )
                     }
                     if (people.isNotEmpty()) {
                         PersonAvatars(
@@ -241,6 +288,66 @@ fun TodoRow(
             }
         },
     )
+}
+
+/** "↳ Plan the party ✓": the task a subtask belongs to, ticked when that one is done. */
+internal fun parentLabel(title: String, isDone: Boolean): String = if (isDone) "↳ $title ✓" else "↳ $title"
+
+/** The text of the subtask counter of [todo]; null without subtasks to count. */
+@Composable
+internal fun subtaskBadge(todo: Todo, tree: TaskTree): String? {
+    val progress = remember(todo, tree) { tree.progressOf(todo) }
+    return when {
+        todo.isDone && progress.open > 0 -> pluralStringResource(R.plurals.subtasks_open, progress.open, progress.open)
+        !todo.isDone && progress.total > 0 -> stringResource(R.string.subtasks_progress, progress.done, progress.total)
+        else -> null
+    }
+}
+
+@Composable
+private fun SubtaskBadge(text: String, onClick: (() -> Unit)?, onClickLabel: String?, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(shape)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier)
+            // Room around the pill, so it is easy to hit.
+            .padding(vertical = 4.dp)
+            .background(MaterialTheme.colorScheme.secondaryContainer, shape)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            maxLines = 1,
+        )
+    }
+}
+
+private const val MAX_SHOWN_DEPTH = 3
+private val SubtaskIndent = 26.dp
+
+/** Lines from a task's check circle down to the circles of its subtasks. */
+private fun DrawScope.drawSubtaskLines(place: RowPlace, depth: Int, color: Color) {
+    val stroke = 2.dp.toPx()
+    val indent = SubtaskIndent.toPx()
+    // The middle of the check circle: 6 dp row padding and half of its 40 dp, 4 dp from the top.
+    val firstCenter = 26.dp.toPx()
+    val centerY = 24.dp.toPx()
+    val radius = 12.dp.toPx()
+    fun vertical(level: Int, from: Float, to: Float) {
+        val x = firstCenter + indent * level
+        drawLine(color, Offset(x, from), Offset(x, to), stroke)
+    }
+    if (depth > 0) {
+        place.lines.take(depth - 1).forEachIndexed { level, goesOn -> if (goesOn) vertical(level, 0f, size.height) }
+        vertical(depth - 1, 0f, if (place.isLast) centerY else size.height)
+        val x = firstCenter + indent * (depth - 1)
+        drawLine(color, Offset(x, centerY), Offset(x + indent - radius, centerY), stroke)
+    }
+    if (place.hasRowsBelow && place.depth < MAX_SHOWN_DEPTH) vertical(depth, centerY + radius, size.height)
 }
 
 /** Shape of a row inside one rounded list surface: only the first and last row round their outer corners. */
