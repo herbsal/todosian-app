@@ -72,11 +72,16 @@ import com.isotjs.todosian.utils.TodoSorting
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.DailyFocusRange
-import com.isotjs.todosian.ui.components.TagFilterBar
+import com.isotjs.todosian.ui.components.FilterEmptyText
+import com.isotjs.todosian.ui.components.TaskFilterBar
+import com.isotjs.todosian.ui.components.rememberFilterBar
+import com.isotjs.todosian.ui.components.rememberSavedViews
+import com.isotjs.todosian.ui.components.rememberVaults
 import com.isotjs.todosian.ui.components.TagQuickPicker
 import com.isotjs.todosian.ui.components.TaskTextField
-import com.isotjs.todosian.utils.SavedView
-import com.isotjs.todosian.utils.TagFilter
+import com.isotjs.todosian.utils.FilterSelection
+import com.isotjs.todosian.utils.FilterTask
+import com.isotjs.todosian.utils.SavedViews
 import com.isotjs.todosian.ui.components.TasksMetaEditor
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.ui.components.TodoSheetMode
@@ -103,6 +108,9 @@ fun DailyFocusScreen(
     viewName: String? = null,
     /** Shown as a tab of the home screen: no own top bar, refreshed whenever the tab opens. */
     embedded: Boolean = false,
+    /** The encoded [FilterSelection], kept by the caller; without [onFilterChange] the screen keeps its own. */
+    filter: String = "",
+    onFilterChange: ((String) -> Unit)? = null,
 ) {
     val isView = viewName != null
     // The view as last read first, so its tasks show at once instead of an empty list.
@@ -159,8 +167,9 @@ fun DailyFocusScreen(
     // A task shown in its note; while it is being edited, above the sheet, so the draft stays.
     var preview by remember { mutableStateOf<NotePreviewRequest?>(null) }
     var deleteTodoTarget by remember { mutableStateOf<DailyFocusTask?>(null) }
-    var tagFilterKeys by rememberSaveable { mutableStateOf("") }
-    val selectedTagKeys = remember(tagFilterKeys) { tagFilterKeys.split(TAG_FILTER_SEPARATOR).filter { it.isNotEmpty() }.toSet() }
+    var ownFilter by rememberSaveable { mutableStateOf("") }
+    val encodedFilter = if (onFilterChange != null) filter else ownFilter
+    val selection = remember(encodedFilter) { FilterSelection.decode(encodedFilter) }
     val categoryUris = remember(uiState.tasks) { uiState.tasks.map { it.categoryUri }.distinct() }
     // Keyword notes of the folders the tasks come from, so the chips use their labels and synonyms.
     val tagDefinitionsByCategory = rememberTagDefinitions(fileRepository, categoryUris)
@@ -179,10 +188,15 @@ fun DailyFocusScreen(
         }
     }
     val tagDisplay = remember(settings.tagDisplay) { TagDisplaySettings.decode(settings.tagDisplay) }
-    val filterTerms = remember(viewTasks, tagDefinitionsByCategory) {
-        TagFilter.termsFor(viewTasks.map { it.todo.text to (tagDefinitionsByCategory[it.categoryUri] ?: TagDefinitions.EMPTY) })
+    val vaults = rememberVaults()
+    val shownVault = selectedVault?.takeIf { selected -> vaults.any { it.uri == selected } }?.toString()
+    val (allViews, reloadViews) = rememberSavedViews(fileRepository, uiState.tasks)
+    // A screen that shows one view already is not filtered by another one.
+    val shownViews = remember(allViews, shownVault, isView) { if (isView) emptyList() else SavedViews.forVault(allViews, shownVault) }
+    val filterTasks = remember(viewTasks, tagDefinitionsByCategory) {
+        viewTasks.map { FilterTask(it.todo.text, tagDefinitionsByCategory[it.categoryUri] ?: TagDefinitions.EMPTY, it.vault?.toString(), it.listName) }
     }
-    val selectedTerms = remember(filterTerms, selectedTagKeys) { filterTerms.filter { it.key in selectedTagKeys } }
+    val filterBar = rememberFilterBar(filterTasks, tagDefinitionsByCategory.values, shownViews, settings.filterBar, selection)
 
     fun dismissSheet() {
         sheetMode = null
@@ -391,8 +405,8 @@ fun DailyFocusScreen(
         }
 
         // Grouped by list like the lists tab, each list in the order of the sort button.
-        val grouped = remember(viewTasks, selectedTerms, settings.todoSort, settings.todoSortGroup, tagDefinitionsByCategory) {
-            viewTasks.filter { TagFilter.matches(it.todo.text, selectedTerms) }
+        val grouped = remember(viewTasks, filterBar.filter, settings.todoSort, settings.todoSortGroup, tagDefinitionsByCategory) {
+            viewTasks.filter { filterBar.filter.matches(it.todo.text, it.vault?.toString(), it.listName) }
                 .groupBy { it.categoryName }
                 .mapValues { (_, tasks) ->
                     TodoSorting.sortAcrossLists(
@@ -421,59 +435,52 @@ fun DailyFocusScreen(
             sheetTask = task
         }
 
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = TodosianDimens.ScreenHorizontalPadding),
         ) {
-            if (filterTerms.isNotEmpty()) {
-                item(key = "tag_filter") {
-                    TagFilterBar(
-                        terms = filterTerms,
-                        selectedKeys = selectedTagKeys,
-                        onToggle = { term ->
-                            val keys = if (term.key in selectedTagKeys) selectedTagKeys - term.key else selectedTagKeys + term.key
-                            tagFilterKeys = keys.joinToString(TAG_FILTER_SEPARATOR)
-                        },
-                        onClear = { tagFilterKeys = "" },
+            TaskFilterBar(
+                model = filterBar,
+                tasks = filterTasks,
+                selection = selection,
+                onSelectionChange = { next -> next.encode().let { if (onFilterChange != null) onFilterChange(it) else ownFilter = it } },
+                fileRepository = fileRepository,
+                views = shownViews,
+                shownVault = shownVault,
+                onViewSaved = reloadViews,
+                canSaveView = !isView,
+            )
+            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (grouped.isEmpty()) {
+                    item(key = "tag_filter_empty") { FilterEmptyText() }
+                }
+                grouped.forEach { (categoryName, tasksInGroup) ->
+                    val first = tasksInGroup.first()
+                    item(key = "header_$categoryName") {
+                        TaskSectionHeader(
+                            text = first.listName,
+                            color = MaterialTheme.colorScheme.primary,
+                            vaultColor = first.vault?.let { LocalVaultColors.current[it] },
+                        )
+                    }
+                    val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.listName, it.vault, it.listName) }
+                    groupedTaskRows(
+                        section = "focus",
+                        items = byItem.keys.toList(),
+                        showListName = false,
+                        settings = settings,
+                        tagDefinitionsOf = { tagDefinitionsByCategory[it] ?: TagDefinitions.EMPTY },
+                        tagDisplay = tagDisplay,
+                        onToggle = { item -> byItem[item]?.let { viewModel.toggleTodo(it) } },
+                        onEdit = { item -> byItem[item]?.let(::openEditor) },
+                        onDelete = { item -> deleteTodoTarget = byItem[item] },
+                        onShowNote = { item -> preview = NotePreviewRequest(item.listUri, item.todo) },
                     )
                 }
+                item { Spacer(modifier = Modifier.height(24.dp)) }
             }
-            if (grouped.isEmpty()) {
-                item(key = "tag_filter_empty") {
-                    Text(
-                        text = stringResource(R.string.tag_filter_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                }
-            }
-            grouped.forEach { (categoryName, tasksInGroup) ->
-                val first = tasksInGroup.first()
-                item(key = "header_$categoryName") {
-                    TaskSectionHeader(
-                        text = first.listName,
-                        color = MaterialTheme.colorScheme.primary,
-                        vaultColor = first.vault?.let { LocalVaultColors.current[it] },
-                    )
-                }
-                val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.listName, it.vault, it.listName) }
-                groupedTaskRows(
-                    section = "focus",
-                    items = byItem.keys.toList(),
-                    showListName = false,
-                    settings = settings,
-                    tagDefinitionsOf = { tagDefinitionsByCategory[it] ?: TagDefinitions.EMPTY },
-                    tagDisplay = tagDisplay,
-                    onToggle = { item -> byItem[item]?.let { viewModel.toggleTodo(it) } },
-                    onEdit = { item -> byItem[item]?.let(::openEditor) },
-                    onDelete = { item -> deleteTodoTarget = byItem[item] },
-                    onShowNote = { item -> preview = NotePreviewRequest(item.listUri, item.todo) },
-                )
-            }
-            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 }
@@ -499,5 +506,3 @@ private class DailyFocusViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
-
-private const val TAG_FILTER_SEPARATOR = "\u001F"
