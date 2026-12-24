@@ -1,5 +1,7 @@
 package com.isotjs.todosian.ui.home
 
+import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import android.net.Uri
 import androidx.core.net.toUri
 
@@ -769,6 +771,10 @@ fun HomeScreen(
             )
             return@Column
         }
+        val completer = rememberTaskCompleter()
+        val toggleTodo: (Category, Todo) -> Unit = { category, todo ->
+            completer.toggle(todo, category.tree, settings.enableTasksPluginSupport) { viewModel.toggleTodo(category.uri, todo, it) }
+        }
         val categories = remember(overviewCategories, settings.categorySort, vaults) {
             val sorted = when (settings.categorySort) {
                 CategorySort.A_Z -> overviewCategories.sortedBy { it.pathInVault.lowercase() }
@@ -866,7 +872,7 @@ fun HomeScreen(
                             tagDefinitions = tagDefinitionsByList,
                             tagDisplay = tagDisplay,
                             onOpenCategory = { onOpenFilteredCategory(it, calendarFilter) },
-                            onToggleTodo = { category, todo -> viewModel.toggleTodo(category.uri, todo) },
+                            onToggleTodo = toggleTodo,
                             onShowNote = { preview = NotePreviewRequest(it.listUri, it.todo) },
                         )
                     } else {
@@ -909,7 +915,7 @@ fun HomeScreen(
                                         appSettingsRepository.setHomeCollapsed(if (key in collapsed) collapsed - key else collapsed + key)
                                     },
                                     onOpenCategory = { onOpenFilteredCategory(it, listsFilter) },
-                                    onToggleTodo = { category, todo -> viewModel.toggleTodo(category.uri, todo) },
+                                    onToggleTodo = toggleTodo,
                                     onShowNote = { preview = NotePreviewRequest(it.listUri, it.todo) },
                                     header = {},
                                 )

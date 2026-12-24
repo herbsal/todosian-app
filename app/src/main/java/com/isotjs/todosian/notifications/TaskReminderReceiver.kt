@@ -1,5 +1,6 @@
 package com.isotjs.todosian.notifications
 
+import com.isotjs.todosian.utils.TaskCompletion
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -100,7 +101,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
         recordUndo(UndoKind.CHECK, target.text) {
             app.fileRepository.updateLines(target.fileUri.toUri()) { lines ->
                 val index = target.locate(lines, markers) ?: return@updateLines null
-                MarkdownParser.tryToggleLine(
+                TaskCompletion.toggle(
                     lines = lines,
                     lineIndex = index,
                     enableTasksPlugin = settings.enableTasksPluginSupport,

@@ -1,5 +1,10 @@
 package com.isotjs.todosian.ui.category
 
+import com.isotjs.todosian.utils.toMeta
+import com.isotjs.todosian.utils.TaskCompletion
+import com.isotjs.todosian.utils.RelatedMoves
+import com.isotjs.todosian.utils.DateChecks
+import com.isotjs.todosian.utils.CompletionOptions
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.StringRes
@@ -171,12 +176,13 @@ class CategoryViewModel(
         }
     }
 
-    fun toggleTodo(todo: Todo, enableTasksPluginSupport: Boolean) {
+    fun toggleTodo(todo: Todo, enableTasksPluginSupport: Boolean, options: CompletionOptions = CompletionOptions()) {
         editTodoLine(todo, undo = (if (todo.isDone) UndoKind.UNCHECK else UndoKind.CHECK) to todo.text) { lines, index, markers ->
-            MarkdownParser.tryToggleLine(
+            TaskCompletion.toggle(
                 lines = lines,
                 lineIndex = index,
                 enableTasksPlugin = enableTasksPluginSupport,
+                options = options,
                 markers = markers,
             )
         }
@@ -219,10 +225,15 @@ class CategoryViewModel(
         text: String,
         meta: MarkdownParser.TasksMeta?,
         enableTasksPluginSupport: Boolean,
+        /** The task moves to the day of its new subtask. */
+        moveParent: Boolean = false,
     ) {
         editTodoLine(parent) { lines, index, markers ->
+            val day = meta?.takeIf { moveParent }?.let(DateChecks::dayOf)
             MarkdownParser.addSubTodo(
-                lines = lines,
+                lines = if (day == null) lines else lines.mapIndexed { i, line ->
+                    if (i == index) MarkdownParser.withMeta(line, markers) { DateChecks.movedTo(it, day) } else line
+                },
                 parentLineIndex = index,
                 text = text,
                 meta = meta,
@@ -237,11 +248,12 @@ class CategoryViewModel(
         newText: String,
         meta: MarkdownParser.TasksMeta?,
         enableTasksPluginSupport: Boolean,
+        moves: RelatedMoves = RelatedMoves(),
     ) {
         editTodoLine(todo, undo = UndoKind.EDIT to newText) { lines, index, markers ->
             if (enableTasksPluginSupport) {
                 MarkdownParser.editTodo(
-                    lines = lines,
+                    lines = if (meta == null) lines else DateChecks.applyMoves(lines, index, todo.toMeta(), meta, moves, markers),
                     lineIndex = index,
                     newText = newText,
                     meta = meta,

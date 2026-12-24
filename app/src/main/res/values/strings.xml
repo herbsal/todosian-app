@@ -898,4 +898,51 @@
     <string name="settings_tasks_plugin_off_text">While it is off:\n\n• Dates, reminder times, priority and repetition are hidden and cannot be set in the app.\n• The “Decide” tab is gone.\n• The daily reminder for tasks due soon stops.\n• Checking off a repeating task does not create the next one.\n\nWhat is already in your notes stays there.</string>
     <string name="settings_tasks_plugin_off_keep">Keep it on</string>
     <string name="settings_tasks_plugin_off_confirm">Turn off</string>
+    <string name="subtasks_progress">%1$d/%2$d</string>
+    <string name="subtasks_label">Subtasks: %1$s</string>
+    <plurals name="subtasks_open">
+        <item quantity="one">%1$d still open</item>
+        <item quantity="other">%1$d still open</item>
+    </plurals>
+    <string name="subtasks_unfold">Show subtasks</string>
+    <string name="subtasks_fold">Hide subtasks</string>
+    <string name="subtasks_all_done">All subtasks done. “%1$s” too?</string>
+    <string name="subtasks_all_done_action">Tick off</string>
+    <string name="cd_subtask_of">Subtask of %1$s</string>
+    <string name="complete_title">Finish “%1$s”</string>
+    <plurals name="complete_open_subtasks">
+        <item quantity="one">%1$d subtask still open</item>
+        <item quantity="other">%1$d subtasks still open</item>
+    </plurals>
+    <string name="complete_subtask_names">%1$s: %2$s</string>
+    <string name="complete_past_next">The next date would be %1$s and already past. Use %2$s instead</string>
+    <plurals name="complete_overdue_subtasks">
+        <item quantity="one">%1$d subtask would then be overdue already. Put it on today</item>
+        <item quantity="other">%1$d subtasks would then be overdue already. Put them on today</item>
+    </plurals>
+    <string name="complete_confirm">Finish</string>
+    <string name="complete_only_task">Only this task</string>
+    <string name="complete_take_along">Take open ones to the next date</string>
+    <string name="complete_all">Finish all %1$d</string>
+    <string name="date_hint_after_parent">after its task</string>
+    <string name="date_hint_after_next_parent">after the next date of its task</string>
+    <string name="date_hint_missed">date missed</string>
+    <string name="date_hint_start">start after the due date</string>
+    <string name="date_hint_reminder">reminder after the due date</string>
+    <plurals name="date_hint_moved_later">
+        <item quantity="one">Moved %1$d day later</item>
+        <item quantity="other">Moved %1$d days later</item>
+    </plurals>
+    <plurals name="date_hint_moved_earlier">
+        <item quantity="one">Moved %1$d day earlier</item>
+        <item quantity="other">Moved %1$d days earlier</item>
+    </plurals>
+    <plurals name="date_hint_shift_subtasks">
+        <item quantity="one">Move %1$d subtask too</item>
+        <item quantity="other">Move %1$d subtasks too</item>
+    </plurals>
+    <string name="date_hint_move_parent">Move its task to: %1$s</string>
+    <string name="date_hint_move_to">Move to: %1$s</string>
+    <string name="date_hint_start_fix">Start on the due date</string>
+    <string name="date_hint_reminder_fix">Remind on the due date</string>
 </resources>

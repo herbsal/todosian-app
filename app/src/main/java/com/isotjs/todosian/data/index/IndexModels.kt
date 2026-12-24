@@ -18,8 +18,13 @@ enum class NoteState {
     UNREADABLE,
 }
 
-/** A task line of a note, by line number and word for word. */
-data class TaskLine(val line: Int, val raw: String)
+/**
+ * A task line of a note, by line number and word for word, or a [isStructure] line: the place where
+ * another list item or a heading separates a subtask from the task above, without its text.
+ */
+data class TaskLine(val line: Int, val raw: String) {
+    val isStructure: Boolean get() = raw.trimStart() == "-"
+}
 
 /**
  * One Markdown note. [lineHashes] holds a short hash per line; with [baseLineHashes] (the state
@@ -47,7 +52,7 @@ data class IndexedNote(
     val baseLineHashes: LongArray? = null,
     val taskLines: List<TaskLine> = emptyList(),
 ) {
-    /** The note's lines as far as tasks go: task lines at their place, all other lines empty. */
+    /** The note's lines as far as tasks go: task lines and what separates them at their place, all other lines empty. */
     fun sparseLines(): List<String> {
         val result = MutableList(lineCount) { "" }
         taskLines.forEach { if (it.line in result.indices) result[it.line] = it.raw }

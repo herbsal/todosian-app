@@ -1,6 +1,7 @@
 package com.isotjs.todosian.data.model
 
 import android.net.Uri
+import com.isotjs.todosian.utils.TaskTree
 
 data class Category(
     val displayName: String,
@@ -17,4 +18,7 @@ data class Category(
     val vault: Uri? = null,
     /** The note's path inside its vault, without the vault name in front that [displayName] may have. */
     val pathInVault: String = displayName,
-)
+) {
+    /** [todos] with their subtasks. */
+    val tree: TaskTree by lazy { TaskTree(todos) }
+}

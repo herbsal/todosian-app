@@ -1,5 +1,11 @@
 package com.isotjs.todosian.ui.dailyfocus
 
+import com.isotjs.todosian.utils.toMeta
+import com.isotjs.todosian.utils.TaskTree
+import com.isotjs.todosian.utils.TaskCompletion
+import com.isotjs.todosian.utils.RelatedMoves
+import com.isotjs.todosian.utils.DateChecks
+import com.isotjs.todosian.utils.CompletionOptions
 import com.isotjs.todosian.utils.DailyFocusFilter
 import android.net.Uri
 import androidx.core.net.toUri
@@ -39,6 +45,8 @@ data class DailyFocusTask(
     val vault: Uri? = null,
     /** The list's path inside its vault, shown next to the vault's dot. */
     val listName: String = categoryName,
+    /** All tasks of the list, for subtasks and their tasks. */
+    val tree: TaskTree? = null,
 )
 
 data class DailyFocusUiState(
@@ -120,7 +128,8 @@ class DailyFocusViewModel(
                 categoryNames[uriKey] = category.displayName
                 categoryVaults[uriKey] = category.vault to category.pathInVault
 
-                MarkdownParser.parse(lines, markers)
+                val tree = TaskTree(MarkdownParser.parse(lines, markers))
+                tree.todos
                     .filter { !it.isDone }
                     .filter { todo -> showAllOpen || DailyFocusFilter.matches(todo, range, today) }
                     .forEach { todo ->
@@ -131,6 +140,7 @@ class DailyFocusViewModel(
                                 categoryName = category.displayName,
                                 vault = category.vault,
                                 listName = category.pathInVault,
+                                tree = tree,
                             ),
                         )
                     }
@@ -146,12 +156,13 @@ class DailyFocusViewModel(
         }
     }
 
-    fun toggleTodo(task: DailyFocusTask) {
+    fun toggleTodo(task: DailyFocusTask, options: CompletionOptions = CompletionOptions()) {
         editTaskLine(task, (if (task.todo.isDone) UndoKind.UNCHECK else UndoKind.CHECK) to task.todo.text) { lines, index, markers ->
-            MarkdownParser.tryToggleLine(
+            TaskCompletion.toggle(
                 lines = lines,
                 lineIndex = index,
                 enableTasksPlugin = enableTasksPluginSupport,
+                options = options,
                 markers = markers,
             )
         }
@@ -161,11 +172,12 @@ class DailyFocusViewModel(
         task: DailyFocusTask,
         newText: String,
         meta: MarkdownParser.TasksMeta?,
+        moves: RelatedMoves = RelatedMoves(),
     ) {
         editTaskLine(task, UndoKind.EDIT to newText) { lines, index, markers ->
             if (enableTasksPluginSupport) {
                 MarkdownParser.editTodo(
-                    lines = lines,
+                    lines = if (meta == null) lines else DateChecks.applyMoves(lines, index, task.todo.toMeta(), meta, moves, markers),
                     lineIndex = index,
                     newText = newText,
                     meta = meta,
@@ -268,7 +280,8 @@ class DailyFocusViewModel(
             val categoryName = current.categoryNames[uriString] ?: continue
             val (vault, listName) = current.categoryVaults[uriString] ?: (null to categoryName)
 
-            MarkdownParser.parse(lines, markers)
+            val tree = TaskTree(MarkdownParser.parse(lines, markers))
+            tree.todos
                 .filter { !it.isDone }
                 .filter { todo -> showAllOpen || DailyFocusFilter.matches(todo, range, today) }
                 .forEach { todo ->
@@ -279,6 +292,7 @@ class DailyFocusViewModel(
                             categoryName = categoryName,
                             vault = vault,
                             listName = listName,
+                            tree = tree,
                         ),
                     )
                 }

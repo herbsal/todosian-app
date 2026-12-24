@@ -39,4 +39,6 @@ data class Todo(
     val reminder: String? = null, // ⏰ yyyy-MM-dd HH:mm
     /** Stable id of the task: its 🆔 value, or `^id` for an Obsidian block id. Hidden in the app. */
     val taskId: String? = null,
+    /** Line of the task this one is a subtask of; null for a task of its own. */
+    val parentLine: Int? = null,
 )

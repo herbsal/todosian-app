@@ -57,6 +57,8 @@ data class WidgetTaskItem(
     val displayText: String = todo.text,
     /** The tags as symbols, e.g. "⏱ 5 Min • 🔋 Niedrig"; shown under the title with list and date. */
     val tagLine: String = "",
+    /** The task this one is a subtask of, as shown above it ("↳ Plan the party"); null for others. */
+    val parentLabel: String? = null,
 )
 
 class TodosianWidget : GlanceAppWidget() {
@@ -300,6 +302,13 @@ class TodosianWidget : GlanceAppWidget() {
                     .defaultWeight()
                     .clickable(editAction),
             ) {
+                item.parentLabel?.let { label ->
+                    Text(
+                        text = label,
+                        style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 11.sp),
+                        maxLines = 1,
+                    )
+                }
                 Text(
                     text = item.displayText,
                     style = TextStyle(

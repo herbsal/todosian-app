@@ -1,5 +1,16 @@
 package com.isotjs.todosian.ui.components
 
+import java.time.LocalDate
+import com.isotjs.todosian.utils.TaskTree
+import com.isotjs.todosian.utils.TaskRows
+import com.isotjs.todosian.utils.PlacedRow
+import com.isotjs.todosian.utils.DateChecks
+import com.isotjs.todosian.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,9 +34,55 @@ import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplaySettings
 
-/** A task with the list it belongs to, for views across lists (lists tab, agenda, daily focus). */
-/** A task with its list; [listPath] is the list's path inside its [vault], for saved views limited to a folder. */
-data class TaskItem(val todo: Todo, val listUri: Uri, val listName: String, val vault: Uri? = null, val listPath: String = listName)
+/**
+ * A task with the list it belongs to, for views across lists (lists tab, agenda, daily focus).
+ * [listPath] is the list's path inside its [vault], for saved views limited to a folder; [tree]
+ * holds all tasks of the list.
+ */
+data class TaskItem(
+    val todo: Todo,
+    val listUri: Uri,
+    val listName: String,
+    val vault: Uri? = null,
+    val listPath: String = listName,
+    val tree: TaskTree? = null,
+) {
+    internal val key: Pair<Uri, Int> get() = listUri to todo.lineIndex
+}
+
+/** The tasks whose subtasks are unfolded with a tap on their counter. */
+class UnfoldedTasks internal constructor() {
+    private var keys by mutableStateOf(emptySet<Pair<Uri, Int>>())
+
+    operator fun contains(item: TaskItem): Boolean = item.key in keys
+
+    fun toggle(item: TaskItem) {
+        keys = if (item.key in keys) keys - item.key else keys + item.key
+    }
+}
+
+@Composable
+fun rememberUnfoldedTasks(): UnfoldedTasks = remember { UnfoldedTasks() }
+
+/** The rows of a section: subtasks below their task when both are in it, unfolded ones added. */
+internal fun placedRows(items: List<TaskItem>, unfolded: UnfoldedTasks?): List<PlacedRow<TaskItem>> {
+    val shown = LinkedHashMap<Pair<Uri, Int>, TaskItem>()
+    items.forEach { shown[it.key] = it }
+    if (unfolded != null) {
+        items.filter { it in unfolded }.forEach { item ->
+            val tree = item.tree ?: return@forEach
+            tree.subtasksOf(item.todo).filter { it.lineIndex !in tree.olderRepetitions }.forEach { subtask ->
+                val added = item.copy(todo = subtask)
+                shown.getOrPut(added.key) { added }
+            }
+        }
+    }
+    return TaskRows.arrange(
+        items = shown.values.toList(),
+        keyOf = { it.key },
+        ancestorsOf = { item -> item.tree?.ancestorsOf(item.todo).orEmpty().map { item.listUri to it.lineIndex } },
+    )
+}
 
 /** The heading of a section of tasks: a list, a day or an agenda bucket. */
 @Composable
@@ -52,7 +109,7 @@ fun TaskSectionHeader(
  */
 @Composable
 fun GroupedTaskRow(
-    item: TaskItem,
+    row: PlacedRow<TaskItem>,
     index: Int,
     count: Int,
     showListName: Boolean,
@@ -64,7 +121,11 @@ fun GroupedTaskRow(
     modifier: Modifier = Modifier,
     onDelete: (() -> Unit)? = null,
     onShowNote: (() -> Unit)? = null,
+    unfolded: UnfoldedTasks? = null,
 ) {
+    val item = row.item
+    val tree = item.tree
+    val badge = tree?.let { subtaskBadge(item.todo, it) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -87,8 +148,17 @@ fun GroupedTaskRow(
             tagDisplay = tagDisplay,
             shape = RectangleShape,
             showDivider = index > 0,
+            place = row.place,
+            parent = if (row.needsParentName) tree?.parentOf(item.todo) else null,
+            badge = badge,
+            onBadgeClick = if (unfolded == null) null else ({ unfolded.toggle(item) }),
+            badgeClickLabel = unfolded?.let {
+                stringResource(if (item in it) R.string.subtasks_fold else R.string.subtasks_unfold)
+            },
+            hint = tree?.takeIf { settings.enableTasksPluginSupport }?.let { DateChecks.rowHint(item.todo, it, LocalDate.now()) },
         )
-        if (showListName) {
+        // Rows below their task are in the same list.
+        if (showListName && row.place.depth == 0) {
             // With several vaults a dot in the vault's color tells where the task comes from.
             val vaultColor = item.vault?.let { LocalVaultColors.current[it] }
             Row(
@@ -120,12 +190,15 @@ fun LazyListScope.groupedTaskRows(
     onDelete: ((TaskItem) -> Unit)? = null,
     onShowNote: ((TaskItem) -> Unit)? = null,
     extraRows: Int = 0,
+    unfolded: UnfoldedTasks? = null,
 ) {
-    itemsIndexed(items, key = { _, t -> "$section:${t.listUri}:${t.todo.lineIndex}:${t.todo.text}" }) { index, item ->
+    val rows = placedRows(items, unfolded)
+    itemsIndexed(rows, key = { _, r -> "$section:${r.item.listUri}:${r.item.todo.lineIndex}:${r.item.todo.text}" }) { index, row ->
+        val item = row.item
         GroupedTaskRow(
-            item = item,
+            row = row,
             index = index,
-            count = items.size + extraRows,
+            count = rows.size + extraRows,
             showListName = showListName,
             settings = settings,
             tagDefinitions = tagDefinitionsOf(item.listUri),
@@ -134,6 +207,7 @@ fun LazyListScope.groupedTaskRows(
             onEdit = { onEdit(item) },
             onDelete = onDelete?.let { delete -> { delete(item) } },
             onShowNote = onShowNote?.let { show -> { show(item) } },
+            unfolded = unfolded,
             modifier = Modifier.animateItem(),
         )
     }
