@@ -16,13 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.isotjs.todosian.data.FileRepository
+import com.isotjs.todosian.ui.components.FilterEmptyText
+import com.isotjs.todosian.ui.components.TaskFilterBar
+import com.isotjs.todosian.ui.components.rememberFilterBar
+import com.isotjs.todosian.utils.FilterSelection
+import com.isotjs.todosian.utils.FilterTask
 import com.isotjs.todosian.utils.SavedView
+import com.isotjs.todosian.utils.TaskFilter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -91,6 +92,14 @@ internal fun previewTasks(category: Category, count: Int, settings: AppSettings,
     return (dated.sortedBy { CalendarAgenda.dateOf(it) } + undated).take(count)
 }
 
+/** The tasks of the lists tab as its filter sees them: the open ones that are not subtasks. */
+internal fun listFilterTasks(categories: List<Category>, tagDefinitions: Map<Uri, TagDefinitions>): List<FilterTask> =
+    categories.flatMap { category ->
+        val definitions = tagDefinitions[category.uri] ?: TagDefinitions.EMPTY
+        category.openTodos.filter { it.indentLevel == 0 }
+            .map { FilterTask(it.text, definitions, category.vault?.toString(), category.pathInVault) }
+    }
+
 /** Tasks of several lists in the order of the sort button; in file order as given. */
 private fun List<TaskItem>.sortedBy(settings: AppSettings, tagDefinitions: Map<Uri, TagDefinitions>): List<TaskItem> =
     TodoSorting.sortAcrossLists(this, settings.todoSort, settings.todoSortGroup, { it.todo }, { tagDefinitions[it.listUri] ?: TagDefinitions.EMPTY })
@@ -112,18 +121,22 @@ internal fun HomeTaskSections(
     onShowNote: (TaskItem) -> Unit,
     header: LazyListScope.() -> Unit,
     modifier: Modifier = Modifier,
-    filter: SavedView? = null,
+    /** The filter in force, or null for all tasks. */
+    filter: TaskFilter? = null,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(bottom = 96.dp),
         modifier = modifier.fillMaxSize(),
     ) {
         header()
+        if (filter != null && categories.none { c -> c.openTodos.any { it.indentLevel == 0 && filter.matches(it.text, c.vault?.toString(), c.pathInVault) } }) {
+            item(key = "filter-empty") { FilterEmptyText() }
+        }
         categories.forEach { category ->
             val key = category.uri.toString()
             val definitions = tagDefinitions[category.uri] ?: TagDefinitions.EMPTY
-            // With a saved view chosen: only its tasks, all of them, and lists without any are left out.
-            val matching = filter?.let { view -> category.openTodos.filter { it.indentLevel == 0 && view.matches(it.text, category.vault?.toString(), category.pathInVault) } }
+            // With a filter: only its tasks, all of them, and lists without any are left out.
+            val matching = filter?.let { chosen -> category.openTodos.filter { it.indentLevel == 0 && chosen.matches(it.text, category.vault?.toString(), category.pathInVault) } }
             if (matching != null && matching.isEmpty()) return@forEach
             val collapsed = key in settings.homeCollapsed
             val open = matching?.size ?: (category.todoCount - category.doneCount)
@@ -255,20 +268,28 @@ internal fun CalendarTab(
     onOpenCategory: (Uri) -> Unit,
     onToggleTodo: (Category, Todo) -> Unit,
     onShowNote: (TaskItem) -> Unit,
+    fileRepository: FileRepository,
+    views: List<SavedView>,
+    shownVault: String?,
+    selection: FilterSelection,
+    onSelectionChange: (FilterSelection) -> Unit,
+    onViewSaved: () -> Unit,
     modifier: Modifier = Modifier,
-    savedViews: List<SavedView> = emptyList(),
-    viewKey: String? = null,
-    onSelectView: (String?) -> Unit = {},
 ) {
     var mode by rememberSaveable { mutableStateOf(CalendarMode.MONTH) }
     val today = LocalDate.now()
     var month by rememberSaveable { mutableStateOf(today.withDayOfMonth(1).toString()) }
     var selected by rememberSaveable { mutableStateOf(today.toString()) }
-    // The saved-view chips filter in place, one view at a time; the choice is shared with the lists tab.
-    val activeView = savedViews.firstOrNull { viewKeyOf(it) == viewKey }
-    val tasks = remember(categories, activeView, settings.todoSort, settings.todoSortGroup, tagDefinitions) {
-        categories.flatMap { c -> c.openTodos.map { c.item(it) } }
-            .filter { task -> activeView == null || activeView.matches(task.todo.text, task.vault?.toString(), task.listPath) }
+    // Undated tasks never show here, so the filter does not count them either.
+    val datedTasks = remember(categories) {
+        categories.flatMap { c -> c.openTodos.filter { CalendarAgenda.dateOf(it) != null }.map { c.item(it) } }
+    }
+    val filterTasks = remember(datedTasks, tagDefinitions) {
+        datedTasks.map { FilterTask(it.todo.text, tagDefinitions[it.listUri] ?: TagDefinitions.EMPTY, it.vault?.toString(), it.listPath) }
+    }
+    val filterBar = rememberFilterBar(filterTasks, tagDefinitions.values, views, settings.filterBar, selection)
+    val tasks = remember(datedTasks, filterBar.filter, settings.todoSort, settings.todoSortGroup, tagDefinitions) {
+        datedTasks.filter { filterBar.filter.matches(it.todo.text, it.vault?.toString(), it.listPath) }
             // Days and agenda buckets keep their date order; tasks of the same day follow the sort button.
             .sortedBy(settings, tagDefinitions)
     }
@@ -281,7 +302,17 @@ internal fun CalendarTab(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        SavedViewChips(views = savedViews, selectedKey = viewKey, onSelect = onSelectView, modifier = Modifier.padding(bottom = 8.dp))
+        TaskFilterBar(
+            model = filterBar,
+            tasks = filterTasks,
+            selection = selection,
+            onSelectionChange = onSelectionChange,
+            fileRepository = fileRepository,
+            views = views,
+            shownVault = shownVault,
+            onViewSaved = onViewSaved,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             CalendarMode.entries.forEachIndexed { index, entry ->
                 SegmentedButton(
@@ -486,39 +517,6 @@ private fun DayCell(
                         ),
                 )
             }
-        }
-    }
-}
-
-internal fun viewKeyOf(view: SavedView): String = "${view.folder}\u001F${view.name}"
-
-/** One chip per saved view; tapping one filters the tab in place, tapping it again shows everything. */
-@Composable
-internal fun SavedViewChips(
-    views: List<SavedView>,
-    selectedKey: String?,
-    onSelect: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-    /** A chip in front of the views, e.g. "Hide done lists" on the lists tab. */
-    leading: (@Composable () -> Unit)? = null,
-) {
-    if (views.isEmpty() && leading == null) return
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
-        if (leading != null) item(key = "leading") { leading() }
-        items(views, key = { viewKeyOf(it) }) { view ->
-            val isActive = viewKeyOf(view) == selectedKey
-            FilterChip(
-                selected = isActive,
-                onClick = { onSelect(if (isActive) null else viewKeyOf(view)) },
-                label = { Text(text = view.name) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (isActive) Icons.Filled.Check else Icons.Filled.FilterList,
-                        contentDescription = null,
-                        modifier = Modifier.size(FilterChipDefaults.IconSize),
-                    )
-                },
-            )
         }
     }
 }

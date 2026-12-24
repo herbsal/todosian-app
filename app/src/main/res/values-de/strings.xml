@@ -417,8 +417,20 @@
         <item quantity="one">%1$d Zeile nicht verstanden</item>
         <item quantity="other">%1$d Zeilen nicht verstanden</item>
     </plurals>
-    <string name="tag_filter">Nach Tag filtern</string>
     <string name="tag_filter_clear">Filter aufheben</string>
+    <string name="filter_shown">%1$d von %2$d Aufgaben</string>
+    <string name="filter_save_view">Als Schnellansicht speichern</string>
+    <string name="filter_save_view_name">Name</string>
+    <string name="filter_save_view_taken">Eine Schnellansicht mit diesem Namen gibt es schon.</string>
+    <string name="filter_group_other">Weitere</string>
+    <string name="settings_filter_bar">Filterleiste</string>
+    <string name="settings_filter_bar_subtitle">Favoriten und Reihenfolge der Filter-Chips</string>
+    <string name="settings_filter_bar_hint">Gilt nur auf diesem Gerät. Favoriten (★) stehen in Tagesfokus, Listen und Kalender immer in der Filterleiste, auch wenn gerade keine Aufgabe passt. Die Gruppen kommen aus deiner Tags-Notiz.</string>
+    <string name="settings_filter_bar_order">Reihenfolge</string>
+    <string name="settings_filter_bar_favorites">Favoriten: %1$s</string>
+    <string name="settings_filter_bar_favorite">%1$s als Favorit</string>
+    <string name="settings_filter_bar_up">%1$s nach oben</string>
+    <string name="settings_filter_bar_down">%1$s nach unten</string>
     <string name="tag_filter_empty">Keine Aufgaben mit diesen Tags.</string>
     <string name="keyword_editor_views">Schnellansichten</string>
     <string name="keyword_editor_views_hint">Benannte Tag-Filter auf der Startseite. Sie zeigen offene Aufgaben aus allen Ordnern, z. B. Kleine Aufgaben = #5min.</string>

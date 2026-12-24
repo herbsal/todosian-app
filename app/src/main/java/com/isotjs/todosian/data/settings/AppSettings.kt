@@ -43,6 +43,8 @@ data class AppSettings(
     val profileRemindersEnabled: Boolean = true,
     /** Encoded [com.isotjs.todosian.utils.TagDisplaySettings]; empty = defaults. */
     val tagDisplay: String = "",
+    /** Encoded [com.isotjs.todosian.utils.FilterBarSettings]; empty = defaults. */
+    val filterBar: String = "",
     /** Find tags of the tag note in the words of a new task (✨ next to the text field). */
     val tagRecognition: Boolean = true,
     /** Take recognized words out of the title; people's names always stay. */

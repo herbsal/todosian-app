@@ -9,6 +9,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import com.isotjs.todosian.utils.PersonScope
+import androidx.compose.material.icons.filled.FilterList
+import com.isotjs.todosian.utils.FilterBarSettings
 import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
 import android.content.Intent
@@ -269,6 +271,7 @@ fun SettingsScreen(
     var newTaskAlertFiles by remember { mutableStateOf(preferencesManager.getNewTaskAlertFiles()) }
     var showKeywordEditor by remember { mutableStateOf(false) }
     var showTagDisplayDialog by remember { mutableStateOf(false) }
+    var showFilterBarDialog by remember { mutableStateOf(false) }
     var hasAllFilesAccess by remember { mutableStateOf(FolderWatchScheduler.hasAllFilesAccess()) }
     LifecycleResumeEffect(settings.folderWatchMode) {
         // Coming back from the "All files access" screen: start or stop instant watching.
@@ -518,6 +521,15 @@ fun SettingsScreen(
             current = TagDisplaySettings.decode(settings.tagDisplay),
             onChange = { appSettingsRepository.setTagDisplay(it.encode()) },
             onDismiss = { showTagDisplayDialog = false },
+        )
+    }
+
+    if (showFilterBarDialog) {
+        FilterBarDialog(
+            fileRepository = fileRepository,
+            current = FilterBarSettings.decode(settings.filterBar),
+            onChange = { appSettingsRepository.setFilterBar(it.encode()) },
+            onDismiss = { showFilterBarDialog = false },
         )
     }
 
@@ -1229,6 +1241,15 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_tag_display),
                             subtitle = stringResource(R.string.settings_tag_display_subtitle),
                             onClick = { showTagDisplayDialog = true },
+                        )
+
+                        SettingsDivider()
+
+                        SettingsNavRow(
+                            icon = Icons.Filled.FilterList,
+                            title = stringResource(R.string.settings_filter_bar),
+                            subtitle = stringResource(R.string.settings_filter_bar_subtitle),
+                            onClick = { showFilterBarDialog = true },
                         )
 
                         SettingsDivider()

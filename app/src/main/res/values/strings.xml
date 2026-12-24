@@ -417,8 +417,20 @@
         <item quantity="one">%1$d line not understood</item>
         <item quantity="other">%1$d lines not understood</item>
     </plurals>
-    <string name="tag_filter">Filter by tag</string>
     <string name="tag_filter_clear">Clear filter</string>
+    <string name="filter_shown">%1$d of %2$d tasks</string>
+    <string name="filter_save_view">Save as quick view</string>
+    <string name="filter_save_view_name">Name</string>
+    <string name="filter_save_view_taken">There already is a quick view with this name.</string>
+    <string name="filter_group_other">Other</string>
+    <string name="settings_filter_bar">Filter bar</string>
+    <string name="settings_filter_bar_subtitle">Favorites and order of the filter chips</string>
+    <string name="settings_filter_bar_hint">Applies to this device only. Favorites (★) are always in the filter bar of daily focus, lists and calendar, even when no task matches. The groups come from your tag note.</string>
+    <string name="settings_filter_bar_order">Order</string>
+    <string name="settings_filter_bar_favorites">Favorites: %1$s</string>
+    <string name="settings_filter_bar_favorite">%1$s as favorite</string>
+    <string name="settings_filter_bar_up">Move %1$s up</string>
+    <string name="settings_filter_bar_down">Move %1$s down</string>
     <string name="tag_filter_empty">No tasks with these tags.</string>
     <string name="keyword_editor_views">Quick views</string>
     <string name="keyword_editor_views_hint">Named tag filters, shown on the home screen. They list open tasks from all folders, e.g. Small tasks = #5min.</string>
