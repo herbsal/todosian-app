@@ -27,18 +27,37 @@ object ObsidianMarkdown {
     private val FENCE = Regex("""^\s*(```|~~~)""")
     private val LIST_ITEM = Regex("""^\s*([-*+]|\d+[.)])\s""")
     private val HEADING = Regex("""^\s{0,3}#{1,6}(\s|$)""")
+    private val HEADING_TEXT = Regex("""^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$""")
+    private val BLOCK_ID = Regex("""\s\^([A-Za-z0-9-]+)\s*$""")
+    private val LINK_CHARACTERS = Regex("""[#|^:\\]|%%|\[\[|]]""")
     private val TAG = Regex("""(^|\s)(#[\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)""")
 
     /**
      * [resolveFile] gets a file name or path as written in the note and returns a URI the image
      * loader can open, or null.
      */
-    fun prepare(text: String, resolveFile: (String) -> String?): String {
-        val body = COMMENT.replace(stripFrontMatter(text), "")
+    fun prepare(text: String, resolveFile: (String) -> String?): String = prepareAt(text, null, resolveFile).markdown
+
+    /** The note for the preview, and where in [markdown] the wanted line ended up; null when it is not shown. */
+    data class Prepared(val markdown: String, val offset: Int?)
+
+    /**
+     * Like [prepare], and follows line [lineIndex] of the note: [Prepared.offset] points at its last
+     * visible character, which is always inside the line's own text and never its list marker.
+     */
+    fun prepareAt(text: String, lineIndex: Int?, resolveFile: (String) -> String?): Prepared {
+        val source = text.removePrefix("\uFEFF").lines()
+        val dropped = frontMatterLines(source)
+        val shown = source.drop(dropped)
+        val raw = shown.joinToString("\n")
+        val body = COMMENT.replace(raw, "")
+        val wantedLine = lineIndex?.let { it - dropped }?.takeIf { it in shown.indices }?.let { lineWithoutComments(shown, raw, it) }
+        var wantedOut: Int? = null
         val lines = body.lines()
         val out = ArrayList<String>(lines.size + 8)
         var inFence = false
         lines.forEachIndexed { index, line ->
+            if (index == wantedLine) wantedOut = out.size
             if (FENCE.containsMatchIn(line)) {
                 inFence = !inFence
                 out.add(line)
@@ -51,6 +70,7 @@ object ObsidianMarkdown {
             val previous = lines.getOrNull(index - 1)
             if (previous != null && LIST_ITEM.containsMatchIn(previous) && line.isNotBlank() && !continuesList(line)) {
                 out.add("")
+                if (index == wantedLine) wantedOut = out.size
             }
             var prepared = markTags(prepareLine(line, resolveFile))
             val next = lines.getOrNull(index + 1)
@@ -63,8 +83,59 @@ object ObsidianMarkdown {
             }
             out.add(prepared)
         }
-        return out.joinToString("\n")
+        val offset = wantedOut?.let { at ->
+            val visible = out[at].trimEnd().length
+            if (visible == 0) null else out.take(at).sumOf { it.length + 1 } + visible - 1
+        }
+        return Prepared(out.joinToString("\n"), offset)
     }
+
+    /** Where line [index] of [lines] is once the comments are cut out of [raw]; null when it lies inside one. */
+    private fun lineWithoutComments(lines: List<String>, raw: String, index: Int): Int? {
+        val start = lines.take(index).sumOf { it.length + 1 }
+        var removedBreaks = 0
+        for (comment in COMMENT.findAll(raw)) {
+            if (comment.range.first >= start) break
+            if (comment.range.last >= start) return null
+            removedBreaks += comment.value.count { it == '\n' }
+        }
+        return index - removedBreaks
+    }
+
+    /**
+     * What to put behind the note's name in a link so Obsidian opens it at line [lineIndex]: the
+     * block id at the end of the line (`^id`), else the nearest heading above. Obsidian has no
+     * links to lines, so a note without headings gives null. A heading that occurs more than once
+     * is named with the headings it belongs to (`Parent#Child`).
+     */
+    fun anchorOf(lines: List<String>, lineIndex: Int): String? {
+        lines.getOrNull(lineIndex)?.let { BLOCK_ID.find(it) }?.let { return "^" + it.groupValues[1] }
+        val first = frontMatterLines(lines)
+        val names = ArrayList<String>()
+        // The headings the current line is in, outermost first, with their level.
+        val open = ArrayList<Pair<Int, String>>()
+        var path: List<String> = emptyList()
+        var inFence = false
+        lines.forEachIndexed { index, line ->
+            if (index < first) return@forEachIndexed
+            if (index == lineIndex) path = open.map { it.second }
+            if (FENCE.containsMatchIn(line)) inFence = !inFence
+            if (inFence) return@forEachIndexed
+            val match = HEADING_TEXT.find(line) ?: return@forEachIndexed
+            val name = headingName(match.groupValues[2])
+            val level = match.groupValues[1].length
+            while (open.isNotEmpty() && open.last().first >= level) open.removeAt(open.lastIndex)
+            if (name.isEmpty()) return@forEachIndexed
+            open.add(level to name)
+            names.add(name)
+        }
+        val nearest = path.lastOrNull() ?: return null
+        return if (names.count { it.equals(nearest, ignoreCase = true) } > 1) path.joinToString("#") else nearest
+    }
+
+    /** Obsidian writes the characters with a meaning in links as a space. */
+    private fun headingName(text: String): String =
+        text.replace(LINK_CHARACTERS, " ").replace(Regex("""\s+"""), " ").trim()
 
     /** A line that still belongs to the list above it: indented, another item, or a quote/table/heading of its own. */
     private fun continuesList(line: String): Boolean =
@@ -128,12 +199,11 @@ object ObsidianMarkdown {
 
     private fun escape(text: String): String = text.replace("[", "\\[").replace("]", "\\]")
 
-    private fun stripFrontMatter(text: String): String {
-        val normalized = text.removePrefix("\uFEFF")
-        if (!normalized.startsWith("---")) return normalized
-        val lines = normalized.lines()
-        if (lines.first().trim() != "---") return normalized
+    /** How many lines at the start of the note are front matter. */
+    private fun frontMatterLines(lines: List<String>): Int {
+        val first = lines.firstOrNull()?.removePrefix("\uFEFF") ?: return 0
+        if (!first.startsWith("---") || first.trim() != "---") return 0
         val end = lines.drop(1).indexOfFirst { it.trim() == "---" || it.trim() == "..." }
-        return if (end < 0) normalized else lines.drop(end + 2).joinToString("\n")
+        return if (end < 0) 0 else end + 2
     }
 }

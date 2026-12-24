@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -98,6 +100,7 @@ fun DecisionTab(
     tagDisplay: TagDisplaySettings,
     onDecide: (DecisionItem, TaskDecision) -> Unit,
     onOpenList: (Category) -> Unit,
+    onShowNote: (DecisionItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val next = if (round.shown >= DecisionTasks.ROUND_SIZE) null else items.firstOrNull { it.key !in round.skipped }
@@ -131,6 +134,7 @@ fun DecisionTab(
                 },
                 onSkip = { onRoundChange(round.copy(skipped = round.skipped + item.key)) },
                 onOpenList = { onOpenList(item.category) },
+                onShowNote = { onShowNote(item) },
             )
         }
     }
@@ -148,6 +152,7 @@ private fun DecisionPage(
     onDecide: (TaskDecision) -> Unit,
     onSkip: () -> Unit,
     onOpenList: () -> Unit,
+    onShowNote: () -> Unit,
 ) {
     val context = LocalContext.current
     val today = LocalDate.now()
@@ -190,7 +195,7 @@ private fun DecisionPage(
             )
             Text(text = progress, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TaskCard(item, today, settings, definitions, tagDisplay, onOpenList)
+        TaskCard(item, today, settings, definitions, tagDisplay, enabled, onOpenList, onShowNote)
 
         ButtonRow {
             DecisionButton(
@@ -274,14 +279,22 @@ private fun TaskCard(
     settings: AppSettings,
     definitions: TagDefinitions,
     tagDisplay: TagDisplaySettings,
+    enabled: Boolean,
     onOpenList: () -> Unit,
+    /** Tapping the task shows it in its note, with everything around it. */
+    onShowNote: () -> Unit,
 ) {
     val shown = remember(item.todo.text, definitions, tagDisplay) { TagDisplay.split(item.todo.text, definitions, tagDisplay) }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(20.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .clickable(enabled = enabled, onClickLabel = stringResource(R.string.preview_show_in_note), onClick = onShowNote)
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 14.dp),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -307,6 +320,24 @@ private fun TaskCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (item.reason == DecisionReason.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Article,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(R.string.preview_show_in_note),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }
