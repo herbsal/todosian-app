@@ -36,7 +36,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +101,7 @@ import com.isotjs.todosian.utils.MarkdownParser
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Suppress("DEPRECATION") // dismissState this little fella causes problems with the new Material3 API, so we have to use the deprecated one for now
 @Composable
 fun TodoRow(
@@ -113,6 +114,8 @@ fun TodoRow(
     onRequestDelete: () -> Unit,
     onRequestMove: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** A long press shows the task in its note. */
+    onShowNote: (() -> Unit)? = null,
     allowMove: Boolean = onRequestMove != null,
     showSubtaskButton: Boolean = true,
     tagDefinitions: TagDefinitions = TagDefinitions.EMPTY,
@@ -169,7 +172,11 @@ fun TodoRow(
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onEdit)
+                        .combinedClickable(
+                            onLongClickLabel = stringResource(R.string.preview_show_in_note),
+                            onLongClick = onShowNote,
+                            onClick = onEdit,
+                        )
                         .padding(start = 6.dp + indentPadding, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 ) {
                     RoundCheckbox(

@@ -156,7 +156,7 @@ fun DailyFocusScreen(
     var sheetMeta by remember { mutableStateOf(MarkdownParser.TasksMeta()) }
     var sheetTask by remember { mutableStateOf<DailyFocusTask?>(null) }
     val sheetTagDefinitions = rememberTagDefinitions(fileRepository, sheetTask?.categoryUri)
-    // The task being edited, shown in its note above the sheet; the draft stays.
+    // A task shown in its note; while it is being edited, above the sheet, so the draft stays.
     var preview by remember { mutableStateOf<NotePreviewRequest?>(null) }
     var deleteTodoTarget by remember { mutableStateOf<DailyFocusTask?>(null) }
     var tagFilterKeys by rememberSaveable { mutableStateOf("") }
@@ -470,6 +470,7 @@ fun DailyFocusScreen(
                     onToggle = { item -> byItem[item]?.let { viewModel.toggleTodo(it) } },
                     onEdit = { item -> byItem[item]?.let(::openEditor) },
                     onDelete = { item -> deleteTodoTarget = byItem[item] },
+                    onShowNote = { item -> preview = NotePreviewRequest(item.listUri, item.todo) },
                 )
             }
             item { Spacer(modifier = Modifier.height(24.dp)) }

@@ -109,6 +109,7 @@ internal fun HomeTaskSections(
     onToggleCollapse: (Category) -> Unit,
     onOpenCategory: (Uri) -> Unit,
     onToggleTodo: (Category, Todo) -> Unit,
+    onShowNote: (TaskItem) -> Unit,
     header: LazyListScope.() -> Unit,
     modifier: Modifier = Modifier,
     filter: SavedView? = null,
@@ -164,6 +165,7 @@ internal fun HomeTaskSections(
                     tagDisplay = tagDisplay,
                     onToggle = { onToggleTodo(category, it.todo) },
                     onEdit = { onOpenCategory(category.uri) },
+                    onShowNote = onShowNote,
                     extraRows = rows - preview.size,
                 )
                 if (more > 0) {
@@ -252,6 +254,7 @@ internal fun CalendarTab(
     tagDisplay: TagDisplaySettings,
     onOpenCategory: (Uri) -> Unit,
     onToggleTodo: (Category, Todo) -> Unit,
+    onShowNote: (TaskItem) -> Unit,
     modifier: Modifier = Modifier,
     savedViews: List<SavedView> = emptyList(),
     viewKey: String? = null,
@@ -318,13 +321,13 @@ internal fun CalendarTab(
                         )
                     }
                 }
-                groupedTaskRows("day", dayTasks, true, settings, definitionsOf, tagDisplay, toggle, open)
+                groupedTaskRows("day", dayTasks, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote)
                 val overdue = byDate.filterKeys { it < today }.toSortedMap().values.flatten()
                 if (selectedDay == today && overdue.isNotEmpty()) {
                     item(key = "overdue-header") {
                         TaskSectionHeader(text = stringResource(R.string.calendar_overdue) + " · ${overdue.size}", color = MaterialTheme.colorScheme.error)
                     }
-                    groupedTaskRows("overdue", overdue, true, settings, definitionsOf, tagDisplay, toggle, open)
+                    groupedTaskRows("overdue", overdue, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote)
                 }
             } else {
                 val agenda = CalendarAgenda.agenda(tasks, today) { it.todo }
@@ -345,7 +348,7 @@ internal fun CalendarTab(
                             color = if (bucket == AgendaBucket.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    groupedTaskRows(bucket.name, items, true, settings, definitionsOf, tagDisplay, toggle, open)
+                    groupedTaskRows(bucket.name, items, true, settings, definitionsOf, tagDisplay, toggle, open, onShowNote = onShowNote)
                 }
             }
         }
