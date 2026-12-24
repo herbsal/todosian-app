@@ -51,4 +51,46 @@ class ObsidianMarkdownTest {
         val text = "# Titel\n```\n#nichtTag\n```\nSiehe [x](#abschnitt) und `#code` und #2026"
         assertEquals("# Titel\n```\n#nichtTag\n```\nSiehe [x](#abschnitt) und `#code` und #2026", prepare(text))
     }
+
+    /** The prepared text up to the end of the line that was asked for. */
+    private fun shownUpTo(text: String, line: Int): String? =
+        ObsidianMarkdown.prepareAt(text, line) { null }.let { p -> p.offset?.let { p.markdown.substring(0, it + 1) } }
+
+    @Test
+    fun followsALineThroughFrontMatterCommentsAndAddedLines() {
+        val text = "---\ntags: x\n---\nIntro %%a\nb%% end\n- [ ] One\nNote\n- [ ] Two #home  \nLast"
+        assertEquals("Intro  end  \n- [ ] One", shownUpTo(text, 5))
+        assertEquals("Intro  end  \n- [ ] One\n\nNote  \n- [ ] Two `#home`", shownUpTo(text, 7))
+        assertEquals(shownUpTo(text, 7), shownUpTo(text.replace("\n", "\r\n"), 7))
+    }
+
+    @Test
+    fun aLineThatIsNotShownHasNoPlace() {
+        val text = "---\ntags: x\n---\nA %%\n- [ ] Hidden\n%%\n"
+        assertNull(shownUpTo(text, 1))
+        assertNull(shownUpTo(text, 4))
+        assertNull(shownUpTo(text, 99))
+        assertNull(ObsidianMarkdown.prepareAt("- [ ] One", null) { null }.offset)
+    }
+
+    private fun anchor(text: String): String? = text.lines().let { lines -> ObsidianMarkdown.anchorOf(lines, lines.indexOfFirst { "Task" in it }) }
+
+    @Test
+    fun obsidianOpensAtTheBlockIdOrTheHeadingAbove() {
+        assertEquals("Shower", anchor("# Bathroom\n## Shower ##\nText\n- [ ] Task\n## Light"))
+        assertEquals("^door-1", anchor("## Shower\n- [ ] Task ^door-1"))
+        assertEquals("Shower new, 2 parts", anchor("## Shower: new, 2 #parts\n- [ ] Task"))
+        assertNull(anchor("Text\n- [ ] Task\n# Later"))
+    }
+
+    @Test
+    fun headingsInCodeAndFrontMatterDoNotCount() {
+        assertEquals("Real", anchor("# Real\n```\n# code\n```\n- [ ] Task"))
+        assertNull(anchor("---\n# yaml comment\n---\n- [ ] Task"))
+    }
+
+    @Test
+    fun aRepeatedHeadingIsNamedWithItsParents() {
+        assertEquals("Kitchen#Open", anchor("# Bathroom\n## Open\n# Kitchen\n## Open\n- [ ] Task"))
+    }
 }
