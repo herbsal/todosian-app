@@ -101,7 +101,7 @@ internal class VaultSync(private val context: Context, private val index: VaultI
         val deep = index.meta(KEY_LAST_DEEP_CHECK)?.split(':')
         return IndexStats(
             notes = notes.size,
-            tasks = notes.sumOf { it.taskLines.size },
+            tasks = notes.sumOf { note -> note.taskLines.count { !it.isStructure } },
             lastSync = lastSync.takeIf { it > 0 },
             lastDeepCheck = deep?.getOrNull(0)?.toLongOrNull(),
             lastDeepCheckFixed = deep?.getOrNull(1)?.toIntOrNull(),

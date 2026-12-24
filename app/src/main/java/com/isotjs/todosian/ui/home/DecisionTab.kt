@@ -1,5 +1,8 @@
 package com.isotjs.todosian.ui.home
 
+import com.isotjs.todosian.ui.components.subtaskBadge
+import com.isotjs.todosian.ui.components.rememberTaskCompleter
+import com.isotjs.todosian.ui.components.parentLabel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -158,6 +161,7 @@ private fun DecisionPage(
     val today = LocalDate.now()
     val thisWeek = DecisionTasks.thisWeek(today)
     var askSomeday by remember { mutableStateOf(false) }
+    val completer = rememberTaskCompleter()
     // A double tap must not decide about the next task unseen.
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -247,7 +251,9 @@ private fun DecisionPage(
                 label = stringResource(R.string.decision_done),
                 enabled = enabled,
                 modifier = Modifier.weight(1f),
-            ) { onDecide(TaskDecision.Done) }
+            ) {
+                completer.toggle(item.todo, item.category.tree, settings.enableTasksPluginSupport) { onDecide(TaskDecision.Done(it)) }
+            }
             DecisionButton(
                 icon = Icons.Filled.Delete,
                 label = stringResource(R.string.decision_delete),
@@ -312,7 +318,24 @@ private fun TaskCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            item.category.tree.parentOf(item.todo)?.let { parent ->
+                val parentTitle = remember(parent.text, definitions, tagDisplay) { TagDisplay.split(parent.text, definitions, tagDisplay).title }
+                Text(
+                    text = parentLabel(parentTitle, parent.isDone),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(text = shown.title, style = MaterialTheme.typography.headlineSmall)
+            subtaskBadge(item.todo, item.category.tree)?.let { progress ->
+                Text(
+                    text = stringResource(R.string.subtasks_label, progress),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             val meta = buildMetaItems(item.todo, enableTasksPluginSupport = true, useEmojisInUi = settings.tasksPluginUseEmojisInUi, badges = shown.badges)
             if (meta.isNotEmpty()) TodoMetaLine(items = meta, muted = false)
             Text(

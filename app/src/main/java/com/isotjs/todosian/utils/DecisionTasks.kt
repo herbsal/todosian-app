@@ -14,7 +14,7 @@ sealed interface TaskDecision {
 
     /** Puts the task off; it comes back after [months], or never with 0. */
     data class Someday(val months: Int) : TaskDecision
-    data object Done : TaskDecision
+    data class Done(val options: CompletionOptions = CompletionOptions()) : TaskDecision
     data object Delete : TaskDecision
 }
 
@@ -40,15 +40,15 @@ object DecisionTasks {
 
     fun isSomeday(todo: Todo): Boolean = somedayRegex.containsMatchIn(todo.text)
 
-    /** Null when the open task [todo] needs no decision on [today]. */
-    fun reasonFor(todo: Todo, today: LocalDate, overdueDays: Int): DecisionReason? {
+    /** Null when the open task [todo] needs no decision on [today]. [parentOpen]: it is a subtask of an open task. */
+    fun reasonFor(todo: Todo, today: LocalDate, overdueDays: Int, parentOpen: Boolean = todo.indentLevel > 0): DecisionReason? {
         if (todo.isDone) return null
         val day = CalendarAgenda.dateOf(todo)
         // Put off: nothing to decide until the day it comes back.
         if (isSomeday(todo)) return if (day != null && day <= today) DecisionReason.SOMEDAY_BACK else null
         if (day != null) return if (day < today.minusDays(overdueDays.toLong())) DecisionReason.OVERDUE else null
-        // A subtask without a date goes with its parent.
-        if (todo.indentLevel > 0) return null
+        // A subtask without a date goes with its parent, as long as that one is open.
+        if (parentOpen) return null
         if (TodoDates.parseDate(todo.startDate)?.isAfter(today) == true) return null
         val created = TodoDates.parseDate(todo.createdDate) ?: return DecisionReason.UNDATED
         return if (created <= today.minusDays(UNDATED_GRACE_DAYS)) DecisionReason.UNDATED else null
@@ -79,15 +79,15 @@ object DecisionTasks {
         markers: TaskMarkers = TaskMarkers.Default,
     ): List<String>? {
         val todo = MarkdownParser.parse(lines, markers)
-            .filter { it.copy(id = expected.id, lineIndex = expected.lineIndex, taskId = expected.taskId) == expected }
+            .filter { it.copy(id = expected.id, lineIndex = expected.lineIndex, taskId = expected.taskId, parentLine = expected.parentLine) == expected }
             .minByOrNull { kotlin.math.abs(it.lineIndex - expected.lineIndex) } ?: return null
         return when (decision) {
-            TaskDecision.Done -> MarkdownParser.tryToggleLine(lines, todo.lineIndex, tasksPlugin, now.toLocalDate(), markers)
+            is TaskDecision.Done -> TaskCompletion.toggle(lines, todo.lineIndex, tasksPlugin, decision.options, now.toLocalDate(), markers)
             TaskDecision.Delete -> MarkdownParser.tryDeleteTodoWithSubtasks(lines, todo.lineIndex)
             is TaskDecision.MoveTo -> write(lines, todo, withoutSomeday(todo.text), movedTo(todo, decision.day, now), markers)
             is TaskDecision.Someday -> {
                 val back = decision.months.takeIf { it > 0 }?.let { now.toLocalDate().plusMonths(it.toLong()).toString() }
-                val meta = metaOf(todo).copy(dueDate = null, reminder = null, startDate = null, scheduledDate = back)
+                val meta = todo.toMeta().copy(dueDate = null, reminder = null, startDate = null, scheduledDate = back)
                 write(lines, todo, withSomeday(todo.text), meta, markers)
             }
         }
@@ -101,7 +101,7 @@ object DecisionTasks {
      * keeps its time and its distance, within today and [day].
      */
     private fun movedTo(todo: Todo, day: LocalDate, now: LocalDateTime): MarkdownParser.TasksMeta {
-        val meta = metaOf(todo)
+        val meta = todo.toMeta()
         val oldDay = CalendarAgenda.dateOf(todo) ?: return meta.copy(scheduledDate = day.toString())
         val today = now.toLocalDate()
         val reminder = TodoDates.parseReminder(todo.reminder)?.let { old ->
@@ -118,18 +118,6 @@ object DecisionTasks {
             scheduledDate = if (todo.dueDate == null && todo.scheduledDate != null) day.toString() else todo.scheduledDate,
         )
     }
-
-    private fun metaOf(todo: Todo) = MarkdownParser.TasksMeta(
-        dueDate = todo.dueDate,
-        startDate = todo.startDate,
-        scheduledDate = todo.scheduledDate,
-        completionDate = todo.completionDate,
-        createdDate = todo.createdDate,
-        priority = todo.priority,
-        recurrence = todo.recurrence,
-        onCompletion = todo.onCompletion,
-        reminder = todo.reminder,
-    )
 
     private fun withoutSomeday(text: String): String =
         somedayRegex.replace(text, "").trim().ifEmpty { text }

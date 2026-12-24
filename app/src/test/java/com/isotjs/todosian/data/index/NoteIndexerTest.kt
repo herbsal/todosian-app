@@ -25,6 +25,14 @@ class NoteIndexerTest {
     }
 
     @Test
+    fun keepsWhatSeparatesASubtaskFromTheTaskAboveWithoutItsText() {
+        val lines = listOf("- [ ] A", "- Secret", "    - [ ] B", "# Title", "- [ ] C")
+        val taskLines = NoteIndexer.read(lines.joinToString("\n").toByteArray()).taskLines
+        assertEquals(listOf(TaskLine(0, lines[0]), TaskLine(1, "-"), TaskLine(2, lines[2]), TaskLine(4, lines[4])), taskLines)
+        assertEquals(listOf(false, true, false, false), taskLines.map { it.isStructure })
+    }
+
+    @Test
     fun vaultIndexStoresReplacesAndRebuilds() {
         val store = InMemoryIndexStore()
         val index = VaultIndex(store)
