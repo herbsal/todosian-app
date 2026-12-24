@@ -881,4 +881,8 @@
         <item quantity="one">%1$d list switched off</item>
         <item quantity="other">%1$d lists switched off</item>
     </plurals>
+    <string name="settings_tasks_plugin_off_title">Turn off Tasks plugin support?</string>
+    <string name="settings_tasks_plugin_off_text">While it is off:\n\n• Dates, reminder times, priority and repetition are hidden and cannot be set in the app.\n• The “Decide” tab is gone.\n• The daily reminder for tasks due soon stops.\n• Checking off a repeating task does not create the next one.\n\nWhat is already in your notes stays there.</string>
+    <string name="settings_tasks_plugin_off_keep">Keep it on</string>
+    <string name="settings_tasks_plugin_off_confirm">Turn off</string>
 </resources>
