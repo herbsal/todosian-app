@@ -251,6 +251,7 @@ fun SettingsScreen(
     }
     var showResetDialog by remember { mutableStateOf(false) }
     var showDailyFocusRangeDialog by remember { mutableStateOf(false) }
+    var showTasksPluginOffDialog by remember { mutableStateOf(false) }
     var showDecisionDaysDialog by remember { mutableStateOf(false) }
     var showSomedayDialog by remember { mutableStateOf(false) }
     var showDecisionListsDialog by remember { mutableStateOf(false) }
@@ -561,6 +562,32 @@ fun SettingsScreen(
                 defaultAddTaskFileUri = uri
             },
             onDismiss = { showDefaultAddTaskFileDialog = false },
+        )
+    }
+
+    if (showTasksPluginOffDialog) {
+        AlertDialog(
+            onDismissRequest = { showTasksPluginOffDialog = false },
+            title = { Text(text = stringResource(R.string.settings_tasks_plugin_off_title)) },
+            text = {
+                Text(
+                    text = stringResource(R.string.settings_tasks_plugin_off_text),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showTasksPluginOffDialog = false }) {
+                    Text(text = stringResource(R.string.settings_tasks_plugin_off_keep))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        appSettingsRepository.setEnableTasksPluginSupport(false)
+                        showTasksPluginOffDialog = false
+                    },
+                ) { Text(text = stringResource(R.string.settings_tasks_plugin_off_confirm)) }
+            },
         )
     }
 
@@ -1304,9 +1331,12 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.settings_enable_tasks_plugin_support_subtitle),
                             checked = settings.enableTasksPluginSupport,
                             onCheckedChange = { enabled ->
-                                appSettingsRepository.setEnableTasksPluginSupport(enabled)
-
-                                if (!enabled) return@SettingsSwitchRow
+                                if (!enabled) {
+                                    // Much depends on it, so say what goes first.
+                                    showTasksPluginOffDialog = true
+                                    return@SettingsSwitchRow
+                                }
+                                appSettingsRepository.setEnableTasksPluginSupport(true)
                                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@SettingsSwitchRow
 
                                 val granted = ContextCompat.checkSelfPermission(
