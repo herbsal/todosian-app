@@ -513,7 +513,7 @@ fun HomeScreen(
                 showSearch = false
                 onOpenCategory(uri)
             },
-            onPreview = { preview = NotePreviewRequest(it) },
+            onPreview = { uri, todo -> preview = NotePreviewRequest(uri, todo) },
             onSearchInObsidian = { query ->
                 val folder = shownVault ?: fileRepository.getFolderUri()
                 if (folder != null) {
