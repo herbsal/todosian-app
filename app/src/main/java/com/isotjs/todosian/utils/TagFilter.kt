@@ -14,33 +14,51 @@ data class FilterTerm(val key: String, val label: String, val group: String?, va
  */
 object TagFilter {
     /**
-     * The chips for [texts], each with the keyword definitions of its folder: defined keywords in
-     * the order of the keyword note, then other tags A–Z. Only keywords used in a task are listed.
+     * The keywords to offer for [texts], each with the keyword definitions of its folder: defined
+     * keywords in the order of the keyword note, then other tags A–Z. Listed are the keywords used
+     * in a task and those of [definitions] that [keep] wants anyway, e.g. favorites.
+     *
+     * Several folders may define the same keyword or group: they become one, with the synonyms of
+     * all. Keywords of one group with the same label are told apart by their tag, "Child (tim)".
      */
-    fun termsFor(texts: List<Pair<String, TagDefinitions>>): List<FilterTerm> {
+    fun termsFor(
+        texts: List<Pair<String, TagDefinitions>>,
+        definitions: Collection<TagDefinitions> = emptyList(),
+        keep: (String) -> Boolean = { false },
+    ): List<FilterTerm> {
         val defined = LinkedHashMap<String, FilterTerm>()
         val others = sortedMapOf<String, FilterTerm>(String.CASE_INSENSITIVE_ORDER)
-        val definitionsInOrder = texts.map { it.second }.distinct()
+        val groupNames = mutableMapOf<String, String>()
         // Defined keywords first, in note order, so the chips look the same every time.
         val usedTags = texts.flatMap { (text, _) -> TagText.tagsIn(text) }.map { it.lowercase() }.toSet()
-        definitionsInOrder.forEach { definitions ->
-            definitions.groups.forEach { group ->
+        (texts.map { it.second } + definitions).distinct().forEach { note ->
+            note.groups.forEach { group ->
+                val groupName = group.name?.let { name -> groupNames.getOrPut(name.lowercase()) { name } }
                 group.terms.forEach { term ->
-                    if (term.tags.none { it.lowercase() in usedTags }) return@forEach
                     val key = term.primaryTag.lowercase()
-                    defined.getOrPut(key) { FilterTerm(key, term.label, group.name, term.tags) }
+                    if (term.tags.none { it.lowercase() in usedTags } && !keep(key)) return@forEach
+                    val known = defined[key]
+                    defined[key] = known?.copy(tags = (known.tags + term.tags).distinctBy { it.lowercase() })
+                        ?: FilterTerm(key, term.label, groupName, term.tags)
                 }
             }
         }
-        texts.forEach { (text, definitions) ->
+        texts.forEach { (text, note) ->
             TagText.tagsIn(text).forEach { tag ->
-                if (definitions.termFor(tag) != null) return@forEach
+                if (note.termFor(tag) != null) return@forEach
                 val key = tag.lowercase()
                 if (key in defined || defined.values.any { it.matches(listOf(tag)) }) return@forEach
                 others.getOrPut(key) { FilterTerm(key, tag.removePrefix("#"), null, listOf(tag)) }
             }
         }
-        return defined.values.toList() + others.values.toList()
+        val sameLabel = defined.values.groupingBy { it.group to it.label.lowercase() }.eachCount()
+        return defined.values.map { term ->
+            if (sameLabel.getValue(term.group to term.label.lowercase()) == 1) {
+                term
+            } else {
+                term.copy(label = "${term.label} (${term.tags.first().removePrefix("#").substringAfterLast('/')})")
+            }
+        } + others.values
     }
 
     /** Filter terms for [tags] as written in a saved view, with synonyms and groups from [definitions]. */

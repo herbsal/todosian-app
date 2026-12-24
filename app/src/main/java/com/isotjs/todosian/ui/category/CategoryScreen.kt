@@ -82,7 +82,17 @@ import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.NewTodoFilePosition
 import com.isotjs.todosian.data.settings.TodoGrouping
-import com.isotjs.todosian.ui.components.TagFilterBar
+import com.isotjs.todosian.data.VaultSync
+import com.isotjs.todosian.ui.components.FilterEmptyText
+import com.isotjs.todosian.ui.components.TaskFilterBar
+import com.isotjs.todosian.ui.components.rememberFilterBar
+import com.isotjs.todosian.ui.components.rememberSavedViews
+import com.isotjs.todosian.utils.FilterSelection
+import com.isotjs.todosian.utils.FilterTask
+import com.isotjs.todosian.utils.SavedViews
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.isotjs.todosian.ui.components.TagQuickPicker
 import com.isotjs.todosian.ui.components.AiCleanupButton
 import com.isotjs.todosian.ui.components.AiCleanupNotice
@@ -115,7 +125,6 @@ import androidx.compose.material3.SheetValue
 import com.isotjs.todosian.ui.components.TaskInputRecognizer
 import com.isotjs.todosian.ui.components.applyRecognizedDate
 import com.isotjs.todosian.ui.components.TaskTextField
-import com.isotjs.todosian.utils.TagFilter
 import com.isotjs.todosian.ui.components.TasksMetaEditor
 import com.isotjs.todosian.ui.components.TodoRow
 import com.isotjs.todosian.ui.components.TodoSortMenu
@@ -150,6 +159,8 @@ fun CategoryScreen(
     /** The text of a task to open for editing at once (tapped in the widget), with its line as a hint. */
     editTodoText: String? = null,
     editTodoLine: Int = -1,
+    /** The encoded [FilterSelection] of the tab the list was opened from. */
+    initialFilter: String = "",
 ) {
     val viewModel: CategoryViewModel = viewModel(
         factory = CategoryViewModelFactory(
@@ -865,17 +876,32 @@ fun CategoryScreen(
         modifier = modifier.fillMaxSize(),
     ) { padding ->
         val anyTodos = uiState.activeTodos.isNotEmpty() || uiState.completedTodos.isNotEmpty()
-        var tagFilterKeys by rememberSaveable { mutableStateOf("") }
-        val selectedTagKeys = remember(tagFilterKeys) { tagFilterKeys.split(TAG_FILTER_SEPARATOR).filter { it.isNotEmpty() }.toSet() }
-        val filterTerms = remember(uiState.activeTodos, uiState.completedTodos, uiState.tagDefinitions) {
-            TagFilter.termsFor((uiState.activeTodos + uiState.completedTodos).map { it.text to uiState.tagDefinitions })
+        var filter by rememberSaveable { mutableStateOf(initialFilter) }
+        val selection = remember(filter) { FilterSelection.decode(filter) }
+        // Where the list lies, for views limited to a folder.
+        val context = LocalContext.current
+        val noteInfo by produceState<Pair<Uri, String>?>(null, categoryUri) {
+            value = withContext(Dispatchers.IO) { runCatching { VaultSync.get(context).noteInfo(categoryUri) }.getOrNull() }
         }
-        val selectedTerms = remember(filterTerms, selectedTagKeys) { filterTerms.filter { it.key in selectedTagKeys } }
-        val filteredActiveTodos = remember(uiState.activeTodos, selectedTerms) {
-            uiState.activeTodos.filter { TagFilter.matches(it.text, selectedTerms) }
+        val listVault = noteInfo?.first?.toString()
+        val listPath = noteInfo?.second
+        val (allViews, reloadViews) = rememberSavedViews(fileRepository, categoryUri)
+        // The views of the list's vault, and the one chosen in the tab before if another vault defines it.
+        val shownViews = remember(allViews, listVault, selection.viewKey) {
+            val own = SavedViews.forVault(allViews, listVault)
+            val chosen = SavedViews.forVault(allViews, shownVault = null).filter { FilterSelection.viewKeyOf(it) == selection.viewKey }
+            own + chosen.filter { view -> own.none { FilterSelection.viewKeyOf(it) == selection.viewKey } }
         }
-        val filteredCompletedTodos = remember(uiState.completedTodos, selectedTerms) {
-            uiState.completedTodos.filter { TagFilter.matches(it.text, selectedTerms) }
+        val filterTasks = remember(uiState.activeTodos, uiState.completedTodos, uiState.tagDefinitions, listVault, listPath) {
+            (uiState.activeTodos + uiState.completedTodos).map { FilterTask(it.text, uiState.tagDefinitions, listVault, listPath) }
+        }
+        val listDefinitions = remember(uiState.tagDefinitions) { listOf(uiState.tagDefinitions) }
+        val filterBar = rememberFilterBar(filterTasks, listDefinitions, shownViews, settings.filterBar, selection)
+        val filteredActiveTodos = remember(uiState.activeTodos, filterBar.filter, listVault, listPath) {
+            uiState.activeTodos.filter { filterBar.filter.matches(it.text, listVault, listPath) }
+        }
+        val filteredCompletedTodos = remember(uiState.completedTodos, filterBar.filter, listVault, listPath) {
+            uiState.completedTodos.filter { filterBar.filter.matches(it.text, listVault, listPath) }
         }
         TodosianPullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
@@ -921,167 +947,159 @@ fun CategoryScreen(
                     )
                 }
 
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    if (filterTerms.isNotEmpty()) {
-                        item(key = "tag_filter") {
-                            TagFilterBar(
-                                terms = filterTerms,
-                                selectedKeys = selectedTagKeys,
-                                onToggle = { term ->
-                                    val keys = if (term.key in selectedTagKeys) selectedTagKeys - term.key else selectedTagKeys + term.key
-                                    tagFilterKeys = keys.joinToString(TAG_FILTER_SEPARATOR)
-                                },
-                                onClear = { tagFilterKeys = "" },
-                            )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TaskFilterBar(
+                        model = filterBar,
+                        tasks = filterTasks,
+                        selection = selection,
+                        onSelectionChange = { filter = it.encode() },
+                        fileRepository = fileRepository,
+                        views = shownViews,
+                        shownVault = listVault,
+                        onViewSaved = reloadViews,
+                    )
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        if (filterBar.filter.isActive && sortedAllTodos.isEmpty()) {
+                            item(key = "tag_filter_empty") { FilterEmptyText() }
                         }
-                    }
-                    if (selectedTerms.isNotEmpty() && sortedAllTodos.isEmpty()) {
-                        item(key = "tag_filter_empty") {
-                            Text(
-                                text = stringResource(R.string.tag_filter_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 16.dp),
-                            )
-                        }
-                    }
-                    if (settings.todoGrouping == TodoGrouping.FILE_ORDER) {
-                        itemsIndexed(
-                            items = sortedAllTodos,
-                            key = { _, todo -> todo.id },
-                        ) { index, todo ->
-                            TodoRow(
-                                todo = todo,
-                                enableTasksPluginSupport = settings.enableTasksPluginSupport,
-                                useEmojisInUi = settings.tasksPluginUseEmojisInUi,
-                                showSubtaskButton = settings.enableSubtasks,
-                                tagDefinitions = uiState.tagDefinitions,
-                                tagDisplay = tagDisplay,
-                                shape = groupedRowShape(index, sortedAllTodos.size),
-                                showDivider = index > 0,
-                                onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
-                                onEdit = { openEdit(todo) },
-                                onShowNote = { previewTodo = todo },
-                                onAddSubtask = {
-                                    sheetMode = TodoSheetMode.AddSubtask
-                                    sheetParentTodo = todo
-                                    sheetText = ""
-                                    sheetMeta = if (settings.enableTasksPluginSupport) {
-                                        MarkdownParser.TasksMeta(createdDate = LocalDate.now().toString())
-                                    } else {
-                                        MarkdownParser.TasksMeta()
-                                    }
-                                },
-                                onRequestDelete = {
-                                    deleteTodoTarget = todo
-                                    deleteTodoHasSubtasks = MarkdownParser.hasSubtasks(uiState.lines, todo.lineIndex)
-                                },
-                                onRequestMove = { moveTodoTarget = todo },
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = tween(durationMillis = 180),
-                                    placementSpec = spring(
-                                        stiffness = Spring.StiffnessMediumLow,
+                        if (settings.todoGrouping == TodoGrouping.FILE_ORDER) {
+                            itemsIndexed(
+                                items = sortedAllTodos,
+                                key = { _, todo -> todo.id },
+                            ) { index, todo ->
+                                TodoRow(
+                                    todo = todo,
+                                    enableTasksPluginSupport = settings.enableTasksPluginSupport,
+                                    useEmojisInUi = settings.tasksPluginUseEmojisInUi,
+                                    showSubtaskButton = settings.enableSubtasks,
+                                    tagDefinitions = uiState.tagDefinitions,
+                                    tagDisplay = tagDisplay,
+                                    shape = groupedRowShape(index, sortedAllTodos.size),
+                                    showDivider = index > 0,
+                                    onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
+                                    onEdit = { openEdit(todo) },
+                                    onShowNote = { previewTodo = todo },
+                                    onAddSubtask = {
+                                        sheetMode = TodoSheetMode.AddSubtask
+                                        sheetParentTodo = todo
+                                        sheetText = ""
+                                        sheetMeta = if (settings.enableTasksPluginSupport) {
+                                            MarkdownParser.TasksMeta(createdDate = LocalDate.now().toString())
+                                        } else {
+                                            MarkdownParser.TasksMeta()
+                                        }
+                                    },
+                                    onRequestDelete = {
+                                        deleteTodoTarget = todo
+                                        deleteTodoHasSubtasks = MarkdownParser.hasSubtasks(uiState.lines, todo.lineIndex)
+                                    },
+                                    onRequestMove = { moveTodoTarget = todo },
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = tween(durationMillis = 180),
+                                        placementSpec = spring(
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                        fadeOutSpec = tween(durationMillis = 160),
                                     ),
-                                    fadeOutSpec = tween(durationMillis = 160),
-                                ),
-                            )
+                                )
+                            }
+                            item { Spacer(modifier = Modifier.height(12.dp)) }
+                            item { Spacer(modifier = Modifier.height(96.dp)) }
+                            return@LazyColumn
                         }
-                        item { Spacer(modifier = Modifier.height(12.dp)) }
+
+                        if (sortedActiveTodos.isNotEmpty()) {
+                            item { TodosianSectionHeader(text = stringResource(R.string.category_section_count, stringResource(R.string.category_active), sortedActiveTodos.size)) }
+                            itemsIndexed(
+                                items = sortedActiveTodos,
+                                key = { _, todo -> todo.id },
+                            ) { index, todo ->
+                                TodoRow(
+                                    todo = todo,
+                                    enableTasksPluginSupport = settings.enableTasksPluginSupport,
+                                    useEmojisInUi = settings.tasksPluginUseEmojisInUi,
+                                    showSubtaskButton = settings.enableSubtasks,
+                                    tagDefinitions = uiState.tagDefinitions,
+                                    tagDisplay = tagDisplay,
+                                    shape = groupedRowShape(index, sortedActiveTodos.size),
+                                    showDivider = index > 0,
+                                    onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
+                                    onEdit = { openEdit(todo) },
+                                    onShowNote = { previewTodo = todo },
+                                    onAddSubtask = {
+                                        sheetMode = TodoSheetMode.AddSubtask
+                                        sheetParentTodo = todo
+                                        sheetText = ""
+                                        sheetMeta = if (settings.enableTasksPluginSupport) {
+                                            MarkdownParser.TasksMeta(createdDate = LocalDate.now().toString())
+                                        } else {
+                                            MarkdownParser.TasksMeta()
+                                        }
+                                    },
+                                    onRequestDelete = {
+                                        deleteTodoTarget = todo
+                                        deleteTodoHasSubtasks = MarkdownParser.hasSubtasks(uiState.lines, todo.lineIndex)
+                                    },
+                                    onRequestMove = { moveTodoTarget = todo },
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = tween(durationMillis = 180),
+                                        placementSpec = spring(
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                        fadeOutSpec = tween(durationMillis = 160),
+                                    ),
+                                )
+                            }
+                            item { Spacer(modifier = Modifier.height(12.dp)) }
+                        }
+
+                        if (sortedCompletedTodos.isNotEmpty()) {
+                            item { TodosianSectionHeader(text = stringResource(R.string.category_section_count, stringResource(R.string.category_completed), sortedCompletedTodos.size)) }
+                            itemsIndexed(
+                                items = sortedCompletedTodos,
+                                key = { _, todo -> todo.id },
+                            ) { index, todo ->
+                                TodoRow(
+                                    todo = todo,
+                                    enableTasksPluginSupport = settings.enableTasksPluginSupport,
+                                    useEmojisInUi = settings.tasksPluginUseEmojisInUi,
+                                    showSubtaskButton = settings.enableSubtasks,
+                                    tagDefinitions = uiState.tagDefinitions,
+                                    tagDisplay = tagDisplay,
+                                    shape = groupedRowShape(index, sortedCompletedTodos.size),
+                                    showDivider = index > 0,
+                                    onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
+                                    onEdit = { openEdit(todo) },
+                                    onShowNote = { previewTodo = todo },
+                                    onAddSubtask = {
+                                        sheetMode = TodoSheetMode.AddSubtask
+                                        sheetParentTodo = todo
+                                        sheetText = ""
+                                        sheetMeta = if (settings.enableTasksPluginSupport) {
+                                            MarkdownParser.TasksMeta(createdDate = LocalDate.now().toString())
+                                        } else {
+                                            MarkdownParser.TasksMeta()
+                                        }
+                                    },
+                                    onRequestDelete = {
+                                        deleteTodoTarget = todo
+                                        deleteTodoHasSubtasks = MarkdownParser.hasSubtasks(uiState.lines, todo.lineIndex)
+                                    },
+                                    onRequestMove = { moveTodoTarget = todo },
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = tween(durationMillis = 180),
+                                        placementSpec = spring(
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                        fadeOutSpec = tween(durationMillis = 160),
+                                    ),
+                                )
+                            }
+                            item { Spacer(modifier = Modifier.height(12.dp)) }
+                        }
+
                         item { Spacer(modifier = Modifier.height(96.dp)) }
-                        return@LazyColumn
                     }
-
-                    if (sortedActiveTodos.isNotEmpty()) {
-                        item { TodosianSectionHeader(text = stringResource(R.string.category_section_count, stringResource(R.string.category_active), sortedActiveTodos.size)) }
-                        itemsIndexed(
-                            items = sortedActiveTodos,
-                            key = { _, todo -> todo.id },
-                        ) { index, todo ->
-                            TodoRow(
-                                todo = todo,
-                                enableTasksPluginSupport = settings.enableTasksPluginSupport,
-                                useEmojisInUi = settings.tasksPluginUseEmojisInUi,
-                                showSubtaskButton = settings.enableSubtasks,
-                                tagDefinitions = uiState.tagDefinitions,
-                                tagDisplay = tagDisplay,
-                                shape = groupedRowShape(index, sortedActiveTodos.size),
-                                showDivider = index > 0,
-                                onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
-                                onEdit = { openEdit(todo) },
-                                onShowNote = { previewTodo = todo },
-                                onAddSubtask = {
-                                    sheetMode = TodoSheetMode.AddSubtask
-                                    sheetParentTodo = todo
-                                    sheetText = ""
-                                    sheetMeta = if (settings.enableTasksPluginSupport) {
-                                        MarkdownParser.TasksMeta(createdDate = LocalDate.now().toString())
-                                    } else {
-                                        MarkdownParser.TasksMeta()
-                                    }
-                                },
-                                onRequestDelete = {
-                                    deleteTodoTarget = todo
-                                    deleteTodoHasSubtasks = MarkdownParser.hasSubtasks(uiState.lines, todo.lineIndex)
-                                },
-                                onRequestMove = { moveTodoTarget = todo },
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = tween(durationMillis = 180),
-                                    placementSpec = spring(
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                    fadeOutSpec = tween(durationMillis = 160),
-                                ),
-                            )
-                        }
-                        item { Spacer(modifier = Modifier.height(12.dp)) }
-                    }
-
-                    if (sortedCompletedTodos.isNotEmpty()) {
-                        item { TodosianSectionHeader(text = stringResource(R.string.category_section_count, stringResource(R.string.category_completed), sortedCompletedTodos.size)) }
-                        itemsIndexed(
-                            items = sortedCompletedTodos,
-                            key = { _, todo -> todo.id },
-                        ) { index, todo ->
-                            TodoRow(
-                                todo = todo,
-                                enableTasksPluginSupport = settings.enableTasksPluginSupport,
-                                useEmojisInUi = settings.tasksPluginUseEmojisInUi,
-                                showSubtaskButton = settings.enableSubtasks,
-                                tagDefinitions = uiState.tagDefinitions,
-                                tagDisplay = tagDisplay,
-                                shape = groupedRowShape(index, sortedCompletedTodos.size),
-                                showDivider = index > 0,
-                                onToggle = { viewModel.toggleTodo(todo, settings.enableTasksPluginSupport) },
-                                onEdit = { openEdit(todo) },
-                                onShowNote = { previewTodo = todo },
-                                onAddSubtask = {
-                                    sheetMode = TodoSheetMode.AddSubtask
-                                    sheetParentTodo = todo
-                                    sheetText = ""
-                                    sheetMeta = if (settings.enableTasksPluginSupport) {
-                                        MarkdownParser.TasksMeta(createdDate = LocalDate.now().toString())
-                                    } else {
-                                        MarkdownParser.TasksMeta()
-                                    }
-                                },
-                                onRequestDelete = {
-                                    deleteTodoTarget = todo
-                                    deleteTodoHasSubtasks = MarkdownParser.hasSubtasks(uiState.lines, todo.lineIndex)
-                                },
-                                onRequestMove = { moveTodoTarget = todo },
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = tween(durationMillis = 180),
-                                    placementSpec = spring(
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                    fadeOutSpec = tween(durationMillis = 160),
-                                ),
-                            )
-                        }
-                        item { Spacer(modifier = Modifier.height(12.dp)) }
-                    }
-
-                    item { Spacer(modifier = Modifier.height(96.dp)) }
                 }
             }
         }
@@ -1101,6 +1119,3 @@ private class CategoryViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
-
-private const val TAG_FILTER_SEPARATOR = "\u001F"
-

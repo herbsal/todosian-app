@@ -157,6 +157,9 @@ fun TodosianApp(
                 onOpenCategory = { uri ->
                     navController.navigate(Routes.category(uri))
                 },
+                onOpenFilteredCategory = { uri, filter ->
+                    navController.navigate(Routes.category(uri, filter = filter))
+                },
                 onOpenSettings = {
                     navController.navigate(Routes.Settings)
                 },
@@ -210,6 +213,11 @@ fun TodosianApp(
                     nullable = true
                     defaultValue = null
                 },
+                navArgument(Routes.ARG_FILTER) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
                 navArgument(Routes.ARG_EDIT_LINE) {
                     type = NavType.IntType
                     defaultValue = -1
@@ -227,6 +235,7 @@ fun TodosianApp(
                 initialAddText = backStackEntry.arguments?.getString(Routes.ARG_TEXT).orEmpty(),
                 editTodoText = backStackEntry.arguments?.getString(Routes.ARG_EDIT_TEXT),
                 editTodoLine = backStackEntry.arguments?.getInt(Routes.ARG_EDIT_LINE) ?: -1,
+                initialFilter = backStackEntry.arguments?.getString(Routes.ARG_FILTER).orEmpty(),
                 onBack = {
                     navController.previousBackStackEntry?.savedStateHandle?.set(
                         KEY_REFRESH_HOME,
@@ -311,8 +320,9 @@ object Routes {
     const val ARG_CATEGORY_ADD = "add"
     const val ARG_EDIT_TEXT = "edit"
     const val ARG_EDIT_LINE = "line"
+    const val ARG_FILTER = "filter"
     const val Category = "category/{$ARG_CATEGORY_URI}?$ARG_CATEGORY_ADD={$ARG_CATEGORY_ADD}&$ARG_TEXT={$ARG_TEXT}" +
-        "&$ARG_EDIT_TEXT={$ARG_EDIT_TEXT}&$ARG_EDIT_LINE={$ARG_EDIT_LINE}"
+        "&$ARG_EDIT_TEXT={$ARG_EDIT_TEXT}&$ARG_EDIT_LINE={$ARG_EDIT_LINE}&$ARG_FILTER={$ARG_FILTER}"
 
     fun addTask(text: String? = null): String =
         if (text == null) "add_task" else "add_task?$ARG_TEXT=${Uri.encode(text)}"
@@ -324,8 +334,16 @@ object Routes {
     fun savedView(folder: String, name: String): String =
         "view?$ARG_VIEW_FOLDER=${Uri.encode(folder)}&$ARG_VIEW_NAME=${Uri.encode(name)}"
 
-    fun category(uri: Uri, addTodo: Boolean = false, text: String? = null, editText: String? = null, editLine: Int = -1): String =
+    fun category(
+        uri: Uri,
+        addTodo: Boolean = false,
+        text: String? = null,
+        editText: String? = null,
+        editLine: Int = -1,
+        filter: String = "",
+    ): String =
         "category/${Uri.encode(uri.toString())}?$ARG_CATEGORY_ADD=$addTodo" +
             (text?.let { "&$ARG_TEXT=${Uri.encode(it)}" } ?: "") +
-            (editText?.let { "&$ARG_EDIT_TEXT=${Uri.encode(it)}&$ARG_EDIT_LINE=$editLine" } ?: "")
+            (editText?.let { "&$ARG_EDIT_TEXT=${Uri.encode(it)}&$ARG_EDIT_LINE=$editLine" } ?: "") +
+            (if (filter.isEmpty()) "" else "&$ARG_FILTER=${Uri.encode(filter)}")
 }
