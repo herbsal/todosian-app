@@ -625,6 +625,7 @@
     <string name="settings_merged_restored">Wiederhergestellt</string>
     <string name="settings_merged_restore_failed">Wiederherstellen hat nicht geklappt</string>
     <string name="preview_show_note">Notiz anzeigen</string>
+    <string name="preview_show_in_note">In der Notiz zeigen</string>
     <string name="preview_open_in_obsidian">Obsidian</string>
     <string name="preview_unreadable">Diese Notiz konnte nicht gelesen werden.</string>
     <string name="preview_obsidian_missing">Obsidian ist nicht installiert.</string>

@@ -9,6 +9,9 @@ import com.isotjs.todosian.data.folderNameOf
 
 /** Opens notes and searches in the Obsidian app through its `obsidian://` links. */
 object ObsidianLinks {
+    /** The note at [anchor] (see [ObsidianMarkdown.anchorOf]); [relPath] then has no ".md" at its end. */
+    fun openNoteAtUri(vault: String, relPath: String, anchor: String): Uri = openNoteUri(vault, "$relPath#$anchor")
+
     fun openNoteUri(vault: String, relPath: String): Uri =
         Uri.Builder().scheme("obsidian").authority("open")
             .appendQueryParameter("vault", vault)
