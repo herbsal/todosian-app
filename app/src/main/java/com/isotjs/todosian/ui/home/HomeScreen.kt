@@ -513,7 +513,7 @@ fun HomeScreen(
                 showSearch = false
                 onOpenCategory(uri)
             },
-            onPreview = { preview = NotePreviewRequest(it) },
+            onPreview = { uri, todo -> preview = NotePreviewRequest(uri, todo) },
             onSearchInObsidian = { query ->
                 val folder = shownVault ?: fileRepository.getFolderUri()
                 if (folder != null) {
@@ -861,6 +861,7 @@ fun HomeScreen(
                             tagDisplay = tagDisplay,
                             onOpenCategory = onOpenCategory,
                             onToggleTodo = { category, todo -> viewModel.toggleTodo(category.uri, todo) },
+                            onShowNote = { preview = NotePreviewRequest(it.listUri, it.todo) },
                         )
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
@@ -908,6 +909,7 @@ fun HomeScreen(
                                     },
                                     onOpenCategory = onOpenCategory,
                                     onToggleTodo = { category, todo -> viewModel.toggleTodo(category.uri, todo) },
+                                    onShowNote = { preview = NotePreviewRequest(it.listUri, it.todo) },
                                     header = {},
                                 )
                             } else LazyVerticalGrid(
