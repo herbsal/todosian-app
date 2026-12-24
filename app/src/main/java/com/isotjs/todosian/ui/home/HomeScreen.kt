@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.core.net.toUri
 
 import androidx.compose.foundation.lazy.items
-import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.size
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
@@ -50,10 +49,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -95,6 +90,10 @@ import androidx.lifecycle.Lifecycle
 import com.isotjs.todosian.BuildConfig
 import com.isotjs.todosian.AddTaskRequest
 import com.isotjs.todosian.R
+import com.isotjs.todosian.ui.components.TaskFilterBar
+import com.isotjs.todosian.ui.components.rememberFilterBar
+import com.isotjs.todosian.ui.components.rememberSavedViews
+import com.isotjs.todosian.utils.FilterSelection
 import com.isotjs.todosian.utils.SavedViews
 import java.time.LocalDate
 import com.isotjs.todosian.utils.QuickListPattern
@@ -157,6 +156,8 @@ fun HomeScreen(
     appSettingsRepository: AppSettingsRepository,
     preferencesManager: PreferencesManager,
     onOpenCategory: (android.net.Uri) -> Unit,
+    /** Opens a list with the encoded [FilterSelection] of the tab it is opened from. */
+    onOpenFilteredCategory: (android.net.Uri, String) -> Unit,
     onOpenSettings: () -> Unit,
     refreshSignal: Long,
     onRequireOnboarding: () -> Unit,
@@ -170,10 +171,7 @@ fun HomeScreen(
     val syncProgress by VaultSync.progress.collectAsStateWithLifecycle()
     val conflicts by VaultSync.conflicts.collectAsStateWithLifecycle()
     // Saved views from the views notes; read again whenever the home data refreshes.
-    val savedViews by produceState(fileRepository.cachedSavedViews() ?: emptyList(), uiState, refreshSignal) {
-        val read = fileRepository.getSavedViews()
-        if (read != value) value = read
-    }
+    val (savedViews, reloadViews) = rememberSavedViews(fileRepository, uiState to refreshSignal)
 
     var showChangelogSheet by remember { mutableStateOf(false) }
 
@@ -226,8 +224,10 @@ fun HomeScreen(
             },
         )
     }
-    // Saved view chosen with the chips of the lists and calendar tabs; it filters both in place.
-    var viewKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // Each tab keeps its own filter while the user moves between them (encoded FilterSelection).
+    var focusFilter by rememberSaveable { mutableStateOf("") }
+    var listsFilter by rememberSaveable { mutableStateOf("") }
+    var calendarFilter by rememberSaveable { mutableStateOf("") }
     // Decisions are written as dates, so the tab needs the support for them.
     val decisionsShown = settings.showDecisions && settings.enableTasksPluginSupport
     var decisionRound by rememberSaveable { mutableStateOf(DecisionRound()) }
@@ -249,7 +249,6 @@ fun HomeScreen(
     val shownVault = selectedVault?.takeIf { selected -> vaults.any { it.uri == selected } }
     // The chips show the views of the shown vault; with all vaults, views of the same name are one chip.
     val shownViews = remember(savedViews, shownVault) { SavedViews.forVault(savedViews, shownVault?.toString()) }
-    val activeView = shownViews.firstOrNull { viewKeyOf(it) == viewKey }
     val visibleCategories = remember(uiState.categories, shownVault) {
         uiState.categories.filter { shownVault == null || it.vault == null || it.vault == shownVault }
     }
@@ -631,6 +630,8 @@ fun HomeScreen(
                             if (group != null) appSettingsRepository.setTodoSortGroup(group)
                             appSettingsRepository.setTodoSort(sort)
                         },
+                        hideDoneLists = settings.hideDoneLists.takeIf { shownTab == HomeTab.LISTS },
+                        onHideDoneListsChange = appSettingsRepository::setHideDoneLists,
                     )
                     IconButton(onClick = { showSearch = true }) {
                         Icon(imageVector = Icons.Filled.Search, contentDescription = stringResource(R.string.cd_search))
@@ -745,6 +746,8 @@ fun HomeScreen(
                 appSettingsRepository = appSettingsRepository,
                 onBack = {},
                 embedded = true,
+                filter = focusFilter,
+                onFilterChange = { focusFilter = it },
                 modifier = Modifier.weight(1f),
             )
             return@Column
@@ -852,38 +855,36 @@ fun HomeScreen(
 
                     HomeContentState.DATA -> if (shownTab == HomeTab.CALENDAR) {
                         CalendarTab(
-                            savedViews = shownViews,
-                            viewKey = viewKey,
-                            onSelectView = { viewKey = it },
+                            fileRepository = fileRepository,
+                            views = shownViews,
+                            shownVault = shownVault?.toString(),
+                            selection = remember(calendarFilter) { FilterSelection.decode(calendarFilter) },
+                            onSelectionChange = { calendarFilter = it.encode() },
+                            onViewSaved = reloadViews,
                             categories = categories,
                             settings = settings,
                             tagDefinitions = tagDefinitionsByList,
                             tagDisplay = tagDisplay,
-                            onOpenCategory = onOpenCategory,
+                            onOpenCategory = { onOpenFilteredCategory(it, calendarFilter) },
                             onToggleTodo = { category, todo -> viewModel.toggleTodo(category.uri, todo) },
                             onShowNote = { preview = NotePreviewRequest(it.listUri, it.todo) },
                         )
                     } else {
+                        val selection = remember(listsFilter) { FilterSelection.decode(listsFilter) }
+                        val filterTasks = remember(listedCategories, tagDefinitionsByList) {
+                            listFilterTasks(listedCategories, tagDefinitionsByList)
+                        }
+                        val filterBar = rememberFilterBar(filterTasks, tagDefinitionsByList.values, shownViews, settings.filterBar, selection)
                         Column(modifier = Modifier.fillMaxSize()) {
-
-                            SavedViewChips(
+                            TaskFilterBar(
+                                model = filterBar,
+                                tasks = filterTasks,
+                                selection = selection,
+                                onSelectionChange = { listsFilter = it.encode() },
+                                fileRepository = fileRepository,
                                 views = shownViews,
-                                selectedKey = viewKey,
-                                onSelect = { viewKey = it },
-                                leading = {
-                                    FilterChip(
-                                        selected = settings.hideDoneLists,
-                                        onClick = { appSettingsRepository.setHideDoneLists(!settings.hideDoneLists) },
-                                        label = { Text(text = stringResource(R.string.home_hide_done_lists)) },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = if (settings.hideDoneLists) Icons.Filled.Check else Icons.Filled.DoneAll,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(FilterChipDefaults.IconSize),
-                                            )
-                                        },
-                                    )
-                                },
+                                shownVault = shownVault?.toString(),
+                                onViewSaved = reloadViews,
                             )
                             Spacer(modifier = Modifier.height(12.dp))
 
@@ -894,10 +895,10 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
 
-                            // Tiles cannot show a filter, so a chosen view shows the lists with their tasks.
-                            if (settings.homeLayout == HomeLayout.TASKS || activeView != null) {
+                            // Tiles cannot show a filter, so a filter shows the lists with their tasks.
+                            if (settings.homeLayout == HomeLayout.TASKS || filterBar.filter.isActive) {
                                 HomeTaskSections(
-                                    filter = activeView,
+                                    filter = filterBar.filter.takeIf { it.isActive },
                                     categories = listedCategories,
                                     settings = settings,
                                     tagDefinitions = tagDefinitionsByList,
@@ -907,7 +908,7 @@ fun HomeScreen(
                                         val collapsed = settings.homeCollapsed
                                         appSettingsRepository.setHomeCollapsed(if (key in collapsed) collapsed - key else collapsed + key)
                                     },
-                                    onOpenCategory = onOpenCategory,
+                                    onOpenCategory = { onOpenFilteredCategory(it, listsFilter) },
                                     onToggleTodo = { category, todo -> viewModel.toggleTodo(category.uri, todo) },
                                     onShowNote = { preview = NotePreviewRequest(it.listUri, it.todo) },
                                     header = {},

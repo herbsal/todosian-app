@@ -70,6 +70,9 @@ interface AppSettingsRepository {
     /** How keyword tags appear in task rows (encoded [com.isotjs.todosian.utils.TagDisplaySettings]). */
     fun setTagDisplay(encoded: String) {}
 
+    /** Favorites and order of the filter bar (encoded [com.isotjs.todosian.utils.FilterBarSettings]). */
+    fun setFilterBar(encoded: String) {}
+
     fun setTagRecognition(enabled: Boolean) {}
 
     fun setTagRecognitionRemoveWords(enabled: Boolean) {}
@@ -242,6 +245,10 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putString(KEY_TAG_DISPLAY, encoded) }
     }
 
+    override fun setFilterBar(encoded: String) {
+        prefs.edit { putString(KEY_FILTER_BAR, encoded) }
+    }
+
     override fun setTagRecognition(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_TAG_RECOGNITION, enabled) }
     }
@@ -363,6 +370,7 @@ class SharedPrefsAppSettingsRepository(
             } ?: ConflictMode.SUGGEST,
             profileRemindersEnabled = prefs.getBoolean(KEY_PROFILE_REMINDERS, true),
             tagDisplay = prefs.getString(KEY_TAG_DISPLAY, null).orEmpty(),
+            filterBar = prefs.getString(KEY_FILTER_BAR, null).orEmpty(),
             tagRecognition = prefs.getBoolean(KEY_TAG_RECOGNITION, true),
             tagRecognitionRemoveWords = prefs.getBoolean(KEY_TAG_RECOGNITION_REMOVE, true),
             aiCleanupEnabled = prefs.getBoolean(KEY_AI_CLEANUP, true),
@@ -429,6 +437,7 @@ class SharedPrefsAppSettingsRepository(
 
         private const val KEY_PROFILE_REMINDERS = "profile_reminders_enabled"
         private const val KEY_TAG_DISPLAY = "tag_display"
+        private const val KEY_FILTER_BAR = "filter_bar"
         private const val KEY_TAG_RECOGNITION = "tag_recognition"
         private const val KEY_TAG_RECOGNITION_REMOVE = "tag_recognition_remove_words"
         private const val KEY_AI_CLEANUP = "ai_cleanup"

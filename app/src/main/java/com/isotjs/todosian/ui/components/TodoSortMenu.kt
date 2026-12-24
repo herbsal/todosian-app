@@ -30,6 +30,9 @@ fun TodoSortMenu(
     sortGroup: String,
     groupNames: List<String>,
     onSelect: (TodoSort, String?) -> Unit,
+    /** Whether lists with all tasks done are left out; null where there are no lists to leave out. */
+    hideDoneLists: Boolean? = null,
+    onHideDoneListsChange: (Boolean) -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -75,6 +78,17 @@ fun TodoSortMenu(
                         },
                     )
                 }
+            }
+            if (hideDoneLists != null) {
+                HorizontalDivider()
+                SortMenuItem(
+                    label = stringResource(R.string.home_hide_done_lists),
+                    selected = hideDoneLists,
+                    onClick = {
+                        expanded = false
+                        onHideDoneListsChange(!hideDoneLists)
+                    },
+                )
             }
         }
     }
