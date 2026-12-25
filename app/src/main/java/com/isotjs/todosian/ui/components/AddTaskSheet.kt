@@ -48,6 +48,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.res.stringResource
@@ -388,7 +389,15 @@ fun AddTaskSheet(
                 },
                 maxLines = TaskTextField.MAX_LINES,
                 keyboardOptions = TaskTextField.keyboardOptions,
-                label = { Text(text = stringResource(if (quickCapture) R.string.quick_add_hint else R.string.category_add_todo_hint)) },
+                // A placeholder, not a label: it stays while the field is empty, also with the cursor in it,
+                // and its grey italics show that it is only help and not text of the task.
+                placeholder = {
+                    Text(
+                        text = stringResource(if (quickCapture) R.string.quick_add_hint else R.string.category_add_todo_hint),
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    )
+                },
                 trailingIcon = { EdgeFieldTrailingSpace() },
                 modifier = Modifier
                     .fillMaxWidth()
