@@ -834,7 +834,8 @@
     <string name="reminder_warning_hide">Vorerst ausblenden</string>
     <string name="home_tab_decide">Entscheiden</string>
     <string name="decision_title">Braucht eine Entscheidung</string>
-    <string name="decision_progress">%1$d von %2$d</string>
+    <string name="decision_progress">%1$d von %2$d in dieser Runde</string>
+    <string name="decision_open_count">%1$d offen</string>
     <string name="decision_this_week">Diese Woche</string>
     <string name="decision_pick_date">Datum wählen</string>
     <string name="decision_someday">Irgendwann</string>

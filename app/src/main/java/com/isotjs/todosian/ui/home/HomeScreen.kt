@@ -232,7 +232,6 @@ fun HomeScreen(
     var calendarFilter by rememberSaveable { mutableStateOf("") }
     // Decisions are written as dates, so the tab needs the support for them.
     val decisionsShown = settings.showDecisions && settings.enableTasksPluginSupport
-    var decisionRound by rememberSaveable { mutableStateOf(DecisionRound()) }
     val shownTab = when {
         tab == HomeTab.FOCUS && !settings.showDailyFocus -> HomeTab.LISTS
         tab == HomeTab.DECIDE && !decisionsShown -> HomeTab.LISTS
@@ -249,6 +248,8 @@ fun HomeScreen(
     val vaultSettings = VaultSettings.get(androidx.compose.ui.platform.LocalContext.current)
     val selectedVault by vaultSettings.selected.collectAsState()
     val shownVault = selectedVault?.takeIf { selected -> vaults.any { it.uri == selected } }
+    // Another vault has other tasks: a new round.
+    var decisionRound by rememberSaveable(shownVault?.toString()) { mutableStateOf(DecisionRound()) }
     // The chips show the views of the shown vault; with all vaults, views of the same name are one chip.
     val shownViews = remember(savedViews, shownVault) { SavedViews.forVault(savedViews, shownVault?.toString()) }
     val visibleCategories = remember(uiState.categories, shownVault) {

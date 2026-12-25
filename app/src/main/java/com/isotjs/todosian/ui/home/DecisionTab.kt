@@ -85,7 +85,16 @@ data class DecisionRound(
     /** Skipped tasks (see [DecisionItem.key]); they come again in the next round. */
     val skipped: Set<String> = emptySet(),
 ) : java.io.Serializable {
-    val shown: Int get() = decided + skipped.size
+    /** Tasks of this round already seen; [waiting] are the keys of all tasks that wait. */
+    private fun shown(waiting: Set<String>): Int = decided + skipped.count { it in waiting }
+
+    fun isOver(waiting: Set<String>): Boolean = shown(waiting) >= DecisionTasks.ROUND_SIZE || skipped.containsAll(waiting)
+
+    /** How many tasks this round has: [DecisionTasks.ROUND_SIZE], or fewer when fewer wait. */
+    fun size(waiting: Set<String>): Int = minOf(DecisionTasks.ROUND_SIZE, decided + waiting.size)
+
+    /** The number of the task being asked about, from 1 to [size]. */
+    fun position(waiting: Set<String>): Int = (shown(waiting) + 1).coerceAtMost(size(waiting))
 }
 
 /**
@@ -106,7 +115,8 @@ fun DecisionTab(
     onShowNote: (DecisionItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val next = if (round.shown >= DecisionTasks.ROUND_SIZE) null else items.firstOrNull { it.key !in round.skipped }
+    val waiting = remember(items) { items.mapTo(HashSet()) { it.key } }
+    val next = if (round.isOver(waiting)) null else items.firstOrNull { it.key !in round.skipped }
     AnimatedContent(
         targetState = next,
         contentKey = { it?.key },
@@ -123,11 +133,11 @@ fun DecisionTab(
                 onContinue = { onRoundChange(DecisionRound()) },
             )
         } else {
-            val total = minOf(DecisionTasks.ROUND_SIZE, round.decided + items.size)
             DecisionPage(
                 item = item,
                 current = item.key == next?.key,
-                progress = stringResource(R.string.decision_progress, (round.shown + 1).coerceAtMost(total), total),
+                progress = stringResource(R.string.decision_progress, round.position(waiting), round.size(waiting)),
+                open = items.size,
                 settings = settings,
                 definitions = tagDefinitionsOf(item.category) ?: TagDefinitions.EMPTY,
                 tagDisplay = tagDisplay,
@@ -149,6 +159,8 @@ private fun DecisionPage(
     /** False while the page slides out: its buttons no longer count. */
     current: Boolean,
     progress: String,
+    /** All tasks that wait, the same number as on the tab. */
+    open: Int,
     settings: AppSettings,
     definitions: TagDefinitions,
     tagDisplay: TagDisplaySettings,
@@ -191,13 +203,20 @@ private fun DecisionPage(
             // Room for the quick capture button.
             .padding(bottom = 88.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.decision_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            Text(text = progress, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.decision_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.decision_open_count, open),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(text = progress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TaskCard(item, today, settings, definitions, tagDisplay, enabled, onOpenList, onShowNote)
 
