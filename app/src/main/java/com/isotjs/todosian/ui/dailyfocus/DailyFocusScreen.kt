@@ -85,6 +85,7 @@ import com.isotjs.todosian.ui.components.TagQuickPicker
 import com.isotjs.todosian.ui.components.TaskTextField
 import com.isotjs.todosian.utils.FilterSelection
 import com.isotjs.todosian.utils.FilterTask
+import com.isotjs.todosian.sync.FolderChangeCheck
 import com.isotjs.todosian.utils.SavedViews
 import com.isotjs.todosian.ui.components.TasksMetaEditor
 import com.isotjs.todosian.utils.TagDefinitions
@@ -117,11 +118,13 @@ fun DailyFocusScreen(
     onFilterChange: ((String) -> Unit)? = null,
 ) {
     val isView = viewName != null
+    val configVersion by FolderChangeCheck.configVersion.collectAsState()
     // The view as last read first, so its tasks show at once instead of an empty list.
     val savedView by produceState(
         viewName?.let { name -> fileRepository.cachedSavedViews()?.firstOrNull { it.folder == viewFolder && it.name == name } },
         viewFolder,
         viewName,
+        configVersion,
     ) {
         val read = viewName?.let { name -> fileRepository.getSavedViews().firstOrNull { it.folder == viewFolder && it.name == name } }
         if (read != value) value = read

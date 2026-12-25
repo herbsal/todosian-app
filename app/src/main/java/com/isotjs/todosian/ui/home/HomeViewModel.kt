@@ -126,6 +126,8 @@ class HomeViewModel(
                     isLoading = false,
                     categories = result.getOrThrow(),
                 )
+                // Pulled down: tags, views and reminder profiles are looked at too.
+                if (showRefreshing) launch { fileRepository.checkConfigNotes() }
             } finally {
                 if (showRefreshing) {
                     awaitMinimumPullRefreshDuration(startedAt)

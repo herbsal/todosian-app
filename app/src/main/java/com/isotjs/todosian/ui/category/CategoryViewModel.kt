@@ -17,6 +17,7 @@ import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.ui.components.awaitMinimumPullRefreshDuration
+import com.isotjs.todosian.sync.FolderChangeCheck
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TaskMarkers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.launch
@@ -81,6 +83,10 @@ class CategoryViewModel(
 
     init {
         observeExternalChanges()
+        viewModelScope.launch {
+            // Another app changed the tags note while the list is open.
+            FolderChangeCheck.configVersion.drop(1).collectLatest { refreshTags() }
+        }
         refreshFromDisk(showLoading = true)
     }
 
@@ -105,8 +111,8 @@ class CategoryViewModel(
         if (pullRefresh && _uiState.value.isRefreshing) return
         viewModelScope.launch {
             // The keyword note may have changed too (edited in Obsidian or synced).
-            val tags = fileRepository.getTagDefinitions(categoryUri)
-            if (tags != _uiState.value.tagDefinitions) _uiState.update { it.copy(tagDefinitions = tags) }
+            refreshTags()
+            if (pullRefresh) fileRepository.checkConfigNotes()
         }
         viewModelScope.launch {
             val startedAt = SystemClock.elapsedRealtime()
@@ -154,6 +160,11 @@ class CategoryViewModel(
                 }
             }
         }
+    }
+
+    private suspend fun refreshTags() {
+        val tags = fileRepository.getTagDefinitions(categoryUri)
+        if (tags != _uiState.value.tagDefinitions) _uiState.update { it.copy(tagDefinitions = tags) }
     }
 
     fun loadMoveTargets() {

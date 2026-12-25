@@ -40,6 +40,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.isotjs.todosian.notifications.NewTaskAlerts
 import com.isotjs.todosian.notifications.TaskReminderScheduler
+import com.isotjs.todosian.sync.FolderChangeCheck
 import com.isotjs.todosian.sync.FolderWatchScheduler
 import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
@@ -227,6 +228,12 @@ interface FileRepository {
     suspend fun editReminderProfile(folderUri: Uri, name: String, edit: (List<String>) -> List<String>?): Result<List<String>>
 
     suspend fun deleteReminderProfile(folderUri: Uri, name: String): Result<Unit>
+
+    /**
+     * Looks whether another app changed the tags, views or reminder profiles; if so, screens,
+     * widgets and reminders follow.
+     */
+    suspend fun checkConfigNotes()
 }
 
 class SafFileRepository(
@@ -710,8 +717,7 @@ class SafFileRepository(
         val folder = tagFolderOf(noteUri) ?: return@withContext TagDefinitions.EMPTY
         runCatching {
             // A folder without its own tag note (e.g. an extra folder) uses the main folder's.
-            val note = findTagNote(appContext, folder)
-                ?: getFolderUri()?.takeIf { it != folder }?.let { findTagNote(appContext, it) }
+            val note = findTagNote(appContext, folder, getFolderUri())
             val lines = note?.let { readLinesInternal(it) }.orEmpty()
             rememberTagNote(folder, lines)
             TagDefinitionParser.parse(lines)
@@ -802,7 +808,7 @@ class SafFileRepository(
         allFolderUris().flatMap { folder ->
             runCatching {
                 val note = findConfigNote(appContext, folder, VIEW_NOTE_NAMES) ?: return@runCatching emptyList()
-                val definitions = findTagNote(appContext, folder)?.let { TagDefinitionParser.parse(readLinesInternal(it)) }
+                val definitions = findTagNote(appContext, folder, getFolderUri())?.let { TagDefinitionParser.parse(readLinesInternal(it)) }
                     ?: TagDefinitions.EMPTY
                 SavedViews.parse(readLinesInternal(note), definitions, folder.toString())
             }.getOrDefault(emptyList())
@@ -842,6 +848,11 @@ class SafFileRepository(
         // A new file gets a final newline; existing files keep theirs (see writeLinesInternal).
         writeLinesInternal(uri, if (created) updated + "" else updated)
         return updated
+    }
+
+    override suspend fun checkConfigNotes() {
+        runCatching { FolderChangeCheck.checkConfig(appContext) }
+            .onFailure { Log.w(TAG, "Checking the tags, views and profiles failed", it) }
     }
 
     override suspend fun deleteReminderProfile(folderUri: Uri, name: String): Result<Unit> = withContext(Dispatchers.IO) {
