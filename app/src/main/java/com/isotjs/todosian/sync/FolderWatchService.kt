@@ -19,6 +19,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.isotjs.todosian.MainActivity
 import com.isotjs.todosian.R
+import com.isotjs.todosian.data.CONFIG_FOLDER_NAME
+import com.isotjs.todosian.data.PROFILE_FOLDER_NAMES
 import com.isotjs.todosian.data.PreferencesManager
 import com.isotjs.todosian.data.VaultSettings
 import kotlinx.coroutines.CoroutineScope
@@ -109,7 +111,7 @@ class FolderWatchService : Service() {
     }
 
     private fun collectDirectories(root: File, recursive: Boolean): List<File> {
-        if (!recursive) return listOf(root)
+        if (!recursive) return listOf(root) + configDirectories(root)
         val result = mutableListOf<File>()
         val pending = ArrayDeque(listOf(root))
         while (pending.isNotEmpty() && result.size < MAX_DIRECTORIES) {
@@ -121,6 +123,19 @@ class FolderWatchService : Service() {
         }
         return result
     }
+
+    /** `Todosian/` and its folder of reminder profiles, which matter also without subfolders. */
+    private fun configDirectories(root: File): List<File> {
+        val config = root.listFiles()
+            ?.firstOrNull { it.isDirectory && it.name.equals(CONFIG_FOLDER_NAME, ignoreCase = true) }
+            ?: return emptyList()
+        val profiles = config.listFiles()
+            ?.filter { dir -> dir.isDirectory && PROFILE_FOLDER_NAMES.any { dir.name.equals(it, ignoreCase = true) } }
+        return listOf(config) + profiles.orEmpty()
+    }
+
+    private fun isConfigDirectory(name: String): Boolean =
+        (PROFILE_FOLDER_NAMES + CONFIG_FOLDER_NAME).any { name.equals(it, ignoreCase = true) }
 
     /** Collects reports for a moment; then only the reported notes are checked, no folder listing. */
     private fun onNoteEvent(folder: Uri, path: String) {
@@ -135,8 +150,8 @@ class FolderWatchService : Service() {
         }
     }
 
-    private fun onDirectoryEvent() {
-        if (!recursive) return
+    private fun onDirectoryEvent(name: String) {
+        if (!recursive && !isConfigDirectory(name)) return
         pendingRebuild?.cancel()
         pendingRebuild = scope.launch {
             delay(CHECK_DEBOUNCE_MS)
@@ -155,7 +170,7 @@ class FolderWatchService : Service() {
             // IN_ISDIR is passed through in the raw event; a check on disk covers devices that drop it.
             val isDirectory = event and IS_DIRECTORY_FLAG != 0 || file.isDirectory
             when {
-                isDirectory && !name.startsWith('.') -> onDirectoryEvent()
+                isDirectory && !name.startsWith('.') -> onDirectoryEvent(name)
                 // Conflict copies are reported too: they start or end a Syncthing conflict.
                 !isDirectory && name.endsWith(".md", ignoreCase = true) &&
                     (isWatchedNoteName(name) || name.contains("sync-conflict", ignoreCase = true)) ->

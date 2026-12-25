@@ -246,8 +246,9 @@ object TaskReminderScheduler {
         }.onFailure { Log.w(TAG, "Reading reminder profile failed", it) }.getOrNull()
     }
 
+    /** The tags that count for [folder]; without its own tags note those of the default vault, as in the app. */
     internal fun loadTagDefinitions(context: Context, folder: Uri): TagDefinitions = runCatching {
-        val note = findTagNote(context, folder) ?: return@runCatching TagDefinitions.EMPTY
+        val note = findTagNote(context, folder, PreferencesManager(context).getFolderUri()) ?: return@runCatching TagDefinitions.EMPTY
         val lines = context.contentResolver.openInputStream(note)?.bufferedReader()?.use { it.readLines() }.orEmpty()
         TagDefinitionParser.parse(lines)
     }.getOrDefault(TagDefinitions.EMPTY)

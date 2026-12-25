@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
             // Notifications may have been allowed since: reminders that were blocked show now.
             TaskReminderScheduler.showMissed(applicationContext)
         }
+        // Tags, views and reminder profiles may have been edited in Obsidian or synced meanwhile.
+        lifecycleScope.launch { (application as TodosianApplication).fileRepository.checkConfigNotes() }
     }
 
     override fun onNewIntent(intent: Intent) {

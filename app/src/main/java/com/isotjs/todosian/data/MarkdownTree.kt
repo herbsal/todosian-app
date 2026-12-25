@@ -118,6 +118,43 @@ internal fun scanMarkdownTree(context: Context, treeUri: Uri, recursive: Boolean
 /** The keyword note of the folder [treeUri], or null if it has none. */
 internal fun findTagNote(context: Context, treeUri: Uri): Uri? = findConfigNote(context, treeUri, TAG_NOTE_NAMES)
 
+/** The keyword note that counts for [treeUri]: its own, else the one of the default vault [defaultUri]. */
+internal fun findTagNote(context: Context, treeUri: Uri, defaultUri: Uri?): Uri? =
+    findTagNote(context, treeUri) ?: defaultUri?.takeIf { it != treeUri }?.let { findTagNote(context, it) }
+
+/**
+ * A number that changes whenever one of Todosian's own notes below [rootId] is added, removed,
+ * renamed or gets other content: the tags and views notes and the reminder profiles. They are few
+ * and small, so their content is read instead of trusting time and size.
+ */
+internal fun configNotesHash(
+    rootId: String,
+    listChildren: (folderId: String) -> List<DocumentEntry>,
+    readBytes: (id: String) -> ByteArray,
+): Long {
+    fun folderIn(parentId: String, names: List<String>): String? = listChildren(parentId)
+        .firstOrNull { child -> child.isDirectory && names.any { child.name.equals(it, ignoreCase = true) } }?.id
+
+    val configId = folderIn(rootId, listOf(CONFIG_FOLDER_NAME)) ?: return 0L
+    val notes = listChildren(configId)
+        .filter { child -> !child.isDirectory && (TAG_NOTE_NAMES + VIEW_NOTE_NAMES).any { sameName(child.name, it) } }
+    val profiles = folderIn(configId, PROFILE_FOLDER_NAMES)?.let(listChildren).orEmpty()
+        .filter { !it.isDirectory && isMarkdownNoteName(it.name) }
+    return (notes + profiles).sortedBy { it.id }.fold(1L) { acc, note ->
+        (acc * 31 + note.id.hashCode()) * 31 + readBytes(note.id).contentHashCode()
+    }
+}
+
+/** SAF version of [configNotesHash]. Throws when a folder or note cannot be read right now. */
+internal fun configNotesHash(context: Context, treeUri: Uri): Long = configNotesHash(
+    rootId = DocumentsContract.getTreeDocumentId(treeUri),
+    listChildren = { listChildren(context, treeUri, it) },
+    readBytes = { id ->
+        val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+        context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw java.io.FileNotFoundException(id)
+    },
+)
+
 /** The first note in `Todosian/` of [treeUri] named like one of [names], or null. */
 internal fun findConfigNote(context: Context, treeUri: Uri, names: List<String>): Uri? {
     val rootId = DocumentsContract.getTreeDocumentId(treeUri)

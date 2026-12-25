@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,7 @@ import com.isotjs.todosian.utils.FilterChipItem
 import com.isotjs.todosian.utils.FilterSelection
 import com.isotjs.todosian.utils.FilterTask
 import com.isotjs.todosian.utils.SavedView
+import com.isotjs.todosian.sync.FolderChangeCheck
 import com.isotjs.todosian.utils.SavedViews
 import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
@@ -258,12 +260,13 @@ private fun FilterSummary(model: FilterBarModel, onClear: () -> Unit, onSaveView
 
 /**
  * The quick views of all vaults, the ones last read at once. They are read again when [refreshKey]
- * changes; the returned function does so after a view was saved.
+ * changes or another app changed them; the returned function does so after a view was saved.
  */
 @Composable
 fun rememberSavedViews(fileRepository: FileRepository, refreshKey: Any?): Pair<List<SavedView>, () -> Unit> {
     var version by remember { mutableIntStateOf(0) }
-    val views by produceState(fileRepository.cachedSavedViews() ?: emptyList(), refreshKey, version) {
+    val configVersion by FolderChangeCheck.configVersion.collectAsState()
+    val views by produceState(fileRepository.cachedSavedViews() ?: emptyList(), refreshKey, version, configVersion) {
         val read = fileRepository.getSavedViews()
         if (read != value) value = read
     }
