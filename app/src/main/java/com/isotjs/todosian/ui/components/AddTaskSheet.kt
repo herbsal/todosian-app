@@ -377,6 +377,7 @@ fun AddTaskSheet(
                                 currentText = { draft.words },
                                 onCleaned = { cleaned -> draft.replaceWords(cleaned) },
                                 markers = markers,
+                                fullText = { draft.text },
                                 prepare = ::settleAllTags,
                                 protect = { words -> protectedWords(words, recognizeWords) },
                                 verify = { original, cleaned -> keepsRecognized(original, cleaned, recognizeWords) },
@@ -421,7 +422,12 @@ fun AddTaskSheet(
             AiCleanupNotice(
                 state = aiCleanup,
                 currentText = draft.words,
-                onUndo = { original -> draft.replaceWords(original) },
+                fullText = draft.text,
+                onRestore = { restored ->
+                    // The tag words that came back stay words for now.
+                    wordTyped = false
+                    setText(restored)
+                },
             )
             // Finished tag words typed on the keyboard turn into the tag: "5 Minuten " → "#5min ".
             TagSettleEffect(

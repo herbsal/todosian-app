@@ -672,6 +672,8 @@
     <string name="ai_cleanup_button">Clean up with AI (Gemini Nano, on this device)</string>
     <string name="ai_cleanup_done">Cleaned up with AI</string>
     <string name="ai_cleanup_undo">Undo</string>
+    <string name="ai_cleanup_undone">Original text is back</string>
+    <string name="ai_cleanup_redo">Redo</string>
     <string name="ai_cleanup_running">AI is cleaning up…</string>
     <string name="ai_cleanup_failed_busy">AI is busy right now, please try again in a moment</string>
     <string name="ai_cleanup_failed_limit">AI daily limit reached</string>

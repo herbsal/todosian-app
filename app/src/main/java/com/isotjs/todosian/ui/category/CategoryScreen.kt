@@ -519,9 +519,11 @@ fun CategoryScreen(
                 AiCleanupNotice(
                     state = aiCleanup,
                     currentText = sheetText,
-                    onUndo = { original ->
-                        sheetField = TextFieldValue(original, TextRange(original.length))
-                        sheetText = original
+                    onRestore = { restored ->
+                        // The tag words that came back stay words for now.
+                        wordTyped = false
+                        sheetField = TextFieldValue(restored, TextRange(restored.length))
+                        sheetText = restored
                     },
                 )
                 // Finished tag words typed on the keyboard turn into the tag: "5 Minuten " → "#5min ".
