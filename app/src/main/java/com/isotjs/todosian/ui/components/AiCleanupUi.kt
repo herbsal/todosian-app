@@ -70,14 +70,14 @@ fun BadgedSparkle(badge: String, filled: Boolean, tint: Color, badgeColor: Color
     }
 }
 
-/** What the AI cleanup of one text field is doing; one per field. */
+/** What the AI cleanup of one text field is doing; one per field. [T] is what "Undo" brings back. */
 @Stable
-class AiCleanupState {
+class AiCleanupState<T : Any> {
     var running by mutableStateOf(false)
         internal set
 
     /** The texts before the cleanups, for "Undo" as long as the task is open. */
-    var history by mutableStateOf(AiTextHistory())
+    var history by mutableStateOf(AiTextHistory<T>())
         internal set
     var failure by mutableStateOf<AiFailure?>(null)
         internal set
@@ -103,7 +103,7 @@ class AiCleanupState {
 }
 
 @Composable
-fun rememberAiCleanupState(): AiCleanupState = remember { AiCleanupState() }
+fun <T : Any> rememberAiCleanupState(): AiCleanupState<T> = remember { AiCleanupState<T>() }
 
 /** The button is shown when the setting is on and the device has (or can load) Gemini Nano. */
 @Composable
@@ -119,20 +119,20 @@ fun aiCleanupShown(settings: AppSettings): Boolean {
 /**
  * The "AI" button at the end of a task's text field. Tapping it cleans up [currentText] and hands
  * the result to [onCleaned]; nothing is loaded or sent anywhere without the person's yes.
- * [fullText] is the whole text to go back to with "Undo", also with tags shown beside the field.
+ * [snapshot] is what "Undo" goes back to, also with date and tags shown beside the field.
  * [prepare] runs right before, e.g. to turn tag words into tags so the AI does not get them.
  * [protect] gives the parts of the text the AI must keep, e.g. words that become a tag.
  * [verify] may reject a result (e.g. when the words for a date changed).
  */
 @Composable
-fun AiCleanupButton(
-    state: AiCleanupState,
+fun <T : Any> AiCleanupButton(
+    state: AiCleanupState<T>,
     settings: AppSettings,
     appSettingsRepository: AppSettingsRepository,
     currentText: () -> String,
+    snapshot: () -> T,
     onCleaned: (String) -> Unit,
     markers: TaskMarkers = TaskMarkers.Default,
-    fullText: () -> String = currentText,
     prepare: () -> Unit = {},
     protect: (text: String) -> List<IntRange> = { emptyList() },
     verify: (original: String, cleaned: String) -> Boolean = { _, _ -> true },
@@ -145,7 +145,7 @@ fun AiCleanupButton(
 
     fun run() {
         if (state.running) return
-        val before = fullText()
+        val before = snapshot()
         prepare()
         val start = currentText()
         if (start.isBlank()) return
@@ -253,10 +253,10 @@ fun AiCleanupButton(
 /**
  * Under the text field: a thin bar while the AI works, then why it did not work, or
  * "✨ Cleaned up with AI · Undo". Undo stays while the task is open, also after more typing, and
- * brings back the whole text ([fullText]) from before the cleanup; "Redo" returns to the newer one.
+ * brings back everything ([snapshot]) from before the cleanup; "Redo" returns to the newer one.
  */
 @Composable
-fun AiCleanupNotice(state: AiCleanupState, currentText: String, onRestore: (String) -> Unit, fullText: String = currentText) {
+fun <T : Any> AiCleanupNotice(state: AiCleanupState<T>, currentText: String, snapshot: T, onRestore: (T) -> Unit) {
     if (state.running) {
         LinearProgressIndicator(
             color = MaterialTheme.colorScheme.tertiary,
@@ -297,11 +297,11 @@ fun AiCleanupNotice(state: AiCleanupState, currentText: String, onRestore: (Stri
 
     val history = state.history
     if (!history.canUndo && history.redo == null) return
-    fun restore(step: Pair<String, AiTextHistory>?) {
-        val (text, after) = step ?: return
+    fun restore(step: Pair<T, AiTextHistory<T>>?) {
+        val (earlier, after) = step ?: return
         state.clearNotice()
         state.history = after
-        onRestore(text)
+        onRestore(earlier)
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         BadgedSparkle(badge = "AI", filled = history.redo == null, tint = MaterialTheme.colorScheme.tertiary)
@@ -313,10 +313,10 @@ fun AiCleanupNotice(state: AiCleanupState, currentText: String, onRestore: (Stri
             modifier = Modifier.weight(1f),
         )
         if (history.canUndo) {
-            TextButton(onClick = { restore(history.undo(fullText)) }) { Text(text = stringResource(R.string.ai_cleanup_undo)) }
+            TextButton(onClick = { restore(history.undo(snapshot)) }) { Text(text = stringResource(R.string.ai_cleanup_undo)) }
         }
         if (history.redo != null) {
-            TextButton(onClick = { restore(history.redo(fullText)) }) { Text(text = stringResource(R.string.ai_cleanup_redo)) }
+            TextButton(onClick = { restore(history.redo(snapshot)) }) { Text(text = stringResource(R.string.ai_cleanup_redo)) }
         }
     }
 }

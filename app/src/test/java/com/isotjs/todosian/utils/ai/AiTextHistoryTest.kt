@@ -11,7 +11,7 @@ class AiTextHistoryTest {
 
     @Test
     fun `undo brings back the text before the cleanup with its tag and date words`() {
-        val (text, history) = AiTextHistory().cleaned(original).undo(cleaned)!!
+        val (text, history) = AiTextHistory<String>().cleaned(original).undo(cleaned)!!
         assertEquals(original, text)
         assertFalse(history.canUndo)
         assertEquals(cleaned, history.redo)
@@ -20,7 +20,7 @@ class AiTextHistoryTest {
     @Test
     fun `words typed after the cleanup come back with redo`() {
         val edited = "$cleaned und Bohrer laden"
-        val (text, history) = AiTextHistory().cleaned(original).undo(edited)!!
+        val (text, history) = AiTextHistory<String>().cleaned(original).undo(edited)!!
         val (again, after) = history.redo(text)!!
         assertEquals(edited, again)
         assertEquals(original, after.undo(again)!!.first)
@@ -28,7 +28,7 @@ class AiTextHistoryTest {
 
     @Test
     fun `several cleanups are undone one by one`() {
-        val history = AiTextHistory().cleaned("a").cleaned("b")
+        val history = AiTextHistory<String>().cleaned("a").cleaned("b")
         val (first, rest) = history.undo("c")!!
         assertEquals("b", first)
         assertEquals("a", rest.undo(first)!!.first)
@@ -36,7 +36,7 @@ class AiTextHistoryTest {
 
     @Test
     fun `nothing to undo before a cleanup`() {
-        assertNull(AiTextHistory().undo("x"))
-        assertNull(AiTextHistory().redo("x"))
+        assertNull(AiTextHistory<String>().undo("x"))
+        assertNull(AiTextHistory<String>().redo("x"))
     }
 }

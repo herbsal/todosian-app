@@ -1,11 +1,8 @@
 package com.isotjs.todosian.ui.components
 
 import android.Manifest
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.pm.PackageManager
 import android.os.Build
-import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -122,26 +119,7 @@ fun TasksMetaEditor(
     }
 
     fun pickDue() {
-        val initialDay = dueDay ?: today
-        val initialTime = dueTime ?: LocalTime.of(9, 0)
-        DatePickerDialog(
-            context,
-            { _, year, month, dayOfMonth ->
-                val day = LocalDate.of(year, month + 1, dayOfMonth)
-                TimePickerDialog(
-                    context,
-                    { _, hour, minute -> setDue(day, LocalTime.of(hour, minute)) },
-                    initialTime.hour,
-                    initialTime.minute,
-                    DateFormat.is24HourFormat(context),
-                ).apply {
-                    setButton(android.content.DialogInterface.BUTTON_NEUTRAL, noTime) { _, _ -> setDue(day, null) }
-                }.show()
-            },
-            initialDay.year,
-            initialDay.monthValue - 1,
-            initialDay.dayOfMonth,
-        ).show()
+        showDueDatePicker(context, initialDay = dueDay ?: today, initialTime = dueTime, noTimeLabel = noTime, onPicked = ::setDue)
     }
 
     fun pickReminder() {

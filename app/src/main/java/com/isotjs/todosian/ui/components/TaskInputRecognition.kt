@@ -1,12 +1,17 @@
 package com.isotjs.todosian.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
@@ -17,19 +22,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.delay
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
 import com.isotjs.todosian.utils.DateMatch
+import com.isotjs.todosian.utils.DateWords
+import com.isotjs.todosian.utils.HeldDate
 import com.isotjs.todosian.utils.ListHit
 import com.isotjs.todosian.utils.ListRecognition
 import com.isotjs.todosian.utils.MarkdownParser
@@ -43,7 +54,9 @@ import com.isotjs.todosian.utils.TagRecognition
 import com.isotjs.todosian.utils.TagTerm
 import com.isotjs.todosian.utils.TagText
 import com.isotjs.todosian.utils.TaskMarkers
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -152,9 +165,6 @@ internal fun keepsRecognized(
         before.tags.map { it.term.primaryTag }.toSet() == after.tags.map { it.term.primaryTag }.toSet()
 }
 
-/** A word before a date that belongs to it: "bis Freitag". */
-private val wordBeforeDate = Regex("""(?<![\p{L}\p{N}])(?:bis(?:\s+zum)?|ab|vor|für|by|until|for|from)\s+$""", RegexOption.IGNORE_CASE)
-
 /**
  * Where in [text] the words are that become a list, a date or a tag ("auf die Einkaufsliste",
  * "morgen 17 Uhr", "Energie niedrig"), so the AI does not get them and can't drop them. With a
@@ -175,7 +185,7 @@ internal fun protectedWords(
         val match = NaturalDates.find(text, now) ?: return@let
         if (match.date != found.date || match.time != found.time || NaturalDates.find(match.text, now) != null) return@let
         match.ranges.forEach { range ->
-            val start = wordBeforeDate.find(text.substring(0, range.first))?.range?.first ?: range.first
+            val start = DateWords.before.find(text.substring(0, range.first))?.range?.first ?: range.first
             if (isFree(start..range.last)) ranges += start..range.last
         }
     }
@@ -190,14 +200,21 @@ internal fun protectedWords(
     return ranges.sortedBy { it.first }
 }
 
+/** The date found in the words. A tap picks another one ([onPick]), ✕ keeps the words as text. */
 @Composable
-fun RecognizedDateChip(match: DateMatch, onIgnore: (() -> Unit)?) {
+fun RecognizedDateChip(match: DateMatch, onIgnore: (() -> Unit)?, onPick: ((LocalDate, LocalTime?) -> Unit)? = null) {
+    val context = LocalContext.current
+    val noTime = stringResource(R.string.category_tasks_due_no_time)
     val locale = LocalConfiguration.current.locales[0]
     val dateText = match.date.format(DateTimeFormatter.ofPattern("EEE d. MMM", locale))
     val label = match.time?.let { time ->
         stringResource(R.string.category_recognized_reminder, dateText, time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)))
     } ?: stringResource(R.string.category_recognized_due, dateText)
-    RemovableChip(label = label, onRemove = onIgnore)
+    RemovableChip(
+        label = label,
+        onRemove = onIgnore,
+        onClick = onPick?.let { pick -> { showDueDatePicker(context, match.date, match.time, noTime, pick) } },
+    )
 }
 
 /** Keywords of the tag note already set in [text] as tags, in the note's order. */
@@ -206,7 +223,8 @@ internal fun tagsSetIn(text: String, definitions: TagDefinitions): List<Pair<Tag
 
 /**
  * One chip with its symbol per tag of the task, e.g. "⏱ 5 Min": the tags already in the text
- * ([set]) and those still written as words ([hits]). ✕ leaves the tag out.
+ * ([set]) and those still written as words ([hits]). A tap offers the other values of the tag's
+ * group, ✕ leaves the tag out.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -216,57 +234,145 @@ fun RecognizedTagChips(
     modifier: Modifier = Modifier,
     set: List<Pair<TagGroup, TagTerm>> = emptyList(),
     onRemoveSet: (TagGroup, TagTerm) -> Unit = { _, _ -> },
+    onSwap: (hit: TagHit, new: TagTerm) -> Unit,
+    onSwapSet: (group: TagGroup, old: TagTerm, new: TagTerm) -> Unit,
 ) {
     if (hits.isEmpty() && set.isEmpty()) return
+    val taken = set.map { it.second }.toSet() + hits.map { it.term }
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         set.forEach { (group, term) ->
-            RemovableChip(label = "${TagDisplay.iconFor(group)} ${term.label}", onRemove = { onRemoveSet(group, term) })
+            TagChip(group, term, taken, onRemove = { onRemoveSet(group, term) }, onSwap = { new -> onSwapSet(group, term, new) })
         }
         hits.forEach { hit ->
-            RemovableChip(label = "${TagDisplay.iconFor(hit.group)} ${hit.term.label}", onRemove = { onRemove(hit) })
+            TagChip(hit.group, hit.term, taken, onRemove = { onRemove(hit) }, onSwap = { new -> onSwap(hit, new) })
+        }
+    }
+}
+
+/** One tag of the task; its menu holds the values of the group that no other chip shows ([taken]). */
+@Composable
+private fun TagChip(group: TagGroup, term: TagTerm, taken: Set<TagTerm>, onRemove: () -> Unit, onSwap: (TagTerm) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val choices = group.terms.filter { it == term || it !in taken }
+    Box {
+        RemovableChip(
+            label = "${TagDisplay.iconFor(group)} ${term.label}",
+            onRemove = onRemove,
+            onClick = { if (choices.size > 1) open = true },
+            removeDescription = stringResource(R.string.category_tasks_remove_value, term.label),
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            choices.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(text = choice.label) },
+                    trailingIcon = if (choice == term) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        open = false
+                        if (choice != term) onSwap(choice)
+                    },
+                )
+            }
         }
     }
 }
 
 /**
- * The text of a new task while it is written: the [words] in the text field and the [tags] of
- * the tag note, which show as chips instead of in the field ([TagText.split]). [text] is both
- * together, as it is saved. Positions in [field] are the same in [text], since the tags follow.
+ * The text of a new task while it is written: the [words] in the text field, the [date] words
+ * taken out of it ([DateWords]) and the [tags] of the tag note ([TagText.split]), which both show
+ * as chips instead of in the field. [text] is all together, as it is saved. Positions in [field]
+ * are the same in [text], since date and tags follow.
  */
 @Stable
 internal class TaskDraft(initial: String) {
+    /** Everything the draft holds, to come back to it with "Undo". */
+    data class Snapshot(val words: String, val date: List<String>, val tags: List<String>, val writtenDate: List<String> = date)
+
     var words by mutableStateOf(initial)
         private set
+    var date by mutableStateOf(emptyList<String>())
+        private set
+
+    /** The date words as written; [date] differs from them once another date was picked. */
+    private var writtenDate by mutableStateOf(emptyList<String>())
     var tags by mutableStateOf(emptyList<String>())
         private set
     var field by mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
         private set
 
-    val text: String get() = TagText.join(words, tags)
+    val text: String get() = TagText.join(DateWords.join(words, date), tags)
 
     /** [text] with the field's cursor, for turning tag words into tags. */
     val value: TextFieldValue get() = TextFieldValue(text, this.field.selection, this.field.composition)
 
-    /** A change typed or dictated in the field. */
+    val snapshot: Snapshot get() = Snapshot(words, date, tags, writtenDate)
+
+    /** A change typed or dictated in the field. A date written now replaces the one taken out. */
     fun type(value: TextFieldValue) {
+        if (value.text != words) date = DateWords.keep(words, value.text, date, LocalDateTime.now())
         words = value.text
         field = value
     }
 
-    /** New words from elsewhere (AI cleanup, undo), the cursor at their end; the tags stay. */
+    /** New words from the AI cleanup, the cursor at their end; date and tags stay. */
     fun replaceWords(newWords: String) {
         type(TextFieldValue(newWords, TextRange(newWords.length)))
     }
 
-    /** A new whole [full] text: its tags of [definitions] go to the chips, the rest to the field. */
+    fun restore(snapshot: Snapshot) {
+        words = snapshot.words
+        date = snapshot.date
+        writtenDate = snapshot.writtenDate
+        tags = snapshot.tags
+        field = TextFieldValue(words, TextRange(words.length))
+    }
+
+    /** Takes the date words out of the field, where one date is clear ([DateWords.hold]). */
+    fun holdDate() {
+        if (date.isNotEmpty()) return
+        val held = DateWords.hold(words, LocalDateTime.now()) ?: return
+        restore(Snapshot(held.words, held.date, tags))
+    }
+
+    /** Puts the date words back into the field, as they were written. */
+    fun releaseDate() {
+        if (date.isNotEmpty()) restore(Snapshot(DateWords.join(words, writtenDate), emptyList(), tags))
+    }
+
+    /** A date picked on the chip takes the place of the one in the words. */
+    fun pickDate(day: LocalDate, time: LocalTime?) {
+        val now = LocalDateTime.now()
+        val held = if (date.isNotEmpty()) HeldDate(words, writtenDate) else DateWords.take(words, now) ?: HeldDate(words, emptyList())
+        restore(Snapshot(held.words, DateWords.of(day, time), tags, held.date))
+    }
+
+    /**
+     * A new whole [full] text: its tags of [definitions] go to the chips, the date words taken out
+     * before stay out (or are gone if [full] no longer has them), the rest goes to the field.
+     */
     fun setText(full: String, definitions: TagDefinitions, cursor: Int = full.length) {
+        val (parts, at) = parted(full, cursor, definitions)
+        words = parts.words
+        date = parts.date
+        writtenDate = parts.writtenDate
+        tags = parts.tags
+        field = TextFieldValue(parts.words, TextRange(at))
+    }
+
+    private fun parted(full: String, cursor: Int, definitions: TagDefinitions): Pair<Snapshot, Int> {
         val split = TagText.split(full, cursor, definitions)
-        words = split.words
-        tags = split.tags
-        field = TextFieldValue(split.words, TextRange(split.cursor))
+        val held = DateWords.rangeIn(split.words, date) ?: return Snapshot(split.words, emptyList(), split.tags) to split.cursor
+        // The space before the date words goes with them.
+        val start = if (held.first > 0) held.first - 1 else held.first
+        val end = held.last + 1
+        val at = if (split.cursor >= end) split.cursor - (end - start) else split.cursor.coerceAtMost(start)
+        return Snapshot(split.words.removeRange(start, end), date, split.tags, writtenDate) to at
     }
 
     /**
@@ -275,9 +381,9 @@ internal class TaskDraft(initial: String) {
      */
     fun applyDefinitions(definitions: TagDefinitions) {
         val full = text
-        val split = TagText.split(full, field.selection.end.coerceAtMost(full.length), definitions)
-        if (split.words == words && split.tags == tags) return
-        setText(full, definitions, field.selection.end.coerceAtMost(full.length))
+        val cursor = field.selection.end.coerceAtMost(full.length)
+        if (parted(full, cursor, definitions).first == snapshot) return
+        setText(full, definitions, cursor)
     }
 }
 
@@ -354,8 +460,14 @@ internal fun TagSettleEffect(
     }
 }
 
+/** A chip with ✕. With [onClick] a tap beside the ✕ changes the value, without it the whole chip removes it. */
 @Composable
-internal fun RemovableChip(label: String, onRemove: (() -> Unit)?, onClick: (() -> Unit)? = null) {
+internal fun RemovableChip(
+    label: String,
+    onRemove: (() -> Unit)?,
+    onClick: (() -> Unit)? = null,
+    removeDescription: String = stringResource(R.string.category_recognized_ignore),
+) {
     InputChip(
         selected = true,
         onClick = { (onClick ?: onRemove)?.invoke() },
@@ -363,12 +475,17 @@ internal fun RemovableChip(label: String, onRemove: (() -> Unit)?, onClick: (() 
         label = { Text(text = label) },
         trailingIcon = if (onRemove == null) null else {
             {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.category_recognized_ignore),
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(InputChipDefaults.IconSize),
-                )
+                        .size(24.dp)
+                        .then(
+                            if (onClick == null) Modifier
+                            else Modifier.clickable(role = Role.Button, onClickLabel = removeDescription, onClick = onRemove),
+                        ),
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = removeDescription, modifier = Modifier.size(InputChipDefaults.IconSize))
+                }
             }
         },
     )
