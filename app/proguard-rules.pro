@@ -40,3 +40,7 @@
 # Glance remembers placed widgets by the name of their GlanceAppWidget class. A renamed class would
 # leave widgets placed with an earlier build without updates.
 -keep class * extends androidx.glance.appwidget.GlanceAppWidget
+
+# ML Kit creates its registrars by reflection through their empty constructor. R8 (full mode) removes
+# that constructor although the class is kept; every Gemini Nano model then shows as not available.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

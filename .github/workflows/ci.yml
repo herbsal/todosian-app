@@ -34,3 +34,11 @@ jobs:
 
       - name: Build release APK (unsigned) and preview APK
         run: ./gradlew :app:assembleRelease :app:assemblePreview --console=plain
+
+      - name: Check that R8 kept what ML Kit creates by reflection
+        run: |
+          apkanalyzer=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/apkanalyzer | head -n 1)
+          "$apkanalyzer" dex code \
+            --class com.google.mlkit.common.internal.CommonComponentRegistrar \
+            app/build/outputs/apk/preview/app-preview.apk > registrar.smali
+          grep -F 'constructor <init>()V' registrar.smali
