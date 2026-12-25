@@ -44,10 +44,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.res.stringResource
@@ -65,9 +66,7 @@ import com.isotjs.todosian.utils.NaturalDates
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagRecognition
 import com.isotjs.todosian.utils.TagText
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -220,8 +219,9 @@ fun AddTaskSheet(
         draft.applyDefinitions(loadedDefinitions)
     }
     LaunchedEffect(Unit) {
-        // The keyboard follows once the sheet is up: both moving at once lays the form out anew in every frame.
-        withTimeoutOrNull(SHEET_OPEN_MS) { snapshotFlow { sheetState.currentValue }.first { it == SheetValue.Expanded } }
+        // Sheet and keyboard come up together in one move: the cursor is in the field from the first
+        // frame, and the sheet rides up on the keyboard instead of being pushed up after it has stopped.
+        withFrameNanos { }
         runCatching { focusRequester.requestFocus() }
     }
 
@@ -389,7 +389,15 @@ fun AddTaskSheet(
                 },
                 maxLines = TaskTextField.MAX_LINES,
                 keyboardOptions = TaskTextField.keyboardOptions,
-                label = { Text(text = stringResource(if (quickCapture) R.string.quick_add_hint else R.string.category_add_todo_hint)) },
+                // A placeholder, not a label: it stays while the field is empty, also with the cursor in it,
+                // and its grey italics show that it is only help and not text of the task.
+                placeholder = {
+                    Text(
+                        text = stringResource(if (quickCapture) R.string.quick_add_hint else R.string.category_add_todo_hint),
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    )
+                },
                 trailingIcon = { EdgeFieldTrailingSpace() },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -538,9 +546,6 @@ fun AddTaskSheet(
         }
     }
 }
-
-/** The longest the keyboard waits for the sheet to be up. */
-private const val SHEET_OPEN_MS = 500L
 
 /** How far the small quick-capture sheet is pulled up to show all options. */
 private val PULL_UP_DISTANCE = 40.dp
