@@ -152,29 +152,42 @@ internal fun keepsRecognized(
         before.tags.map { it.term.primaryTag }.toSet() == after.tags.map { it.term.primaryTag }.toSet()
 }
 
+/** A word before a date that belongs to it: "bis Freitag". */
+private val wordBeforeDate = Regex("""(?<![\p{L}\p{N}])(?:bis(?:\s+zum)?|ab|vor|für|by|until|for|from)\s+$""", RegexOption.IGNORE_CASE)
+
 /**
- * Where in [text] the words are that become a list or a tag ("auf die Einkaufsliste",
- * "Energie niedrig"), so the AI keeps them. Dates are checked afterwards instead.
+ * Where in [text] the words are that become a list, a date or a tag ("auf die Einkaufsliste",
+ * "morgen 17 Uhr", "Energie niedrig"), so the AI does not get them and can't drop them. With a
+ * second date in the text ("Dienstag, nein Mittwoch") the dates stay: the AI needs both to see
+ * which one counts, and the result is checked afterwards.
  */
 internal fun protectedWords(
     text: String,
     recognize: (text: String, now: LocalDateTime) -> TaskRecognition,
 ): List<IntRange> {
-    val recognition = recognize(text, LocalDateTime.now())
+    val now = LocalDateTime.now()
+    val recognition = recognize(text, now)
     val ranges = mutableListOf<IntRange>()
+    fun isFree(range: IntRange) = ranges.none { it.first <= range.last && range.first <= it.last }
+
     recognition.list?.let { hit -> if (hit.end <= text.length && hit.start < hit.end) ranges += hit.start until hit.end }
-    // Tag hits point into the text without list and date words; find their words in the full text.
-    var from = 0
-    recognition.tags.sortedBy { it.start }.forEach { hit ->
-        if (hit.end > recognition.baseText.length) return@forEach
-        val phrase = recognition.baseText.substring(hit.start, hit.end)
-        val at = text.indexOf(phrase, from)
-        if (at >= 0) {
-            ranges += at until at + phrase.length
-            from = at + phrase.length
+    recognition.date?.let { found ->
+        val match = NaturalDates.find(text, now) ?: return@let
+        if (match.date != found.date || match.time != found.time || NaturalDates.find(match.text, now) != null) return@let
+        match.ranges.forEach { range ->
+            val start = wordBeforeDate.find(text.substring(0, range.first))?.range?.first ?: range.first
+            if (isFree(start..range.last)) ranges += start..range.last
         }
     }
-    return ranges
+    // Tag hits point into the text without list and date words; find their words in the full text,
+    // as whole words: "5 Minuten" is not the end of "15 Minuten".
+    recognition.tags.sortedBy { it.start }.forEach { hit ->
+        if (hit.end > recognition.baseText.length) return@forEach
+        val phrase = Regex.escape(recognition.baseText.substring(hit.start, hit.end))
+        Regex("""(?<![\p{L}\p{N}_#/])$phrase(?![\p{L}\p{N}_])""").findAll(text).map { it.range }.firstOrNull(::isFree)
+            ?.let { ranges += it }
+    }
+    return ranges.sortedBy { it.first }
 }
 
 @Composable
