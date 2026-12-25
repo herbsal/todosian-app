@@ -63,8 +63,9 @@ import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.NewTodoFilePosition
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.NaturalDates
+import com.isotjs.todosian.utils.TagChipEdit
+import com.isotjs.todosian.utils.TagChips
 import com.isotjs.todosian.utils.TagDefinitions
-import com.isotjs.todosian.utils.TagRecognition
 import com.isotjs.todosian.utils.TagText
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -138,7 +139,7 @@ fun AddTaskSheet(
     var askDiscard by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-    val aiCleanup = rememberAiCleanupState()
+    val aiCleanup = rememberAiCleanupState<TaskDraft.Snapshot>()
     val aiShown = aiCleanupShown(settings)
 
     // Changes are not dropped by a swipe, a tap beside the sheet or Back: first ask.
@@ -229,6 +230,14 @@ fun AddTaskSheet(
     fun setText(full: String, cursor: Int = full.length, replaced: Map<String, String> = emptyMap()) {
         replacedWords = replacedWords + replaced
         draft.setText(full, definitions, cursor)
+    }
+
+    /** A tag chip was changed or removed. */
+    fun applyChip(edit: TagChipEdit) {
+        wordTyped = false
+        ignoredTags = edit.ignored
+        setText(edit.text)
+        replacedWords = edit.replaced
     }
 
     /** Turns all tag words into tags, also the last and the dictated ones. */
@@ -377,8 +386,12 @@ fun AddTaskSheet(
                                 currentText = { draft.words },
                                 onCleaned = { cleaned -> draft.replaceWords(cleaned) },
                                 markers = markers,
-                                fullText = { draft.text },
-                                prepare = ::settleAllTags,
+                                snapshot = { draft.snapshot },
+                                prepare = {
+                                    // Tags and date show as chips; the AI only gets the other words.
+                                    settleAllTags()
+                                    if (!ignoreDate) draft.holdDate()
+                                },
                                 protect = { words -> protectedWords(words, recognizeWords) },
                                 verify = { original, cleaned -> keepsRecognized(original, cleaned, recognizeWords) },
                             )
@@ -422,11 +435,11 @@ fun AddTaskSheet(
             AiCleanupNotice(
                 state = aiCleanup,
                 currentText = draft.words,
-                fullText = draft.text,
+                snapshot = draft.snapshot,
                 onRestore = { restored ->
                     // The tag words that came back stay words for now.
                     wordTyped = false
-                    setText(restored)
+                    draft.restore(restored)
                 },
             )
             // Finished tag words typed on the keyboard turn into the tag: "5 Minuten " → "#5min ".
@@ -463,7 +476,14 @@ fun AddTaskSheet(
             )
             recognition.date?.let { date ->
                 Spacer(modifier = Modifier.height(8.dp))
-                RecognizedDateChip(match = date, onIgnore = { ignoreDate = true })
+                RecognizedDateChip(
+                    match = date,
+                    onIgnore = {
+                        ignoreDate = true
+                        draft.releaseDate()
+                    },
+                    onPick = { day, time -> draft.pickDate(day, time) },
+                )
             }
             // The task's tags with their symbol: those set in the text and those still in words.
             val tagsSet = tagsSetIn(text, definitions)
@@ -474,9 +494,14 @@ fun AddTaskSheet(
                     onRemove = { hit -> ignoredTags = ignoredTags + hit.term.primaryTag },
                     set = tagsSet,
                     onRemoveSet = { _, term ->
-                        val tag = term.tags.firstOrNull { t -> TagText.tagsIn(text).any { it.equals(t, ignoreCase = true) } } ?: term.primaryTag
-                        ignoredTags = ignoredTags + term.primaryTag
-                        setText(TagRecognition.unsettle(text, tag, replacedWords[tag]))
+                        applyChip(TagChips.remove(text, term, definitions, replacedWords, ignoredTags))
+                    },
+                    onSwap = { hit, new ->
+                        val phrase = recognition.baseText.substring(hit.start, hit.end)
+                        applyChip(TagChips.swap(text, hit.group, hit.term, new, definitions, replacedWords, ignoredTags, phrase))
+                    },
+                    onSwapSet = { group, old, new ->
+                        applyChip(TagChips.swap(text, group, old, new, definitions, replacedWords, ignoredTags))
                     },
                 )
             }

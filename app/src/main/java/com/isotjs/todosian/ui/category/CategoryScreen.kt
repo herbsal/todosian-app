@@ -125,7 +125,8 @@ import androidx.compose.runtime.produceState
 import com.isotjs.todosian.ui.components.endsTypedWord
 import com.isotjs.todosian.ui.components.oneLineValue
 import com.isotjs.todosian.ui.components.settleTags
-import com.isotjs.todosian.utils.TagRecognition
+import com.isotjs.todosian.utils.TagChipEdit
+import com.isotjs.todosian.utils.TagChips
 import com.isotjs.todosian.utils.TagText
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -367,7 +368,7 @@ fun CategoryScreen(
             var sheetField by remember(sheetMode) { mutableStateOf(TextFieldValue()) }
             var wordTyped by remember(sheetMode) { mutableStateOf(false) }
             var fieldFocused by remember(sheetMode) { mutableStateOf(false) }
-            val aiCleanup = remember(sheetMode) { AiCleanupState() }
+            val aiCleanup = remember(sheetMode) { AiCleanupState<String>() }
             val aiShown = aiCleanupShown(settings)
             val isNewTask = sheetMode == TodoSheetMode.Add || sheetMode == TodoSheetMode.AddSubtask
             // C2 and tag recognition: "morgen 17 Uhr", "5 Minuten", "Michael" in a new task's words.
@@ -398,6 +399,13 @@ fun CategoryScreen(
                         markers = settings.toTaskMarkers(),
                     )
                 }
+            }
+            // A tag chip was changed or removed.
+            val applyChip: (TagChipEdit) -> Unit = { edit ->
+                wordTyped = false
+                ignoredTags = edit.ignored
+                replacedWords = edit.replaced
+                sheetText = edit.text
             }
             // Turns all tag words of a new task into tags, also the last and the dictated ones.
             val settleAllTags: () -> Unit = {
@@ -473,6 +481,7 @@ fun CategoryScreen(
                                 settings = settings,
                                 appSettingsRepository = appSettingsRepository,
                                 currentText = { sheetText },
+                                snapshot = { sheetText },
                                 onCleaned = { cleaned ->
                                     sheetField = TextFieldValue(cleaned, TextRange(cleaned.length))
                                     sheetText = cleaned
@@ -519,6 +528,7 @@ fun CategoryScreen(
                 AiCleanupNotice(
                     state = aiCleanup,
                     currentText = sheetText,
+                    snapshot = sheetText,
                     onRestore = { restored ->
                         // The tag words that came back stay words for now.
                         wordTyped = false
@@ -546,7 +556,20 @@ fun CategoryScreen(
                 val dateMatch = recognition.date
                 if (dateMatch != null) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    RecognizedDateChip(match = dateMatch, onIgnore = { ignoreDateInText = true })
+                    RecognizedDateChip(
+                        match = dateMatch,
+                        onIgnore = { ignoreDateInText = true },
+                        // The picked date goes to the date rows below; its words leave the text.
+                        onPick = if (!settings.enableTasksPluginSupport) null else {
+                            { day, time ->
+                                sheetText = dateMatch.text
+                                sheetMeta = sheetMeta.copy(
+                                    dueDate = day.toString(),
+                                    reminder = time?.let { MarkdownParser.formatReminder(day.atTime(it)) } ?: sheetMeta.reminder,
+                                )
+                            }
+                        },
+                    )
                 }
                 // The task's tags with their symbol: those set in the text and those still in words.
                 val tagsSet = if (isNewTask) tagsSetIn(sheetText, uiState.tagDefinitions) else emptyList()
@@ -557,9 +580,14 @@ fun CategoryScreen(
                         onRemove = { hit -> ignoredTags = ignoredTags + hit.term.primaryTag },
                         set = tagsSet,
                         onRemoveSet = { _, term ->
-                            val tag = term.tags.firstOrNull { TagText.tagsIn(sheetText).any { t -> t.equals(it, ignoreCase = true) } } ?: term.primaryTag
-                            ignoredTags = ignoredTags + term.primaryTag
-                            sheetText = TagRecognition.unsettle(sheetText, tag, replacedWords[tag])
+                            applyChip(TagChips.remove(sheetText, term, uiState.tagDefinitions, replacedWords, ignoredTags))
+                        },
+                        onSwap = { hit, new ->
+                            val phrase = recognition.baseText.substring(hit.start, hit.end)
+                            applyChip(TagChips.swap(sheetText, hit.group, hit.term, new, uiState.tagDefinitions, replacedWords, ignoredTags, phrase))
+                        },
+                        onSwapSet = { group, old, new ->
+                            applyChip(TagChips.swap(sheetText, group, old, new, uiState.tagDefinitions, replacedWords, ignoredTags))
                         },
                     )
                 }

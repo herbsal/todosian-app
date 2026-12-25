@@ -109,6 +109,7 @@ import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.utils.MarkdownParser
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Suppress("DEPRECATION") // dismissState this little fella causes problems with the new Material3 API, so we have to use the deprecated one for now
@@ -600,6 +601,35 @@ internal fun showDatePicker(
         initial.year,
         initial.monthValue - 1,
         initial.dayOfMonth,
+    ).show()
+}
+
+/** Picks a day, then its time or [noTimeLabel] for a day without one. */
+internal fun showDueDatePicker(
+    context: android.content.Context,
+    initialDay: LocalDate,
+    initialTime: LocalTime?,
+    noTimeLabel: String,
+    onPicked: (LocalDate, LocalTime?) -> Unit,
+) {
+    val startTime = initialTime ?: LocalTime.of(9, 0)
+    DatePickerDialog(
+        context,
+        { _, year, month, dayOfMonth ->
+            val day = LocalDate.of(year, month + 1, dayOfMonth)
+            TimePickerDialog(
+                context,
+                { _, hour, minute -> onPicked(day, LocalTime.of(hour, minute)) },
+                startTime.hour,
+                startTime.minute,
+                DateFormat.is24HourFormat(context),
+            ).apply {
+                setButton(android.content.DialogInterface.BUTTON_NEUTRAL, noTimeLabel) { _, _ -> onPicked(day, null) }
+            }.show()
+        },
+        initialDay.year,
+        initialDay.monthValue - 1,
+        initialDay.dayOfMonth,
     ).show()
 }
 

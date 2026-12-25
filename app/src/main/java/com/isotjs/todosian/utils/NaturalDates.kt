@@ -13,6 +13,10 @@ data class DateMatch(val text: String, val date: LocalDate, val time: LocalTime?
     /** Where the date and time words were in the text searched, in their order. */
     var ranges: List<IntRange> = emptyList()
         internal set
+
+    /** False when only a time was found and the day follows from it. */
+    var hasDay: Boolean = true
+        internal set
 }
 
 /**
@@ -171,6 +175,9 @@ object NaturalDates {
             .trim()
             .trim(',', ';', ':', '-', ' ')
         if (text.isEmpty()) return null
-        return DateMatch(text, resolvedDate, time).also { match -> match.ranges = removed.sortedBy { it.first } }
+        return DateMatch(text, resolvedDate, time).also { match ->
+            match.ranges = removed.sortedBy { it.first }
+            match.hasDay = date != null
+        }
     }
 }
