@@ -42,6 +42,7 @@ import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.utils.TaskMarkers
 import com.isotjs.todosian.utils.ai.AiTextGuard
+import com.isotjs.todosian.utils.ai.AiTextHistory
 import kotlinx.coroutines.launch
 
 /**
@@ -75,10 +76,8 @@ class AiCleanupState {
     var running by mutableStateOf(false)
         internal set
 
-    /** The text before the last cleanup and the text it produced, for "Undo". */
-    var original by mutableStateOf<String?>(null)
-        internal set
-    var cleaned by mutableStateOf<String?>(null)
+    /** The texts before the cleanups, for "Undo" as long as the task is open. */
+    var history by mutableStateOf(AiTextHistory())
         internal set
     var failure by mutableStateOf<AiFailure?>(null)
         internal set
@@ -120,6 +119,7 @@ fun aiCleanupShown(settings: AppSettings): Boolean {
 /**
  * The "AI" button at the end of a task's text field. Tapping it cleans up [currentText] and hands
  * the result to [onCleaned]; nothing is loaded or sent anywhere without the person's yes.
+ * [fullText] is the whole text to go back to with "Undo", also with tags shown beside the field.
  * [prepare] runs right before, e.g. to turn tag words into tags so the AI does not get them.
  * [protect] gives the parts of the text the AI must keep, e.g. words that become a tag.
  * [verify] may reject a result (e.g. when the words for a date changed).
@@ -132,6 +132,7 @@ fun AiCleanupButton(
     currentText: () -> String,
     onCleaned: (String) -> Unit,
     markers: TaskMarkers = TaskMarkers.Default,
+    fullText: () -> String = currentText,
     prepare: () -> Unit = {},
     protect: (text: String) -> List<IntRange> = { emptyList() },
     verify: (original: String, cleaned: String) -> Boolean = { _, _ -> true },
@@ -144,6 +145,7 @@ fun AiCleanupButton(
 
     fun run() {
         if (state.running) return
+        val before = fullText()
         prepare()
         val start = currentText()
         if (start.isBlank()) return
@@ -157,8 +159,7 @@ fun AiCleanupButton(
             state.noticeText = start
             when (result) {
                 is AiCleanupResult.Cleaned -> {
-                    state.original = start
-                    state.cleaned = result.text
+                    state.history = state.history.cleaned(before)
                     onCleaned(result.text)
                 }
                 AiCleanupResult.Unchanged -> state.unchanged = true
@@ -250,11 +251,12 @@ fun AiCleanupButton(
 }
 
 /**
- * Under the text field: a thin bar while the AI works, then "✨ Cleaned up with AI · Undo" as long
- * as the text is still the cleaned one, or why it did not work.
+ * Under the text field: a thin bar while the AI works, then why it did not work, or
+ * "✨ Cleaned up with AI · Undo". Undo stays while the task is open, also after more typing, and
+ * brings back the whole text ([fullText]) from before the cleanup; "Redo" returns to the newer one.
  */
 @Composable
-fun AiCleanupNotice(state: AiCleanupState, currentText: String, onUndo: (String) -> Unit) {
+fun AiCleanupNotice(state: AiCleanupState, currentText: String, onRestore: (String) -> Unit, fullText: String = currentText) {
     if (state.running) {
         LinearProgressIndicator(
             color = MaterialTheme.colorScheme.tertiary,
@@ -262,29 +264,10 @@ fun AiCleanupNotice(state: AiCleanupState, currentText: String, onUndo: (String)
         )
         return
     }
-    val original = state.original
     val noticeShown = state.noticeText == currentText
     val failure = state.failure.takeIf { noticeShown }
-    when {
-        original != null && state.cleaned == currentText -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            BadgedSparkle(badge = "AI", filled = true, tint = MaterialTheme.colorScheme.tertiary)
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = stringResource(R.string.ai_cleanup_done),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.tertiary,
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            TextButton(onClick = {
-                state.original = null
-                state.cleaned = null
-                onUndo(original)
-            }) { Text(text = stringResource(R.string.ai_cleanup_undo)) }
-        }
-        failure != null -> Column(modifier = Modifier.padding(top = 4.dp)) {
+    if (failure != null) {
+        Column(modifier = Modifier.padding(top = 4.dp)) {
             val rejection = state.rejection
             Text(
                 text = if (rejection == null) {
@@ -303,12 +286,38 @@ fun AiCleanupNotice(state: AiCleanupState, currentText: String, onUndo: (String)
                 )
             }
         }
-        noticeShown && state.unchanged -> Text(
+    } else if (noticeShown && state.unchanged) {
+        Text(
             text = stringResource(R.string.ai_cleanup_unchanged),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
         )
+    }
+
+    val history = state.history
+    if (!history.canUndo && history.redo == null) return
+    fun restore(step: Pair<String, AiTextHistory>?) {
+        val (text, after) = step ?: return
+        state.clearNotice()
+        state.history = after
+        onRestore(text)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        BadgedSparkle(badge = "AI", filled = history.redo == null, tint = MaterialTheme.colorScheme.tertiary)
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = stringResource(if (history.redo == null) R.string.ai_cleanup_done else R.string.ai_cleanup_undone),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.weight(1f),
+        )
+        if (history.canUndo) {
+            TextButton(onClick = { restore(history.undo(fullText)) }) { Text(text = stringResource(R.string.ai_cleanup_undo)) }
+        }
+        if (history.redo != null) {
+            TextButton(onClick = { restore(history.redo(fullText)) }) { Text(text = stringResource(R.string.ai_cleanup_redo)) }
+        }
     }
 }
 

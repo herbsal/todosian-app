@@ -672,6 +672,8 @@
     <string name="ai_cleanup_button">Mit KI aufräumen (Gemini Nano, auf dem Gerät)</string>
     <string name="ai_cleanup_done">Mit KI aufgeräumt</string>
     <string name="ai_cleanup_undo">Rückgängig</string>
+    <string name="ai_cleanup_undone">Originaltext ist zurück</string>
+    <string name="ai_cleanup_redo">Wiederholen</string>
     <string name="ai_cleanup_running">KI räumt auf…</string>
     <string name="ai_cleanup_failed_busy">KI gerade beschäftigt, bitte gleich nochmal</string>
     <string name="ai_cleanup_failed_limit">KI-Tageslimit erreicht</string>
