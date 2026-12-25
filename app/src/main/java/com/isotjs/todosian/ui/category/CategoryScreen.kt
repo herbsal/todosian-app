@@ -399,6 +399,17 @@ fun CategoryScreen(
                     )
                 }
             }
+            // Turns all tag words of a new task into tags, also the last and the dictated ones.
+            val settleAllTags: () -> Unit = {
+                if (isNewTask && settings.tagRecognition) {
+                    settleTags(fieldValueFor(sheetField, sheetText), uiState.tagDefinitions, ignoredTags, settings.tagRecognitionRemoveWords, all = true)
+                        ?.let { (value, replaced) ->
+                            replacedWords = replacedWords + replaced
+                            sheetField = value
+                            sheetText = value.text
+                        }
+                }
+            }
             val todoTextBringIntoView = remember { BringIntoViewRequester() }
             val recurrenceBringIntoView = remember { BringIntoViewRequester() }
             val titleRes = when (sheetMode) {
@@ -467,6 +478,7 @@ fun CategoryScreen(
                                     sheetText = cleaned
                                 },
                                 markers = settings.toTaskMarkers(),
+                                prepare = settleAllTags,
                                 protect = { words -> protectedWords(words, recognizeWords) },
                                 verify = { original, cleaned -> keepsRecognized(original, cleaned, recognizeWords) },
                             )
@@ -496,14 +508,9 @@ fun CategoryScreen(
                         .onFocusEvent { focusState ->
                             if (focusState.isFocused) {
                                 scope.launch { todoTextBringIntoView.bringIntoView() }
-                            } else if (fieldFocused && isNewTask && settings.tagRecognition) {
+                            } else if (fieldFocused) {
                                 // Leaving the field: the last tag words (also dictated ones) become tags.
-                                settleTags(fieldValueFor(sheetField, sheetText), uiState.tagDefinitions, ignoredTags, settings.tagRecognitionRemoveWords, all = true)
-                                    ?.let { (value, replaced) ->
-                                        replacedWords = replacedWords + replaced
-                                        sheetField = value
-                                        sheetText = value.text
-                                    }
+                                settleAllTags()
                             }
                             fieldFocused = focusState.isFocused
                         },

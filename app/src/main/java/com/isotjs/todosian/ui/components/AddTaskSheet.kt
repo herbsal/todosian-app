@@ -231,6 +231,13 @@ fun AddTaskSheet(
         draft.setText(full, definitions, cursor)
     }
 
+    /** Turns all tag words into tags, also the last and the dictated ones. */
+    fun settleAllTags() {
+        if (!settings.tagRecognition) return
+        settleTags(draft.value, definitions, ignoredTags, settings.tagRecognitionRemoveWords, all = true)
+            ?.let { (value, replaced) -> setText(value.text, value.selection.end, replaced) }
+    }
+
     fun close() {
         closing = true
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
@@ -370,6 +377,7 @@ fun AddTaskSheet(
                                 currentText = { draft.words },
                                 onCleaned = { cleaned -> draft.replaceWords(cleaned) },
                                 markers = markers,
+                                prepare = ::settleAllTags,
                                 protect = { words -> protectedWords(words, recognizeWords) },
                                 verify = { original, cleaned -> keepsRecognized(original, cleaned, recognizeWords) },
                             )
@@ -404,11 +412,8 @@ fun AddTaskSheet(
                     .heightIn(min = EdgeFieldMinHeight)
                     .focusRequester(focusRequester)
                     .onFocusEvent { state ->
-                        if (!state.isFocused && fieldFocused && settings.tagRecognition) {
-                            // Leaving the field: the last tag words (also dictated ones) become tags.
-                            settleTags(draft.value, definitions, ignoredTags, settings.tagRecognitionRemoveWords, all = true)
-                                ?.let { (value, replaced) -> setText(value.text, value.selection.end, replaced) }
-                        }
+                        // Leaving the field: the last tag words (also dictated ones) become tags.
+                        if (!state.isFocused && fieldFocused) settleAllTags()
                         fieldFocused = state.isFocused
                     },
             )

@@ -9,6 +9,10 @@ import java.time.temporal.TemporalAdjusters
 /** A date and optional time found in a task, with the task [text] without them. */
 data class DateMatch(val text: String, val date: LocalDate, val time: LocalTime?) {
     val dateTime: LocalDateTime? get() = time?.let { date.atTime(it) }
+
+    /** Where the date and time words were in the text searched, in their order. */
+    var ranges: List<IntRange> = emptyList()
+        internal set
 }
 
 /**
@@ -167,6 +171,6 @@ object NaturalDates {
             .trim()
             .trim(',', ';', ':', '-', ' ')
         if (text.isEmpty()) return null
-        return DateMatch(text, resolvedDate, time)
+        return DateMatch(text, resolvedDate, time).also { match -> match.ranges = removed.sortedBy { it.first } }
     }
 }

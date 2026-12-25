@@ -120,6 +120,7 @@ fun aiCleanupShown(settings: AppSettings): Boolean {
 /**
  * The "AI" button at the end of a task's text field. Tapping it cleans up [currentText] and hands
  * the result to [onCleaned]; nothing is loaded or sent anywhere without the person's yes.
+ * [prepare] runs right before, e.g. to turn tag words into tags so the AI does not get them.
  * [protect] gives the parts of the text the AI must keep, e.g. words that become a tag.
  * [verify] may reject a result (e.g. when the words for a date changed).
  */
@@ -131,6 +132,7 @@ fun AiCleanupButton(
     currentText: () -> String,
     onCleaned: (String) -> Unit,
     markers: TaskMarkers = TaskMarkers.Default,
+    prepare: () -> Unit = {},
     protect: (text: String) -> List<IntRange> = { emptyList() },
     verify: (original: String, cleaned: String) -> Boolean = { _, _ -> true },
 ) {
@@ -141,8 +143,10 @@ fun AiCleanupButton(
     var askHint by remember { mutableStateOf(false) }
 
     fun run() {
+        if (state.running) return
+        prepare()
         val start = currentText()
-        if (start.isBlank() || state.running) return
+        if (start.isBlank()) return
         state.clearNotice()
         state.running = true
         scope.launch {
