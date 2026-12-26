@@ -239,7 +239,6 @@
     <string name="settings_notification_permission_denied">Notifications are disabled, so due reminders cannot be shown.</string>
 
     <string name="settings_reminder_time">Reminder time</string>
-    <string name="settings_reminder_time_subtitle">Remind me about due-soon tasks every day at %1$s. (might not be on time)</string>
     <string name="action_ok">OK</string>
 
     <!-- Notifications -->
@@ -268,11 +267,9 @@
     <string name="folder_watch_channel_description">Shown while Todosian watches your note folders for changes.</string>
     <string name="folder_watch_notification_title">Watching your notes</string>
     <string name="folder_watch_notification_text">Reminders follow changes from other apps right away.</string>
-    <string name="settings_reminder_profiles">Reminder profiles</string>
-    <string name="settings_reminder_profiles_subtitle">Extra reminders by tag, chosen per folder on this device</string>
-    <string name="settings_reminder_profiles_subtitle_off">Off</string>
+    <string name="settings_reminder_profiles">People and profiles</string>
     <string name="settings_reminder_profiles_enabled">Reminders from profiles</string>
-    <string name="settings_reminder_profiles_enabled_subtitle">Reminders with ⏰ on a task always ring.</string>
+    <string name="settings_reminder_profiles_enabled_subtitle">Extra reminders by tag, chosen per folder below.</string>
     <string name="settings_reminder_profiles_none">None</string>
     <string name="settings_reminder_profiles_empty">No profiles yet. Add notes to Todosian/Reminders/ in this folder.</string>
     <string name="notification_due_channel_name">Due reminders</string>
@@ -464,14 +461,9 @@
     <string name="category_first_step">First step (optional)</string>
     <string name="category_first_step_hint">e.g. today 6 pm find the documents</string>
     <string name="settings_new_task_alerts">New tasks</string>
-    <string name="settings_new_task_alerts_off">Off: no message for tasks someone else adds</string>
-    <plurals name="settings_new_task_alerts_lists">
-        <item quantity="one">Message for new tasks in %d list</item>
-        <item quantity="other">Message for new tasks in %d lists</item>
-    </plurals>
-    <string name="settings_new_task_alerts_hint">When someone else adds a task to one of these lists, for example via Syncthing, you get a message right away, also without ⏰. Tasks you add on this device do not count. Only tasks for the people chosen under “Remind me about” count. How fast it arrives depends on “Notice changes from other apps”.</string>
+    <string name="settings_new_task_alerts_subtitle">When they come in from outside, e.g. via Syncthing</string>
     <string name="notification_new_task_channel_name">New tasks</string>
-    <string name="notification_new_task_channel_description">Tells you when someone else adds a task to a list you chose.</string>
+    <string name="notification_new_task_channel_description">Tells you when tasks come in from outside.</string>
     <string name="notification_new_task_title">New for you in %1$s</string>
     <plurals name="notification_new_tasks_title">
         <item quantity="one">%1$d new task for you in %2$s</item>
@@ -530,7 +522,7 @@
     <string name="settings_section_tasks">Tasks</string>
     <string name="settings_section_tasks_summary">Sorting, grouping, new tasks, subtasks</string>
     <string name="settings_section_reminders">Reminders</string>
-    <string name="settings_section_reminders_summary">Repeat, profiles, alerts for new tasks</string>
+    <string name="settings_section_reminders_summary">New tasks, reminders, exceptions</string>
     <string name="settings_section_tags">Tags &amp; quick views</string>
     <string name="settings_section_tags_summary">Tag editor, display, recognition</string>
     <string name="settings_section_sync">Sync &amp; conflicts</string>
@@ -948,4 +940,41 @@
     <string name="date_hint_move_to">Move to: %1$s</string>
     <string name="date_hint_start_fix">Start on the due date</string>
     <string name="date_hint_reminder_fix">Remind on the due date</string>
+
+    <!-- Reminders page: levels and exceptions -->
+    <string name="settings_alerts_about">Tell me about</string>
+    <string name="settings_timed_reminders">Reminders</string>
+    <string name="settings_timed_reminders_subtitle">At the time set on the task ⏰</string>
+    <string name="settings_daily_overview">Daily overview</string>
+    <string name="settings_daily_overview_subtitle">Tasks due soon, around %1$s. Tap to change the time.</string>
+    <string name="settings_alert_exceptions">Exceptions</string>
+    <string name="settings_alert_exceptions_none">None, all lists may notify</string>
+    <string name="settings_reminder_advanced">Advanced</string>
+    <string name="settings_reminder_advanced_summary">Repeat, people, profiles, watching</string>
+    <string name="settings_reminder_people_profiles_subtitle">Whose tasks notify, extra reminders by tag</string>
+    <string name="alert_exceptions_hint">Tap on the right to switch the level. “Only ⏰”: no message for new tasks, reminders still come. Applies to this device only.</string>
+    <string name="alert_exceptions_search">Find a list or folder</string>
+    <string name="alert_exceptions_search_clear">Clear search</string>
+    <string name="alert_exceptions_nothing_found">Nothing found</string>
+    <string name="alert_exceptions_open">Open folder</string>
+    <string name="alert_exceptions_close">Close folder</string>
+    <string name="alert_exceptions_missing">No longer there</string>
+    <string name="alert_exceptions_folder_note">Also for new notes in it</string>
+    <string name="alert_exceptions_for_all_in">For everything in “%1$s”, replaces the exceptions</string>
+    <string name="alert_level_all">All</string>
+    <string name="alert_level_reminders">Only ⏰</string>
+    <string name="alert_level_none">Nothing</string>
+    <string name="alert_level_mixed">Mixed</string>
+    <string name="notification_new_task_open">Open</string>
+    <string name="notification_new_task_mute">Mute list</string>
+    <string name="notification_new_tasks_many">%1$d new tasks in %2$d lists</string>
+    <string name="notification_muted_title">%1$s is muted</string>
+    <string name="notification_muted_new_text">New tasks are no longer announced, reminders with ⏰ still come. Change it under Reminders → Exceptions.</string>
+    <string name="notification_muted_all_text">No more messages and reminders. Change it under Reminders → Exceptions.</string>
+    <string name="notification_muted_undo">Undo</string>
+    <string name="notification_muted_all">Mute ⏰ too</string>
+    <plurals name="alert_exceptions_count">
+        <item quantity="one">%d exception</item>
+        <item quantity="other">%d exceptions</item>
+    </plurals>
 </resources>

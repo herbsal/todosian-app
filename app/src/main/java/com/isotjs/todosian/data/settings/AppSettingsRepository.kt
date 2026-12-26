@@ -67,6 +67,12 @@ interface AppSettingsRepository {
 
     fun setProfileRemindersEnabled(enabled: Boolean)
 
+    fun setNewTaskAlertsEnabled(enabled: Boolean) {}
+
+    fun setTimedRemindersEnabled(enabled: Boolean) {}
+
+    fun setDailyOverviewEnabled(enabled: Boolean) {}
+
     /** How keyword tags appear in task rows (encoded [com.isotjs.todosian.utils.TagDisplaySettings]). */
     fun setTagDisplay(encoded: String) {}
 
@@ -241,6 +247,18 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putBoolean(KEY_PROFILE_REMINDERS, enabled) }
     }
 
+    override fun setNewTaskAlertsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_NEW_TASK_ALERTS, enabled) }
+    }
+
+    override fun setTimedRemindersEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_TIMED_REMINDERS, enabled) }
+    }
+
+    override fun setDailyOverviewEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_DAILY_OVERVIEW, enabled) }
+    }
+
     override fun setTagDisplay(encoded: String) {
         prefs.edit { putString(KEY_TAG_DISPLAY, encoded) }
     }
@@ -369,6 +387,9 @@ class SharedPrefsAppSettingsRepository(
                 runCatching { ConflictMode.valueOf(raw) }.getOrNull()
             } ?: ConflictMode.SUGGEST,
             profileRemindersEnabled = prefs.getBoolean(KEY_PROFILE_REMINDERS, true),
+            newTaskAlertsEnabled = prefs.getBoolean(KEY_NEW_TASK_ALERTS, true),
+            timedRemindersEnabled = prefs.getBoolean(KEY_TIMED_REMINDERS, true),
+            dailyOverviewEnabled = prefs.getBoolean(KEY_DAILY_OVERVIEW, true),
             tagDisplay = prefs.getString(KEY_TAG_DISPLAY, null).orEmpty(),
             filterBar = prefs.getString(KEY_FILTER_BAR, null).orEmpty(),
             tagRecognition = prefs.getBoolean(KEY_TAG_RECOGNITION, true),
@@ -436,6 +457,9 @@ class SharedPrefsAppSettingsRepository(
             readTaskIdMode(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
 
         private const val KEY_PROFILE_REMINDERS = "profile_reminders_enabled"
+        private const val KEY_NEW_TASK_ALERTS = "new_task_alerts_enabled"
+        private const val KEY_TIMED_REMINDERS = "timed_reminders_enabled"
+        private const val KEY_DAILY_OVERVIEW = "daily_overview_enabled"
         private const val KEY_TAG_DISPLAY = "tag_display"
         private const val KEY_FILTER_BAR = "filter_bar"
         private const val KEY_TAG_RECOGNITION = "tag_recognition"

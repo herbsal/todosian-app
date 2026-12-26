@@ -168,6 +168,7 @@ When preparing for a release:
 1. The app uses `AlarmManager.setAndAllowWhileIdle()` to schedule a single daily reminder at a user-configurable time (default 19:00). A `BroadcastReceiver` (`DueReminderReceiver`) handles the alarm and `BOOT_COMPLETED` to re-arm the alarm after reboot.
 2. The alarm fires → `DueReminderNotifier.checkAndNotify()` scans the selected folder for due-soon tasks (due within the next 2 days) and posts a single notification per day (deduplicated by signature).
 3. Reminders are tied to Tasks plugin support (enabled in Settings). The reminder time is also configurable in Settings.
+   What notifies at all is set in three switches (new tasks, ⏰ reminders, daily overview); `AlertRules` holds the exceptions per folder and note (all, only reminders, nothing), stored per vault on the device.
 4. Android 13+ requires `POST_NOTIFICATIONS` to show reminders; `RECEIVE_BOOT_COMPLETED` is required to re-arm the alarm after reboot.
 5. No network permission is used.
 6. Do not switch reminders back to WorkManager periodic work: periodic work is inexact and does not honor a fixed time of day, which caused reminders to not fire in the evening.
