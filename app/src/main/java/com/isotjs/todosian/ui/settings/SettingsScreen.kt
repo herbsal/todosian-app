@@ -72,7 +72,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FiberNew
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
@@ -160,6 +162,7 @@ import androidx.compose.material.icons.filled.Fingerprint
 import com.isotjs.todosian.data.settings.FolderWatchMode
 import com.isotjs.todosian.data.settings.ReminderRepeat
 import com.isotjs.todosian.sync.FolderWatchScheduler
+import com.isotjs.todosian.notifications.DueReminderNotifier
 import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.ui.components.DailyFocusRangeDialog
 import com.isotjs.todosian.ui.components.NumberWheelDialog
@@ -267,8 +270,6 @@ fun SettingsScreen(
     var showMergedConflictsDialog by remember { mutableStateOf(false) }
     var showUndoHistory by remember { mutableStateOf(false) }
     var showReminderProfilesDialog by remember { mutableStateOf(false) }
-    var showNewTaskAlertDialog by remember { mutableStateOf(false) }
-    var newTaskAlertFiles by remember { mutableStateOf(preferencesManager.getNewTaskAlertFiles()) }
     var showKeywordEditor by remember { mutableStateOf(false) }
     var showTagDisplayDialog by remember { mutableStateOf(false) }
     var showFilterBarDialog by remember { mutableStateOf(false) }
@@ -501,20 +502,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showNewTaskAlertDialog) {
-        NewTaskAlertDialog(
-            fileRepository = fileRepository,
-            selected = newTaskAlertFiles,
-            onSave = { files ->
-                preferencesManager.saveNewTaskAlertFiles(files)
-                newTaskAlertFiles = files
-                showNewTaskAlertDialog = false
-                TaskReminderScheduler.requestSync(context)
-            },
-            onDismiss = { showNewTaskAlertDialog = false },
-        )
-    }
-
     if (showTagDisplayDialog) {
         TagDisplayDialog(
             fileRepository = fileRepository,
@@ -717,7 +704,9 @@ fun SettingsScreen(
 
     // Main page with the sections; each section opens as its own page, "back" returns to the main page.
     var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
-    BackHandler(enabled = section != null) { section = null }
+    BackHandler(enabled = section != null) { section = section?.parent }
+
+    val alertExceptions = if (section == SettingsSection.REMINDER_EXCEPTIONS) rememberAlertExceptionsState(fileRepository) else null
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -729,7 +718,7 @@ fun SettingsScreen(
             LargeTopAppBar(
                 title = { Text(text = stringResource(section?.title ?: R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { if (section != null) section = null else onBack() }) {
+                    IconButton(onClick = { if (section != null) section = section?.parent else onBack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cd_navigate_back),
@@ -1157,12 +1146,62 @@ fun SettingsScreen(
                     }
                     SettingsSection.REMINDERS -> {
                 item {
+                    SettingsGroup(title = stringResource(R.string.settings_alerts_about)) {
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.FiberNew,
+                            title = stringResource(R.string.settings_new_task_alerts),
+                            subtitle = stringResource(R.string.settings_new_task_alerts_subtitle),
+                            checked = settings.newTaskAlertsEnabled,
+                            onCheckedChange = { appSettingsRepository.setNewTaskAlertsEnabled(it) },
+                        )
+
+                        SettingsDivider()
+
+                        SettingsSwitchRow(
+                            icon = Icons.Filled.NotificationsActive,
+                            title = stringResource(R.string.settings_timed_reminders),
+                            subtitle = stringResource(R.string.settings_timed_reminders_subtitle),
+                            checked = settings.timedRemindersEnabled,
+                            onCheckedChange = { appSettingsRepository.setTimedRemindersEnabled(it) },
+                        )
+
+                        if (settings.enableTasksPluginSupport) {
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Filled.Schedule,
+                                title = stringResource(R.string.settings_daily_overview),
+                                subtitle = stringResource(R.string.settings_daily_overview_subtitle, reminderTimeLabel),
+                                checked = settings.dailyOverviewEnabled,
+                                onCheckedChange = {
+                                    appSettingsRepository.setDailyOverviewEnabled(it)
+                                    if (!it) DueReminderNotifier.cancel(context)
+                                },
+                                onClick = { showReminderTimeDialog = true },
+                            )
+                        }
+                    }
+                }
+                item {
                     val reminderIssues = rememberReminderIssues()
                     var showReminderHealth by remember { mutableStateOf(false) }
                     if (showReminderHealth) ReminderHealthDialog(issues = reminderIssues, onDismiss = { showReminderHealth = false })
-                    SettingsGroup(title = null) {
+                    val exceptions = alertExceptionCount()
+                    SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
                         SettingsNavRow(
-                            icon = Icons.Filled.NotificationsActive,
+                            icon = Icons.Filled.NotificationsOff,
+                            title = stringResource(R.string.settings_alert_exceptions),
+                            subtitle = if (exceptions == 0) {
+                                stringResource(R.string.settings_alert_exceptions_none)
+                            } else {
+                                pluralStringResource(R.plurals.alert_exceptions_count, exceptions, exceptions)
+                            },
+                            onClick = { section = SettingsSection.REMINDER_EXCEPTIONS },
+                        )
+
+                        SettingsDivider()
+
+                        SettingsNavRow(
+                            icon = Icons.Filled.CheckCircle,
                             title = stringResource(R.string.reminder_health_title),
                             subtitle = stringResource(
                                 if (reminderIssues.isEmpty()) R.string.reminder_health_ok else R.string.reminder_health_problem,
@@ -1173,6 +1212,19 @@ fun SettingsScreen(
 
                         SettingsDivider()
 
+                        SettingsNavRow(
+                            icon = Icons.Filled.Tune,
+                            title = stringResource(SettingsSection.REMINDER_ADVANCED.title),
+                            subtitle = stringResource(SettingsSection.REMINDER_ADVANCED.summary),
+                            onClick = { section = SettingsSection.REMINDER_ADVANCED },
+                        )
+                    }
+                }
+                    }
+                    SettingsSection.REMINDER_EXCEPTIONS -> alertExceptions?.let { alertExceptionItems(it) }
+                    SettingsSection.REMINDER_ADVANCED -> {
+                item {
+                    SettingsGroup(title = null) {
                         SettingsNavRow(
                             icon = Icons.Filled.Schedule,
                             title = stringResource(R.string.settings_reminder_repeat),
@@ -1188,39 +1240,13 @@ fun SettingsScreen(
                         SettingsNavRow(
                             icon = Icons.Filled.NotificationsActive,
                             title = stringResource(R.string.settings_reminder_profiles),
-                            subtitle = if (settings.profileRemindersEnabled) {
-                                stringResource(R.string.settings_reminder_profiles_subtitle)
-                            } else {
-                                stringResource(R.string.settings_reminder_profiles_subtitle_off)
-                            },
+                            subtitle = stringResource(R.string.settings_reminder_people_profiles_subtitle),
                             onClick = { showReminderProfilesDialog = true },
                         )
 
                         SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.FiberNew,
-                            title = stringResource(R.string.settings_new_task_alerts),
-                            subtitle = if (newTaskAlertFiles.isEmpty()) {
-                                stringResource(R.string.settings_new_task_alerts_off)
-                            } else {
-                                pluralStringResource(R.plurals.settings_new_task_alerts_lists, newTaskAlertFiles.size, newTaskAlertFiles.size)
-                            },
-                            onClick = { showNewTaskAlertDialog = true },
-                        )
-
-                        if (settings.enableTasksPluginSupport) {
-                            SettingsDivider()
-                            SettingsNavRow(
-                                icon = Icons.Filled.Schedule,
-                                title = stringResource(R.string.settings_reminder_time),
-                                subtitle = stringResource(
-                                    R.string.settings_reminder_time_subtitle,
-                                    reminderTimeLabel
-                                ),
-                                onClick = { showReminderTimeDialog = true },
-                            )
-                        }
+                        FolderWatchRow(settings.folderWatchMode, hasAllFilesAccess) { showFolderWatchDialog = true }
                     }
                 }
                     }
@@ -1281,19 +1307,7 @@ fun SettingsScreen(
                     SettingsSection.SYNC -> {
                 item {
                     SettingsGroup(title = null) {
-                        SettingsNavRow(
-                            icon = Icons.Filled.Sync,
-                            title = stringResource(R.string.settings_folder_watch),
-                            subtitle = stringResource(
-                                R.string.settings_folder_watch_subtitle,
-                                if (settings.folderWatchMode == FolderWatchMode.INSTANT && !hasAllFilesAccess) {
-                                    stringResource(R.string.settings_folder_watch_no_access)
-                                } else {
-                                    folderWatchLabel(settings.folderWatchMode)
-                                },
-                            ),
-                            onClick = { showFolderWatchDialog = true },
-                        )
+                        FolderWatchRow(settings.folderWatchMode, hasAllFilesAccess) { showFolderWatchDialog = true }
 
                         SettingsDivider()
 
@@ -1441,6 +1455,24 @@ private fun SettingsGroup(
 }
 
 @Composable
+private fun FolderWatchRow(mode: FolderWatchMode, hasAllFilesAccess: Boolean, onClick: () -> Unit) {
+    SettingsNavRow(
+        icon = Icons.Filled.Sync,
+        title = stringResource(R.string.settings_folder_watch),
+        subtitle = stringResource(
+            R.string.settings_folder_watch_subtitle,
+            if (mode == FolderWatchMode.INSTANT && !hasAllFilesAccess) {
+                stringResource(R.string.settings_folder_watch_no_access)
+            } else {
+                folderWatchLabel(mode)
+            },
+        ),
+        onClick = onClick,
+    )
+}
+
+/** A row with a switch; with [onClick] a tap next to the switch opens more about it. */
+@Composable
 private fun SettingsSwitchRow(
     icon: ImageVector,
     title: String,
@@ -1448,6 +1480,7 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     subtitle: String? = null,
     enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
 ) {
     ListItem(
         headlineContent = { Text(text = title) },
@@ -1465,6 +1498,7 @@ private fun SettingsSwitchRow(
             )
         },
         colors = transparentListItemColors(),
+        modifier = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
     )
 }
 
@@ -1825,27 +1859,6 @@ private fun reminderRepeatLabel(repeat: ReminderRepeat): String = when (repeat) 
 private fun folderWatchLabel(mode: FolderWatchMode): String = when (mode) {
     FolderWatchMode.PERIODIC -> stringResource(R.string.settings_folder_watch_periodic)
     FolderWatchMode.INSTANT -> stringResource(R.string.settings_folder_watch_instant)
-}
-
-/**
- * Lists whose new tasks are announced on this device ("New for you"), also without ⏰. Who counts
- * as "you" follows the "Remind about" choice of the reminder profiles.
- */
-@Composable
-private fun NewTaskAlertDialog(
-    fileRepository: FileRepository,
-    selected: Set<String>,
-    onSave: (Set<String>) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ListChoiceDialog(
-        fileRepository = fileRepository,
-        title = stringResource(R.string.settings_new_task_alerts),
-        hint = stringResource(R.string.settings_new_task_alerts_hint),
-        isChecked = { key, changed -> (key in selected) != (key in changed) },
-        onSave = { changed -> onSave((selected - changed) + (changed - selected)) },
-        onDismiss = onDismiss,
-    )
 }
 
 /** All lists with a checkbox each. [isChecked] and [onSave] get the lists tapped since it opened. */
@@ -2246,10 +2259,20 @@ private enum class SettingsSection(@StringRes val title: Int, @StringRes val sum
     VIEW(R.string.settings_section_view, R.string.settings_section_view_summary),
     TASKS(R.string.settings_section_tasks, R.string.settings_section_tasks_summary),
     REMINDERS(R.string.settings_section_reminders, R.string.settings_section_reminders_summary),
+    REMINDER_EXCEPTIONS(R.string.settings_alert_exceptions, R.string.settings_alert_exceptions_none),
+    REMINDER_ADVANCED(R.string.settings_reminder_advanced, R.string.settings_reminder_advanced_summary),
     TAGS(R.string.settings_section_tags, R.string.settings_section_tags_summary),
     AI(R.string.settings_section_ai, R.string.settings_section_ai_summary),
     SYNC(R.string.settings_section_sync, R.string.settings_section_sync_summary),
     EXPERT(R.string.settings_section_expert, R.string.settings_section_expert_summary),
+    ;
+
+    /** The page "back" leads to; null is the main page. */
+    val parent: SettingsSection?
+        get() = when (this) {
+            REMINDER_EXCEPTIONS, REMINDER_ADVANCED -> REMINDERS
+            else -> null
+        }
 }
 
 /** Gemini Nano on this device: what is there, what can be loaded, the variant and the switch. */

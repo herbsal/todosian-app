@@ -239,7 +239,6 @@
     <string name="settings_notification_permission_denied">Benachrichtigungen sind ausgeschaltet, deshalb können keine Erinnerungen erscheinen.</string>
 
     <string name="settings_reminder_time">Uhrzeit der Fälligkeits-Erinnerung</string>
-    <string name="settings_reminder_time_subtitle">Täglich um %1$s an bald fällige Aufgaben erinnern (nicht immer pünktlich).</string>
     <string name="action_ok">OK</string>
 
     <!-- Notifications -->
@@ -268,11 +267,9 @@
     <string name="folder_watch_channel_description">Erscheint, solange Todosian deine Notizordner auf Änderungen überwacht.</string>
     <string name="folder_watch_notification_title">Notizen werden überwacht</string>
     <string name="folder_watch_notification_text">Erinnerungen folgen Änderungen anderer Apps sofort.</string>
-    <string name="settings_reminder_profiles">Erinnerungsprofile</string>
-    <string name="settings_reminder_profiles_subtitle">Zusätzliche Erinnerungen je Tag, pro Ordner auf diesem Gerät gewählt</string>
-    <string name="settings_reminder_profiles_subtitle_off">Aus</string>
+    <string name="settings_reminder_profiles">Personen und Profile</string>
     <string name="settings_reminder_profiles_enabled">Erinnerungen aus Profilen</string>
-    <string name="settings_reminder_profiles_enabled_subtitle">Erinnerungen mit ⏰ an einer Aufgabe melden sich immer.</string>
+    <string name="settings_reminder_profiles_enabled_subtitle">Zusätzliche Erinnerungen je Tag, unten pro Ordner gewählt.</string>
     <string name="settings_reminder_profiles_none">Keines</string>
     <string name="settings_reminder_profiles_empty">Noch keine Profile. Lege Notizen in Todosian/Reminders/ in diesem Ordner an.</string>
     <string name="notification_due_channel_name">Fälligkeits-Erinnerungen</string>
@@ -464,14 +461,9 @@
     <string name="category_first_step">Erster Schritt (optional)</string>
     <string name="category_first_step_hint">z. B. heute 18 Uhr Unterlagen raussuchen</string>
     <string name="settings_new_task_alerts">Neue Aufgaben</string>
-    <string name="settings_new_task_alerts_off">Aus: keine Meldung, wenn jemand anderes Aufgaben hinzufügt</string>
-    <plurals name="settings_new_task_alerts_lists">
-        <item quantity="one">Meldung bei neuen Aufgaben in %d Liste</item>
-        <item quantity="other">Meldung bei neuen Aufgaben in %d Listen</item>
-    </plurals>
-    <string name="settings_new_task_alerts_hint">Fügt jemand anderes eine Aufgabe in eine dieser Listen ein, zum Beispiel über Syncthing, kommt sofort eine Meldung, auch ohne ⏰. Aufgaben, die du auf diesem Gerät anlegst, zählen nicht. Es zählen nur Aufgaben für die Personen, die unter „Erinnern an“ gewählt sind. Wie schnell die Meldung kommt, hängt von „Änderungen anderer Apps erkennen“ ab.</string>
+    <string name="settings_new_task_alerts_subtitle">Wenn sie von außen dazukommen, z. B. über Syncthing</string>
     <string name="notification_new_task_channel_name">Neue Aufgaben</string>
-    <string name="notification_new_task_channel_description">Meldet, wenn jemand anderes eine Aufgabe in eine gewählte Liste einfügt.</string>
+    <string name="notification_new_task_channel_description">Meldet, wenn Aufgaben von außen dazukommen.</string>
     <string name="notification_new_task_title">Neu für dich in %1$s</string>
     <plurals name="notification_new_tasks_title">
         <item quantity="one">%1$d neue Aufgabe für dich in %2$s</item>
@@ -530,7 +522,7 @@
     <string name="settings_section_tasks">Aufgaben</string>
     <string name="settings_section_tasks_summary">Sortierung, Gruppierung, neue Aufgaben, Unteraufgaben</string>
     <string name="settings_section_reminders">Erinnerungen</string>
-    <string name="settings_section_reminders_summary">Wiederholen, Profile, Hinweise zu neuen Aufgaben</string>
+    <string name="settings_section_reminders_summary">Neue Aufgaben, Erinnerungen, Ausnahmen</string>
     <string name="settings_section_tags">Tags &amp; Schnellansichten</string>
     <string name="settings_section_tags_summary">Tag-Editor, Anzeige, Erkennung</string>
     <string name="settings_section_sync">Sync &amp; Konflikte</string>
@@ -948,4 +940,41 @@
     <string name="date_hint_move_to">Verschieben auf: %1$s</string>
     <string name="date_hint_start_fix">Start auf die Fälligkeit legen</string>
     <string name="date_hint_reminder_fix">Am Fälligkeitstag erinnern</string>
+
+    <!-- Reminders page: levels and exceptions -->
+    <string name="settings_alerts_about">Informiere mich über</string>
+    <string name="settings_timed_reminders">Erinnerungen</string>
+    <string name="settings_timed_reminders_subtitle">Zur Uhrzeit an der Aufgabe ⏰</string>
+    <string name="settings_daily_overview">Tägliche Übersicht</string>
+    <string name="settings_daily_overview_subtitle">Bald fällige Aufgaben, gegen %1$s. Tippen, um die Uhrzeit zu ändern.</string>
+    <string name="settings_alert_exceptions">Ausnahmen</string>
+    <string name="settings_alert_exceptions_none">Keine, alle Listen melden sich</string>
+    <string name="settings_reminder_advanced">Erweitert</string>
+    <string name="settings_reminder_advanced_summary">Erneut erinnern, Personen, Profile, Überwachung</string>
+    <string name="settings_reminder_people_profiles_subtitle">Wessen Aufgaben sich melden, zusätzliche Erinnerungen je Tag</string>
+    <string name="alert_exceptions_hint">Tippe rechts, um die Stufe zu wechseln. „Nur ⏰“: keine Meldung bei neuen Aufgaben, Erinnerungen kommen weiter. Gilt nur auf diesem Gerät.</string>
+    <string name="alert_exceptions_search">Liste oder Ordner suchen</string>
+    <string name="alert_exceptions_search_clear">Suche leeren</string>
+    <string name="alert_exceptions_nothing_found">Nichts gefunden</string>
+    <string name="alert_exceptions_open">Ordner öffnen</string>
+    <string name="alert_exceptions_close">Ordner schließen</string>
+    <string name="alert_exceptions_missing">Nicht mehr vorhanden</string>
+    <string name="alert_exceptions_folder_note">Gilt auch für neue Notizen darin</string>
+    <string name="alert_exceptions_for_all_in">Für alles in „%1$s“, ersetzt die Ausnahmen</string>
+    <string name="alert_level_all">Alles</string>
+    <string name="alert_level_reminders">Nur ⏰</string>
+    <string name="alert_level_none">Nichts</string>
+    <string name="alert_level_mixed">Gemischt</string>
+    <string name="notification_new_task_open">Öffnen</string>
+    <string name="notification_new_task_mute">Liste stummschalten</string>
+    <string name="notification_new_tasks_many">%1$d neue Aufgaben in %2$d Listen</string>
+    <string name="notification_muted_title">%1$s ist stumm</string>
+    <string name="notification_muted_new_text">Neue Aufgaben werden nicht mehr gemeldet, Erinnerungen mit ⏰ kommen weiter. Ändern unter Erinnerungen → Ausnahmen.</string>
+    <string name="notification_muted_all_text">Es kommen keine Meldungen und Erinnerungen mehr. Ändern unter Erinnerungen → Ausnahmen.</string>
+    <string name="notification_muted_undo">Rückgängig</string>
+    <string name="notification_muted_all">Auch ⏰ aus</string>
+    <plurals name="alert_exceptions_count">
+        <item quantity="one">%d Ausnahme</item>
+        <item quantity="other">%d Ausnahmen</item>
+    </plurals>
 </resources>

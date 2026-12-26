@@ -8,28 +8,45 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.isotjs.todosian.MainActivity
 import com.isotjs.todosian.R
+import com.isotjs.todosian.data.VaultScope
+import com.isotjs.todosian.data.isNoteOf
+import com.isotjs.todosian.utils.AlertLevel
 import com.isotjs.todosian.utils.NewTasks
+import com.isotjs.todosian.utils.SeenNote
 import com.isotjs.todosian.utils.SeenTask
 
+/** New tasks of one list: each task's text in the note and as shown, with tags as symbols. */
+data class NewTaskNews(val fileKey: String, val listName: String, val tasks: List<Pair<String, String>>)
+
 /**
- * "New for you": a notification when someone else adds a task to a list chosen on this device,
- * also without ⏰. Runs as part of every reminder sync, so it follows the folder watch.
+ * "New for you": a notification when someone else adds a task, also without ⏰, unless the list or
+ * its folder was made quiet on this device ([com.isotjs.todosian.utils.AlertRules]). Runs as part of every reminder sync, so it follows the folder watch.
  */
 object NewTaskAlerts {
+    private const val TAG = "NewTaskAlerts"
     private const val PREFS = "new_task_state"
     private const val KEY_SEEN_PREFIX = "seen:"
+    private const val KEY_SCOPE_PREFIX = "scope:"
+    private const val KEY_UNREAD_PREFIX = "unread:"
     private const val KEY_OWN = "own_lines"
     private const val OWN_KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
     private const val OWN_MAX = 500
     private const val CHANNEL_ID = "new_tasks"
     private const val NOTIFICATION_ID_BASE = 0x20000000
+    private const val SUMMARY_NOTIFICATION_ID = 5003
+
+    /** With new tasks in more lists than this at once, one notification tells about all. */
+    private const val MAX_SINGLE_LISTS = 3
+    private const val MUTED_TIMEOUT_MILLIS = 60_000L
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -53,60 +70,166 @@ object NewTaskAlerts {
     private fun ownLines(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_OWN, emptySet()).orEmpty().map { it.substringBefore('|') }.toSet()
 
-    /** Compares the open tasks of a watched note with the last look and notifies about new ones. */
-    fun check(
-        context: Context,
-        fileKey: String,
-        listName: String,
-        open: List<SeenTask>,
-        display: (String) -> String = { it },
-    ) {
+    /**
+     * Compares the notes of the vault [folder] with the last look and returns the new tasks by note.
+     * A vault seen for the first time, or read with another [scope] (say, with subfolders from now
+     * on), has no new tasks yet.
+     */
+    @Synchronized
+    fun look(context: Context, folder: Uri, scope: VaultScope, notes: List<SeenNote>): Map<String, List<SeenTask>> {
+        // An empty listing is more likely a folder that is not available than one without notes.
+        if (notes.isEmpty()) return emptyMap()
         val prefs = prefs(context)
-        val previous = prefs.getStringSet(KEY_SEEN_PREFIX + fileKey, null)
-        val fresh = NewTasks.detect(previous, open, ownLines(context))
-        prefs.edit { putStringSet(KEY_SEEN_PREFIX + fileKey, open.map { it.key }.toSet()) }
-        if (fresh.isNotEmpty()) notify(context, fileKey, listName, fresh.map { display(it.text) })
+        val scopeId = "${scope.recursive}|${scope.excluded.sorted().joinToString("|")}"
+        val seen = notes.mapNotNull { note -> prefs.getStringSet(KEY_SEEN_PREFIX + note.key, null)?.let { note.key to it.toSet() } }.toMap()
+        val unread = prefs.getStringSet(KEY_UNREAD_PREFIX + folder, emptySet()).orEmpty().toSet()
+        val lastScope = prefs.getString(KEY_SCOPE_PREFIX + folder, null)
+        val look = NewTasks.look(notes, seen, unread, known = lastScope == scopeId, ownLines = ownLines(context))
+        prefs.edit {
+            look.seen.forEach { (key, tasks) -> if (seen[key] != tasks) putStringSet(KEY_SEEN_PREFIX + key, tasks) }
+            if (look.unread != unread) putStringSet(KEY_UNREAD_PREFIX + folder, look.unread)
+            if (lastScope != scopeId) putString(KEY_SCOPE_PREFIX + folder, scopeId)
+        }
+        return look.fresh
     }
 
-    /** Forgets notes that are no longer watched, so watching them again starts fresh. */
-    fun keepOnly(context: Context, fileKeys: Set<String>) {
+    /** What was seen in a note stays with it when it is renamed ([renames]: old to new URI). */
+    @Synchronized
+    fun carryOver(context: Context, renames: Map<String, String>) {
         val prefs = prefs(context)
-        val stale = prefs.all.keys.filter { it.startsWith(KEY_SEEN_PREFIX) && it.removePrefix(KEY_SEEN_PREFIX) !in fileKeys }
+        renames.forEach { (old, new) ->
+            val seen = prefs.getStringSet(KEY_SEEN_PREFIX + old, null)?.toSet() ?: return@forEach
+            prefs.edit {
+                if (!prefs.contains(KEY_SEEN_PREFIX + new)) putStringSet(KEY_SEEN_PREFIX + new, seen)
+                remove(KEY_SEEN_PREFIX + old)
+            }
+        }
+    }
+
+    /**
+     * Forgets vaults that are no longer selected. Notes that are gone from a selected vault are
+     * kept: a storage that is briefly not available must not make all its tasks new.
+     */
+    @Synchronized
+    fun retainFolders(context: Context, folders: Collection<Uri>) {
+        val prefs = prefs(context)
+        val kept = folders.map { it.toString() }.toSet()
+        val stale = prefs.all.keys.filter { key ->
+            when {
+                key.startsWith(KEY_SEEN_PREFIX) -> folders.none { isNoteOf(it, key.removePrefix(KEY_SEEN_PREFIX)) }
+                key.startsWith(KEY_SCOPE_PREFIX) -> key.removePrefix(KEY_SCOPE_PREFIX) !in kept
+                key.startsWith(KEY_UNREAD_PREFIX) -> key.removePrefix(KEY_UNREAD_PREFIX) !in kept
+                else -> false
+            }
+        }
         if (stale.isNotEmpty()) prefs.edit { stale.forEach { remove(it) } }
     }
 
-    @SuppressLint("MissingPermission")
-    private fun notify(context: Context, fileKey: String, listName: String, tasks: List<String>) {
+    /** One notification per list, or a single one when many lists have new tasks at once. */
+    fun announce(context: Context, news: List<NewTaskNews>) {
+        val appContext = context.applicationContext
+        if (news.isEmpty() || !canPostNotifications(appContext)) return
+        createChannelIfNeeded(appContext)
+        if (news.size > MAX_SINGLE_LISTS) announceTogether(appContext, news) else news.forEach { announceList(appContext, it) }
+    }
+
+    private fun announceList(context: Context, news: NewTaskNews) {
+        val texts = news.tasks.map { it.second }
+        val title = if (texts.size == 1) {
+            context.getString(R.string.notification_new_task_title, news.listName)
+        } else {
+            context.resources.getQuantityString(R.plurals.notification_new_tasks_title, texts.size, texts.size, news.listName)
+        }
+        val open = openIntent(context, news)
+        post(
+            context,
+            notificationId(news.fileKey),
+            builder(context, title, texts)
+                .setContentIntent(open)
+                .addAction(0, context.getString(R.string.notification_new_task_open), open)
+                .addAction(
+                    0,
+                    context.getString(R.string.notification_new_task_mute),
+                    NewTaskAlertReceiver.intent(context, NewTaskAlertReceiver.ACTION_MUTE, news.fileKey, news.listName),
+                ),
+        )
+    }
+
+    private fun announceTogether(context: Context, news: List<NewTaskNews>) {
+        val count = news.sumOf { it.tasks.size }
+        val lines = news.map { "${it.listName}: ${it.tasks.joinToString(", ") { task -> task.second }}" }
+        post(
+            context,
+            SUMMARY_NOTIFICATION_ID,
+            builder(context, context.getString(R.string.notification_new_tasks_many, count, news.size), lines)
+                .setContentIntent(openIntent(context, null)),
+        )
+    }
+
+    /** After a list was muted from its notification: says what still comes, with a way back. */
+    fun showMuted(context: Context, fileKey: String, listName: String, level: AlertLevel, previous: AlertLevel) {
         val appContext = context.applicationContext
         if (!canPostNotifications(appContext)) return
         createChannelIfNeeded(appContext)
-        val openApp = PendingIntent.getActivity(
-            appContext,
-            0,
-            Intent(appContext, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        val text = appContext.getString(
+            if (level == AlertLevel.NONE) R.string.notification_muted_all_text else R.string.notification_muted_new_text,
         )
-        val title = if (tasks.size == 1) {
-            appContext.getString(R.string.notification_new_task_title, listName)
-        } else {
-            appContext.resources.getQuantityString(R.plurals.notification_new_tasks_title, tasks.size, tasks.size, listName)
+        fun action(name: String) = NewTaskAlertReceiver.intent(appContext, name, fileKey, listName, previous)
+        val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(appContext.getString(R.string.notification_muted_title, listName))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openIntent(appContext, null))
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setTimeoutAfter(MUTED_TIMEOUT_MILLIS)
+            .addAction(0, appContext.getString(R.string.notification_muted_undo), action(NewTaskAlertReceiver.ACTION_UNDO))
+        if (level != AlertLevel.NONE) {
+            builder.addAction(0, appContext.getString(R.string.notification_muted_all), action(NewTaskAlertReceiver.ACTION_MUTE_ALL))
         }
-        val style = NotificationCompat.InboxStyle().also { inbox -> tasks.take(6).forEach { inbox.addLine(it) } }
-        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+        post(appContext, notificationId(fileKey), builder)
+    }
+
+    fun cancel(context: Context, fileKey: String) {
+        NotificationManagerCompat.from(context.applicationContext).cancel(notificationId(fileKey))
+    }
+
+    private fun notificationId(fileKey: String): Int = NOTIFICATION_ID_BASE + (fileKey.hashCode() and 0x0FFFFFFF)
+
+    private fun builder(context: Context, title: String, lines: List<String>): NotificationCompat.Builder {
+        val style = NotificationCompat.InboxStyle().also { inbox -> lines.take(6).forEach { inbox.addLine(it) } }
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(tasks.joinToString(", "))
+            .setContentText(lines.joinToString(", "))
             .setStyle(style)
-            .setContentIntent(openApp)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-        runCatching {
-            NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID_BASE + (fileKey.hashCode() and 0x0FFFFFFF), notification)
-        }.getOrElse { if (it !is SecurityException) throw it }
+    }
+
+    /** Opens the first new task of [news] for editing; without one, the app. */
+    private fun openIntent(context: Context, news: NewTaskNews?): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (news != null) {
+                // The data URI keeps the intents of several lists apart; extras alone would not.
+                data = NewTaskAlertReceiver.listUri("open", news.fileKey)
+                putExtra(MainActivity.EXTRA_EDIT_TASK_CATEGORY, news.fileKey)
+                putExtra(MainActivity.EXTRA_EDIT_TASK_TEXT, news.tasks.first().first)
+            }
+        }
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun post(context: Context, id: Int, builder: NotificationCompat.Builder) {
+        try {
+            NotificationManagerCompat.from(context).notify(id, builder.build())
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Not allowed to show new tasks", e)
+        }
     }
 
     private fun createChannelIfNeeded(context: Context) {

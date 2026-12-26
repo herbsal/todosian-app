@@ -53,7 +53,7 @@ class TodosianApplication : Application() {
         appScope.launch {
             // Re-plan ⏰ alarms on start and whenever a setting that affects them changes.
             appSettingsRepository.settings
-                .map { listOf(it.reminderRepeat, it.toTaskMarkers(), it.profileRemindersEnabled) }
+                .map { listOf(it.reminderRepeat, it.toTaskMarkers(), it.profileRemindersEnabled, it.timedRemindersEnabled) }
                 .distinctUntilChanged()
                 .combine(VaultSettings.get(this@TodosianApplication).version) { values, version -> values to version }
                 .collect { TaskReminderScheduler.sync(applicationContext) }
