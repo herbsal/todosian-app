@@ -2,7 +2,9 @@ package com.isotjs.todosian.notifications
 
 import com.isotjs.todosian.data.settings.ReminderRepeat
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /** An open todo with a ⏰ reminder, found in the note [fileKey] (its URI as a string). */
 data class ReminderCandidate(
@@ -18,6 +20,8 @@ data class ReminderCandidate(
     val displayText: String? = null,
     /** The task's 🆔 (or `^block` id); with it, the reminder survives text changes. */
     val taskId: String? = null,
+    /** The task has a date but no time; it reminds on that day at the time from the settings. */
+    val dayOnly: Boolean = false,
 )
 
 data class PlannedReminder(
@@ -25,6 +29,37 @@ data class PlannedReminder(
     val candidate: ReminderCandidate,
     val triggerAt: LocalDateTime,
 )
+
+/** Reminders for tasks with a date but no time. Free of Android types for tests. */
+object DayReminderPlanner {
+    /**
+     * The reminder of a task on its [date] at [time]; null when it has none. A ⏰ on the task wins,
+     * and so does a profile reminder on the same day ([fromProfile]). It never repeats: "remind
+     * again" is meant for tasks with ⏰.
+     */
+    fun candidate(
+        fileKey: String,
+        text: String,
+        lineIndex: Int,
+        taskId: String?,
+        date: LocalDate?,
+        time: LocalTime,
+        hasOwnReminder: Boolean,
+        fromProfile: List<ReminderCandidate> = emptyList(),
+    ): ReminderCandidate? {
+        if (date == null || hasOwnReminder) return null
+        if (fromProfile.any { it.lineIndex == lineIndex && it.reminder.toLocalDate() == date }) return null
+        return ReminderCandidate(
+            fileKey = fileKey,
+            text = text,
+            reminder = date.atTime(time),
+            lineIndex = lineIndex,
+            repeat = ReminderRepeat.OFF,
+            taskId = taskId,
+            dayOnly = true,
+        )
+    }
+}
 
 /** Decides which reminder alarms should exist. Kept free of Android types so it can be unit tested. */
 object TaskReminderPlanner {
@@ -42,7 +77,9 @@ object TaskReminderPlanner {
      */
     fun keyOf(candidate: ReminderCandidate): String {
         val task = candidate.taskId?.let { ID_PREFIX + it } ?: candidate.text
-        return "${candidate.fileKey}$SEPARATOR$task$SEPARATOR${candidate.reminder}"
+        // Without a time of its own the day counts, so changing the setting does not remind twice.
+        val at = if (candidate.dayOnly) candidate.reminder.toLocalDate() else candidate.reminder
+        return "${candidate.fileKey}$SEPARATOR$task$SEPARATOR$at"
     }
 
     private const val ID_PREFIX = "\u0000id:"
@@ -107,16 +144,24 @@ object TaskReminderPlanner {
         "${planned.triggerAt}$SEPARATOR${planned.candidate.lineIndex}$SEPARATOR${planned.candidate.fromProfile}$SEPARATOR" +
             "${planned.candidate.displayText}$SEPARATOR${planned.candidate.text}"
 
+    /**
+     * [previouslyPlanned] are the keys that already had an alarm. A task without a time only
+     * catches up on a missed reminder if it had one: a task added for today at noon does not ring
+     * at once for this morning.
+     */
     fun plan(
         candidates: List<ReminderCandidate>,
         now: LocalDateTime,
         lastNotified: Map<String, LocalDateTime>,
         repeat: ReminderRepeat,
+        previouslyPlanned: Set<String> = emptySet(),
     ): List<PlannedReminder> {
         return candidates
             .distinctBy { keyOf(it) }
             .mapNotNull { candidate ->
                 val key = keyOf(candidate)
+                val tooLate = candidate.dayOnly && candidate.reminder.isBefore(now) && key !in lastNotified && key !in previouslyPlanned
+                if (tooLate) return@mapNotNull null
                 val trigger = triggerFor(candidate.reminder, lastNotified[key], now, candidate.repeat ?: repeat)
                     ?: return@mapNotNull null
                 PlannedReminder(key, candidate, trigger)

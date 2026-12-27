@@ -150,12 +150,22 @@ class TaskReminderReceiver : BroadcastReceiver() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val time = target.reminder.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
+        val body = when {
+            !target.dayOnly -> appContext.getString(
+                R.string.notification_task_reminder_body,
+                target.reminder.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)),
+            )
+            target.reminder.toLocalDate() == LocalDate.now() -> appContext.getString(R.string.notification_task_reminder_today)
+            else -> appContext.getString(
+                R.string.notification_task_reminder_day,
+                target.reminder.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)),
+            )
+        }
 
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle((target.displayText ?: target.text).ifBlank { appContext.getString(R.string.notification_task_reminder_untitled) })
-            .setContentText(appContext.getString(R.string.notification_task_reminder_body, time))
+            .setContentText(body)
             .setContentIntent(openTask)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -204,6 +214,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             lineIndex = target.lineIndex,
         ).apply {
             putBoolean(TaskReminderScheduler.EXTRA_FROM_PROFILE, target.fromProfile)
+            putBoolean(TaskReminderScheduler.EXTRA_DAY_ONLY, target.dayOnly)
             putString(TaskReminderScheduler.EXTRA_TASK_ID, target.taskId)
             // The title with tags as symbols, for the "Later" dialog and the actions.
             putString(TaskReminderScheduler.EXTRA_DISPLAY_TEXT, target.displayText)
@@ -264,17 +275,19 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val reminder: LocalDateTime,
         val lineIndex: Int,
         val fromProfile: Boolean,
+        /** The task has a date but no time. */
+        val dayOnly: Boolean = false,
         /** The task with tags as symbols, only for showing it. */
         val displayText: String? = null,
         val taskId: String? = null,
     ) {
         /**
          * Line of this reminder's todo: by its id when it has one, else by text (and ⏰ unless the
-         * reminder comes from a profile).
+         * reminder does not come from the line: from a profile or the task's date).
          */
         fun locate(lines: List<String>, markers: TaskMarkers): Int? =
             taskId?.let { MarkdownParser.locateOpenTodoById(lines, it, markers) }
-                ?: if (fromProfile) MarkdownParser.locateOpenTodo(lines, text, lineIndex, markers)
+                ?: if (fromProfile || dayOnly) MarkdownParser.locateOpenTodo(lines, text, lineIndex, markers)
             else MarkdownParser.locateReminderTodo(lines, text, reminderText, lineIndex, markers)
 
         companion object {
@@ -288,6 +301,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     reminder = MarkdownParser.parseReminder(reminderText) ?: return null,
                     lineIndex = intent.getIntExtra(TaskReminderScheduler.EXTRA_LINE_INDEX, -1),
                     fromProfile = intent.getBooleanExtra(TaskReminderScheduler.EXTRA_FROM_PROFILE, false),
+                    dayOnly = intent.getBooleanExtra(TaskReminderScheduler.EXTRA_DAY_ONLY, false),
                     displayText = intent.getStringExtra(TaskReminderScheduler.EXTRA_DISPLAY_TEXT),
                     taskId = intent.getStringExtra(TaskReminderScheduler.EXTRA_TASK_ID),
                 )

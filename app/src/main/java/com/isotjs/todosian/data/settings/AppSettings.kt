@@ -43,6 +43,10 @@ data class AppSettings(
     val newTaskAlertsEnabled: Boolean = true,
     /** Main switch for reminders at a time, from ⏰ in a line and from reminder profiles. */
     val timedRemindersEnabled: Boolean = true,
+    /** Remind about a task with a date but no time, on that day at [untimedReminderHour]. */
+    val untimedRemindersEnabled: Boolean = true,
+    val untimedReminderHour: Int = 7,
+    val untimedReminderMinute: Int = 0,
     /** The daily message about tasks that are due soon. */
     val dailyOverviewEnabled: Boolean = true,
     /** Switch for reminders from reminder profiles, on top of [timedRemindersEnabled]. */

@@ -22,6 +22,7 @@ import com.isotjs.todosian.data.SyncedNote
 import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
 import com.isotjs.todosian.utils.AlertLevel
 import com.isotjs.todosian.utils.MarkdownParser
@@ -67,8 +68,7 @@ object DueReminderNotifier {
                 appContext,
                 folderUri,
                 extraFolderUris,
-                settings.toTaskMarkers(),
-                TagDisplaySettings.decode(settings.tagDisplay),
+                settings,
             )
         }
             .getOrElse { return false }
@@ -166,9 +166,10 @@ object DueReminderNotifier {
         context: Context,
         folderUri: Uri,
         extraFolderUris: List<Uri>,
-        markers: TaskMarkers,
-        tagDisplay: TagDisplaySettings,
+        settings: AppSettings,
     ): List<DueTodo> {
+        val markers = settings.toTaskMarkers()
+        val tagDisplay = TagDisplaySettings.decode(settings.tagDisplay)
         val today = LocalDate.now()
         val sync = VaultSync.get(context)
         fun todosIn(uri: Uri, notes: List<SyncedNote>): List<DueTodo> {
@@ -176,7 +177,13 @@ object DueReminderNotifier {
             val definitions = TaskReminderScheduler.loadTagDefinitions(context, uri)
             val rules = VaultSettings.get(context).alertRules(uri)
             return notes.filter { rules.levelOf(it.entry.relativePath) != AlertLevel.NONE }
-                .flatMap { synced -> parseDueTodos(synced, today, markers) }
+                .flatMap { synced ->
+                    parseDueTodos(synced, today, markers) { todo ->
+                        // Today's tasks that already had their own reminder are not told twice.
+                        !(settings.timedRemindersEnabled && settings.untimedRemindersEnabled &&
+                            TaskReminderScheduler.wasRemindedOnItsDay(context, synced.entry.ref.toString(), todo, settings))
+                    }
+                }
                 .map { it.copy(displayText = TagDisplay.plainText(it.text, definitions, tagDisplay)) }
         }
         // An extra folder that went missing must not hide the reminders of the others.
@@ -191,11 +198,17 @@ object DueReminderNotifier {
             .toList()
     }
 
-    private fun parseDueTodos(synced: SyncedNote, today: LocalDate, markers: TaskMarkers): List<DueTodo> {
+    private fun parseDueTodos(
+        synced: SyncedNote,
+        today: LocalDate,
+        markers: TaskMarkers,
+        tellToday: (Todo) -> Boolean,
+    ): List<DueTodo> {
         val file = synced.entry
         return MarkdownParser.parse(synced.lines, markers)
             .asSequence()
             .filter { !it.isDone }
+            .filter { it.dueDate != today.toString() || tellToday(it) }
             .mapNotNull { todo -> mapDueTodo(todo, file, today) }
             .toList()
     }
