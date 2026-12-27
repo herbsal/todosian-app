@@ -344,6 +344,8 @@ fun AddTaskSheet(
             // Nothing is written yet: the subtasks wait in the sheet for the task to be saved.
             askDiscard = false,
             focusNewStep = openPlan.steps.isEmpty(),
+            // The sheet below is where the task is written; the steps wait in it.
+            onEditParent = { showSubtasks = false },
         )
     }
 

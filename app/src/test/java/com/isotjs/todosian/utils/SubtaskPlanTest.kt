@@ -184,6 +184,35 @@ class SubtaskPlanTest {
     }
 
     @Test
+    fun stepsFollowTheTaskEditedWhileSplitting() {
+        val lines = listOf("- [ ] Party #person/tim 📅 2027-01-09", "  - [ ] A #person/tim 📅 2027-01-05", "  - [ ] B 📅 2027-01-05 🔁 every week", "  - [ ] C")
+        val old = MarkdownParser.parse(lines).first()
+        val steps = listOf(existing(lines, 1), existing(lines, 2), existing(lines, 3), step("New", 9))
+        val change = SubtaskPlan.tagChange(old.text, "Party #person/eva", definitions, emptyMap())!!
+        val new = old.toMeta().copy(dueDate = "2027-01-11")
+        assertEquals(listOf(1L, 2L, 3L), SubtaskPlan.affected(steps, change).map { it.id })
+
+        val moved = SubtaskPlan.afterParentEdit(steps, old.toMeta(), new, shift = true, change = change)
+        assertEquals(listOf("A #person/eva", "B #person/eva", "C #person/eva", "New"), moved.map { it.text })
+        assertEquals(listOf("2027-01-07", "2027-01-05", null, null), moved.map { it.meta.dueDate })
+        assertEquals(steps, SubtaskPlan.afterParentEdit(steps, old.toMeta(), new, shift = false, change = null))
+    }
+
+    @Test
+    fun editsATaskWithItsSubtasksInOneGo() {
+        val lines = listOf("# List", "- [ ] Party #person/tim 📅 2027-01-09", "  - [ ] A #person/tim 📅 2027-01-05")
+        val task = MarkdownParser.parse(lines).first()
+        val change = SubtaskPlan.tagChange(task.text, "Big party #person/eva", definitions, emptyMap())
+        val meta = task.toMeta().copy(dueDate = "2027-01-10")
+        assertEquals(
+            listOf("# List", "- [ ] Big party #person/eva 📅 2027-01-10", "  - [ ] A #person/eva 📅 2027-01-06"),
+            SubtaskPlan.editTask(lines, task, "Big party #person/eva", meta, RelatedMoves(shiftSubtasks = true), change, markers),
+        )
+        // Changed elsewhere meanwhile: never overwritten.
+        assertNull(SubtaskPlan.editTask(listOf("# List", "- [ ] Other"), task, "X", meta, RelatedMoves(), null, markers))
+    }
+
+    @Test
     fun aTaskWithAPlannedStepNeedsNoDecision() {
         val today = LocalDate.of(2026, 12, 23)
         fun planned(vararg lines: String): Boolean {

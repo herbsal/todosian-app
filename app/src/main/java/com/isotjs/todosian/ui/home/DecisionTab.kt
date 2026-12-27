@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Today
@@ -111,6 +112,7 @@ fun DecisionTab(
     tagDisplay: TagDisplaySettings,
     onDecide: (DecisionItem, TaskDecision) -> Unit,
     onSplit: (DecisionItem) -> Unit,
+    onEdit: (DecisionItem) -> Unit,
     onOpenList: (Category) -> Unit,
     onShowNote: (DecisionItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -147,6 +149,7 @@ fun DecisionTab(
                 },
                 onSkip = { onRoundChange(round.copy(skipped = round.skipped + item.key)) },
                 onSplit = { onSplit(item) },
+                onEdit = { onEdit(item) },
                 onOpenList = { onOpenList(item.category) },
                 onShowNote = { onShowNote(item) },
             )
@@ -168,6 +171,7 @@ private fun DecisionPage(
     onDecide: (TaskDecision) -> Unit,
     onSkip: () -> Unit,
     onSplit: () -> Unit,
+    onEdit: () -> Unit,
     onOpenList: () -> Unit,
     onShowNote: () -> Unit,
 ) {
@@ -273,6 +277,13 @@ private fun DecisionPage(
                 enabled = enabled,
                 modifier = Modifier.weight(1f),
                 onClick = onSplit,
+            )
+            DecisionButton(
+                icon = Icons.Filled.Edit,
+                label = stringResource(R.string.decision_edit),
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onClick = onEdit,
             )
         }
         ButtonRow {

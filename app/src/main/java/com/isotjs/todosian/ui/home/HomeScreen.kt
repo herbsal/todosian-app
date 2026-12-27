@@ -133,6 +133,7 @@ import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.ui.components.ChangelogBottomSheet
 import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
 import com.isotjs.todosian.ui.components.SubtaskPlanState
+import com.isotjs.todosian.ui.components.TaskEditSheet
 import com.isotjs.todosian.ui.components.TodosianDimens
 import com.isotjs.todosian.ui.components.TodosianEmptyState
 import com.isotjs.todosian.ui.components.TodosianLoadingIndicator
@@ -153,6 +154,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.annotation.StringRes
 import com.isotjs.todosian.utils.DecisionTasks
+import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -255,6 +257,8 @@ fun HomeScreen(
     // Another vault has other tasks: a new round.
     /** The task of the "Decide" tab that is being split into subtasks. */
     var splitItem by remember { mutableStateOf<Pair<DecisionItem, SubtaskPlanState>?>(null) }
+    /** The task of the "Decide" tab that is being edited. */
+    var editItem by remember { mutableStateOf<DecisionItem?>(null) }
     var decisionRound by rememberSaveable(shownVault?.toString()) { mutableStateOf(DecisionRound()) }
     // The chips show the views of the shown vault; with all vaults, views of the same name are one chip.
     val shownViews = remember(savedViews, shownVault) { SavedViews.forVault(savedViews, shownVault?.toString()) }
@@ -778,22 +782,41 @@ fun HomeScreen(
                         splitItem = null
                         if (plan.isChanged || firstDay != null) {
                             val edit = plan.edit(firstDay)
-                            val planned = SubtaskPlan.hasPlannedStep(edit.steps)
+                            val stepPlanned = SubtaskPlan.hasPlannedStep(edit.steps)
+                            // The task as edited in the overview, too.
+                            val text = edit.parentText ?: item.todo.text
+                            val meta = edit.parentMeta ?: item.todo.toMeta()
+                            val planned = stepPlanned || !item.waitsAs(text, meta, settings)
                             // Without a day the task still waits, so it comes again in the next round.
                             decisionRound = if (planned) {
                                 decisionRound.copy(decided = decisionRound.decided + 1)
                             } else {
-                                decisionRound.copy(skipped = decisionRound.skipped + item.key)
+                                decisionRound.copy(skipped = decisionRound.skipped + decisionKey(item.category.uri, item.todo.edited(text, meta)))
                             }
                             // Under way now: no longer "someday", nor waiting for the day it was to come back.
-                            val awake = if (!planned || !DecisionTasks.isSomeday(item.todo)) edit else {
+                            val awake = if (!stepPlanned || !DecisionTasks.isSomeday(item.todo.edited(text, meta))) edit else {
                                 edit.copy(
-                                    parentText = DecisionTasks.withoutSomeday(item.todo.text),
-                                    parentMeta = item.todo.toMeta().copy(scheduledDate = null),
+                                    parentText = DecisionTasks.withoutSomeday(text),
+                                    parentMeta = meta.copy(scheduledDate = meta.scheduledDate.takeIf { it != item.todo.scheduledDate }),
                                 )
                             }
                             viewModel.split(item.category.uri, item.todo, awake)
                         }
+                    },
+                )
+            }
+            editItem?.let { item ->
+                TaskEditSheet(
+                    todo = item.todo,
+                    tree = item.category.tree,
+                    definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY,
+                    settings = settings,
+                    affected = { SubtaskPlan.affected(item.category.tree, item.todo, it) },
+                    onDismiss = { editItem = null },
+                    onSave = { edit ->
+                        editItem = null
+                        if (!item.waitsAs(edit.text, edit.meta, settings)) decisionRound = decisionRound.copy(decided = decisionRound.decided + 1)
+                        viewModel.edit(item.category.uri, item.todo, edit)
                     },
                 )
             }
@@ -809,6 +832,7 @@ fun HomeScreen(
                     val definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY
                     splitItem = item to SubtaskPlanState(settings).apply { load(item.todo, item.category.tree, definitions) }
                 },
+                onEdit = { editItem = it },
                 onOpenList = { onOpenCategory(it.uri) },
                 onShowNote = { preview = NotePreviewRequest(it.category.uri, it.todo) },
                 modifier = Modifier

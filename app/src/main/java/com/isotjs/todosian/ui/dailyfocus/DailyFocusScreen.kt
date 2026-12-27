@@ -3,7 +3,6 @@ package com.isotjs.todosian.ui.dailyfocus
 import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
-import com.isotjs.todosian.ui.components.DateCheckHints
 import com.isotjs.todosian.utils.TagDisplaySettings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -18,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
@@ -51,7 +47,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -62,6 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.isotjs.todosian.R
 import com.isotjs.todosian.ui.components.UndoSnackbarEffect
 import com.isotjs.todosian.ui.components.rememberTagDefinitions
+import com.isotjs.todosian.ui.components.TaskEditFields
 import com.isotjs.todosian.ui.components.TaskItem
 import com.isotjs.todosian.ui.components.LocalVaultColors
 import com.isotjs.todosian.data.VaultSettings
@@ -84,13 +80,10 @@ import com.isotjs.todosian.ui.components.TaskFilterBar
 import com.isotjs.todosian.ui.components.rememberFilterBar
 import com.isotjs.todosian.ui.components.rememberSavedViews
 import com.isotjs.todosian.ui.components.rememberVaults
-import com.isotjs.todosian.ui.components.TagQuickPicker
-import com.isotjs.todosian.ui.components.TaskTextField
 import com.isotjs.todosian.utils.FilterSelection
 import com.isotjs.todosian.utils.FilterTask
 import com.isotjs.todosian.sync.FolderChangeCheck
 import com.isotjs.todosian.utils.SavedViews
-import com.isotjs.todosian.ui.components.TasksMetaEditor
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.ui.components.TodoSheetMode
 import com.isotjs.todosian.ui.components.TodosianDimens
@@ -283,8 +276,6 @@ fun DailyFocusScreen(
             sheetState = todoSheetState,
         ) {
             val scrollState = rememberScrollState()
-            val todoTextBringIntoView = remember { BringIntoViewRequester() }
-            val recurrenceBringIntoView = remember { BringIntoViewRequester() }
 
             Column(
                 modifier = Modifier
@@ -305,56 +296,18 @@ fun DailyFocusScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = sheetText,
-                    onValueChange = { sheetText = TaskTextField.oneLine(it) },
-                    maxLines = TaskTextField.MAX_LINES,
-                    keyboardOptions = TaskTextField.keyboardOptions,
-                    label = { Text(text = stringResource(R.string.category_edit_todo_hint)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bringIntoViewRequester(todoTextBringIntoView)
-                        .onFocusEvent { focusState ->
-                            if (focusState.isFocused) {
-                                scope.launch { todoTextBringIntoView.bringIntoView() }
-                            }
-                        },
+                TaskEditFields(
+                    text = sheetText,
+                    onTextChange = { sheetText = it },
+                    meta = sheetMeta,
+                    onMetaChange = { sheetMeta = it },
+                    moves = sheetMoves,
+                    onMovesChange = { sheetMoves = it },
+                    todo = sheetTask?.todo,
+                    tree = sheetTask?.tree,
+                    definitions = sheetTagDefinitions,
+                    settings = settings,
                 )
-
-                if (!sheetTagDefinitions.isEmpty) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TagQuickPicker(
-                        definitions = sheetTagDefinitions,
-                        text = sheetText,
-                        onTextChange = { sheetText = it },
-                    )
-                }
-
-                if (settings.enableTasksPluginSupport) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    TasksMetaEditor(
-                        mode = sheetMode,
-                        meta = sheetMeta,
-                        onMetaChange = { sheetMeta = it },
-                        useEmojisInUi = settings.tasksPluginUseEmojisInUi,
-                        modifier = Modifier
-                            .bringIntoViewRequester(recurrenceBringIntoView)
-                            .onFocusEvent { focusState ->
-                                if (focusState.isFocused) {
-                                    scope.launch { recurrenceBringIntoView.bringIntoView() }
-                                }
-                            },
-                    )
-                    DateCheckHints(
-                        meta = sheetMeta,
-                        onMetaChange = { sheetMeta = it },
-                        todo = sheetTask?.todo,
-                        tree = sheetTask?.tree,
-                        parent = sheetTask?.let { it.tree?.parentOf(it.todo) },
-                        moves = sheetMoves,
-                        onMovesChange = { sheetMoves = it },
-                    )
-                }
                 if (editedTask != null && editedTree != null && !editedTask.todo.isDone) {
                     SubtasksButton(
                         count = editedTree.openSubtasksOf(editedTask.todo).size,

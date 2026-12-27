@@ -1010,6 +1010,7 @@
     <string name="subtask_change_added">%1$s: %2$s is new.</string>
     <string name="subtask_change_removed">%1$s: %2$s was removed.</string>
     <string name="subtask_change_only_task">Only the task</string>
+    <string name="decision_edit">Edit</string>
     <string name="decision_split">Too big? Split it up</string>
     <plurals name="subtask_plan_open_count">
         <item quantity="one">%1$d subtask</item>

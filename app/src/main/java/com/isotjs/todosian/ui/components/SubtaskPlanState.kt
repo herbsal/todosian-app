@@ -9,6 +9,7 @@ import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.utils.DateChecks
 import com.isotjs.todosian.utils.MarkdownParser
+import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.PassOn
 import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.SubtaskEdit
@@ -22,6 +23,7 @@ import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.utils.TaskTree
+import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
 import java.time.LocalDate
 
@@ -38,6 +40,14 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     var parentItems by mutableStateOf(emptyList<PassOn>())
         private set
 
+    private var parent by mutableStateOf<Todo?>(null)
+    private var parentMeta by mutableStateOf(MarkdownParser.TasksMeta())
+    private var parentEdited by mutableStateOf(false)
+    private var moveAbove = false
+
+    /** The task as it is with the changes made here; null while it is not in a note yet. */
+    val currentParent: Todo? get() = parent?.edited(parentText, parentMeta)
+
     /** The open subtasks, those of the note first. */
     var steps by mutableStateOf(emptyList<SubtaskStep>())
         private set
@@ -53,7 +63,8 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     /** The words in the "next step" field. */
     var newWords by mutableStateOf("")
 
-    private var tree: TaskTree? = null
+    var tree: TaskTree? = null
+        private set
     private var removed by mutableStateOf(emptyList<Todo>())
     private var choices by mutableStateOf(SubtaskPlan.decodeChoices(settings.subtaskTagChoices))
     private var chosenHere by mutableStateOf(emptyMap<String, Boolean>())
@@ -66,7 +77,7 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     val parentTitle: String get() = TagDisplay.split(parentText, definitions, TagDisplaySettings()).title
 
     val isChanged: Boolean
-        get() = newWords.isNotBlank() || removed.isNotEmpty() || steps.any { it.existing == null || it.isChanged }
+        get() = parentEdited || newWords.isNotBlank() || removed.isNotEmpty() || steps.any { it.existing == null || it.isChanged }
 
     /**
      * Starts with the open subtasks of [parent]. [lines] is the note as it will be with the changes
@@ -74,6 +85,8 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
      */
     fun load(parent: Todo, tree: TaskTree, definitions: TagDefinitions, lines: List<String>? = null) {
         this.tree = tree
+        this.parent = parent
+        parentMeta = parent.toMeta()
         this.definitions = definitions
         val moved = lines?.let { MarkdownParser.parse(it, settings.toTaskMarkers()) }?.associateBy { it.lineIndex }.orEmpty()
         val subtasks = tree.subtasksOf(parent)
@@ -83,6 +96,23 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
         }
         setParent(parent.text, parent.dueDate, definitions)
     }
+
+    /** The task as the edit sheet holds it, not saved yet. */
+    fun setDraft(text: String, meta: MarkdownParser.TasksMeta, definitions: TagDefinitions) {
+        parentMeta = meta
+        setParent(text, meta.dueDate, definitions)
+    }
+
+    /** The task was edited from here; written together with its steps. */
+    fun editParent(edit: TaskEdit) {
+        steps = SubtaskPlan.afterParentEdit(steps, parentMeta, edit.meta, edit.moves.shiftSubtasks, edit.tagChange)
+        parentEdited = true
+        moveAbove = moveAbove || edit.moves.moveParent
+        setDraft(edit.text, edit.meta, definitions)
+    }
+
+    /** The subtasks of the note that a [change] of the task's tags is about. */
+    fun affectedBy(change: ParentTagChange): List<Todo> = SubtaskPlan.affected(steps, change).mapNotNull { it.existing }
 
     /** The task's own text or date changed: new steps get what it has now, those of the note stay. */
     fun setParent(text: String, due: String?, definitions: TagDefinitions) {
@@ -205,7 +235,13 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     /** How many subtasks go along when [step] is removed. */
     fun subtasksOf(step: SubtaskStep): Int = step.existing?.let { tree?.subtasksOf(it)?.size } ?: 0
 
-    fun edit(firstDay: LocalDate? = null): SubtaskEdit = SubtaskEdit(steps = SubtaskPlan.planFirst(steps, firstDay), removed = removed)
+    fun edit(firstDay: LocalDate? = null): SubtaskEdit = SubtaskEdit(
+        parentText = parentText.takeIf { parentEdited },
+        parentMeta = parentMeta.takeIf { parentEdited && settings.enableTasksPluginSupport },
+        steps = SubtaskPlan.planFirst(steps, firstDay),
+        removed = removed,
+        moveParent = moveAbove && settings.enableTasksPluginSupport,
+    )
 
     /** The words of [step] with their tags and date recognized; its own values win over those handed on. */
     private fun recognized(step: SubtaskStep): SubtaskStep {
@@ -242,11 +278,13 @@ internal class OpenSubtaskPlan private constructor(
     private val moveParent: Boolean,
 ) {
     /** What to write: the steps, and the task itself when the edit sheet changed it. */
-    fun edit(tasksPlugin: Boolean): SubtaskEdit = state.edit().copy(
-        parentText = draftText,
-        parentMeta = draftMeta.takeIf { tasksPlugin },
-        moveParent = moveParent && tasksPlugin,
-    )
+    fun edit(tasksPlugin: Boolean): SubtaskEdit {
+        val edit = state.edit()
+        val moves = edit.moveParent || (moveParent && tasksPlugin)
+        // Edited once more from the overview: that is what counts.
+        if (edit.parentText != null) return edit.copy(moveParent = moves)
+        return edit.copy(parentText = draftText, parentMeta = draftMeta.takeIf { tasksPlugin }, moveParent = moves)
+    }
 
     companion object {
         fun forTask(settings: AppSettings, todo: Todo, tree: TaskTree, definitions: TagDefinitions): OpenSubtaskPlan =
@@ -268,7 +306,7 @@ internal class OpenSubtaskPlan private constructor(
             }
             val state = SubtaskPlanState(settings).apply {
                 load(todo, tree, definitions, shifted)
-                setParent(text, meta.dueDate, definitions)
+                setDraft(text, meta, definitions)
             }
             val changed = text != todo.text || meta != todo.toMeta().copy(id = meta.id)
             return OpenSubtaskPlan(todo, state, false, text.takeIf { changed }, meta.takeIf { changed }, moves.moveParent)
