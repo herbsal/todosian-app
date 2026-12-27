@@ -3,7 +3,9 @@ package com.isotjs.todosian.ui.home
 import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,7 +116,7 @@ private fun List<TaskItem>.sortedBy(settings: AppSettings, tagDefinitions: Map<U
 /**
  * Tab "Lists" with tasks instead of tiles: per list a header with the number of open tasks,
  * the first [AppSettings.homeTasksPerList] open tasks and "+ n more", which opens the list.
- * Tapping the header folds the list.
+ * Tapping the header folds the list, a long press leads to where it can be hidden.
  */
 @Composable
 internal fun HomeTaskSections(
@@ -124,6 +126,7 @@ internal fun HomeTaskSections(
     tagDisplay: TagDisplaySettings,
     onToggleCollapse: (Category) -> Unit,
     onOpenCategory: (Uri) -> Unit,
+    onHideCategory: (Category) -> Unit,
     onToggleTodo: (Category, Todo) -> Unit,
     onShowNote: (TaskItem) -> Unit,
     header: LazyListScope.() -> Unit,
@@ -157,6 +160,7 @@ internal fun HomeTaskSections(
                     collapsed = collapsed,
                     onToggle = { onToggleCollapse(category) },
                     onOpen = { onOpenCategory(category.uri) },
+                    onHide = { onHideCategory(category) },
                 )
             }
             if (!collapsed) {
@@ -200,6 +204,7 @@ internal fun HomeTaskSections(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ListHeader(
     name: String,
@@ -209,13 +214,15 @@ private fun ListHeader(
     collapsed: Boolean,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
+    onHide: () -> Unit,
 ) {
+    val hideLabel = stringResource(R.string.home_category_action_hide)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onToggle)
+            .combinedClickable(onLongClickLabel = hideLabel, onLongClick = onHide, onClick = onToggle)
             .padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
     ) {
         if (vaultColor != null) VaultDot(vaultColor, size = 8.dp, modifier = Modifier.padding(end = 6.dp))
@@ -223,7 +230,7 @@ private fun ListHeader(
             text = name,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable(onClick = onOpen),
+            modifier = Modifier.combinedClickable(onLongClickLabel = hideLabel, onLongClick = onHide, onClick = onOpen),
         )
         Text(
             text = " · $open",

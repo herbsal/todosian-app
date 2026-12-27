@@ -42,12 +42,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -155,6 +158,8 @@ fun CategoryScreen(
     appSettingsRepository: AppSettingsRepository,
     categoryUri: Uri,
     onBack: () -> Unit,
+    /** Opens the settings where this list can be hidden. */
+    onHide: () -> Unit,
     modifier: Modifier = Modifier,
     autoOpenAddTodo: Boolean = false,
     initialAddText: String = "",
@@ -754,6 +759,7 @@ fun CategoryScreen(
                             appSettingsRepository.setTodoSort(sort)
                         },
                     )
+                    ListMenu(onHide = onHide)
                 },
             )
         },
@@ -929,5 +935,24 @@ private class CategoryViewModelFactory(
             return CategoryViewModel(fileRepository, categoryUri, appSettingsRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
+    }
+}
+
+@Composable
+private fun ListMenu(onHide: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(imageVector = Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_overflow_menu))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.home_category_action_hide)) },
+                onClick = {
+                    expanded = false
+                    onHide()
+                },
+            )
+        }
     }
 }

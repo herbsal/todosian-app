@@ -1142,14 +1142,8 @@
     <string name="hidden_level_everyone">Für alle aus</string>
     <string name="hidden_by_folder">über %1$s</string>
     <string name="hidden_as_templates">Vorlagen-Ordner</string>
+    <string name="hidden_focus_hint">Tippe rechts, um sie auszublenden</string>
     <string name="home_category_action_hide">Ausblenden …</string>
-    <string name="hide_list_title">„%1$s“ ausblenden?</string>
-    <string name="hide_list_body">Die Liste erscheint dann nirgends mehr in der App. Die Notiz bleibt erhalten.</string>
-    <string name="hide_list_here">Nur auf diesem Gerät</string>
-    <string name="hide_list_here_detail">Andere sehen die Liste weiter</string>
-    <string name="hide_list_everyone">Für alle im Vault</string>
-    <string name="hide_list_everyone_detail">Steht in Todosian/Hidden.md</string>
-    <string name="hide_list_done">Liste ausgeblendet. Ändern unter Einstellungen → Vault &amp; Ordner → Angezeigte Notizen.</string>
     <plurals name="hidden_below">
         <item quantity="one">%d ausgeblendet</item>
         <item quantity="other">%d ausgeblendet</item>
@@ -1157,13 +1151,5 @@
     <plurals name="hidden_open_tasks">
         <item quantity="one">%d offen</item>
         <item quantity="other">%d offen</item>
-    </plurals>
-    <plurals name="hide_list_tasks">
-        <item quantity="one">Darin ist %d offene Aufgabe.</item>
-        <item quantity="other">Darin sind %d offene Aufgaben.</item>
-    </plurals>
-    <plurals name="hide_list_reminders">
-        <item quantity="one">⏰ %d Erinnerung kommt nicht mehr.</item>
-        <item quantity="other">⏰ %d Erinnerungen kommen nicht mehr.</item>
     </plurals>
 </resources>

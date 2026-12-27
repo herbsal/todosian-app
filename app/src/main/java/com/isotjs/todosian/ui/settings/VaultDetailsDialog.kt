@@ -205,7 +205,7 @@ internal fun VaultDetailsDialog(
         )
     }
     if (showContent) {
-        VaultContentDialog(folder = folder, folderName = vault.name, fileRepository = fileRepository, onDismiss = { showContent = false })
+        VaultContentDialog(folder = folder, fileRepository = fileRepository, onDismiss = { showContent = false })
     }
     if (confirmRemove) {
         AlertDialog(

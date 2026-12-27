@@ -1142,14 +1142,8 @@
     <string name="hidden_level_everyone">Hidden for all</string>
     <string name="hidden_by_folder">via %1$s</string>
     <string name="hidden_as_templates">Template folder</string>
+    <string name="hidden_focus_hint">Tap on the right to hide it</string>
     <string name="home_category_action_hide">Hide…</string>
-    <string name="hide_list_title">Hide “%1$s”?</string>
-    <string name="hide_list_body">The list no longer shows up anywhere in the app. The note stays.</string>
-    <string name="hide_list_here">Only on this device</string>
-    <string name="hide_list_here_detail">Others still see the list</string>
-    <string name="hide_list_everyone">For everyone using the vault</string>
-    <string name="hide_list_everyone_detail">Saved in Todosian/Hidden.md</string>
-    <string name="hide_list_done">List hidden. Change it in Settings → Vault &amp; folders → Notes shown.</string>
     <plurals name="hidden_below">
         <item quantity="one">%d hidden</item>
         <item quantity="other">%d hidden</item>
@@ -1157,13 +1151,5 @@
     <plurals name="hidden_open_tasks">
         <item quantity="one">%d open</item>
         <item quantity="other">%d open</item>
-    </plurals>
-    <plurals name="hide_list_tasks">
-        <item quantity="one">It has %d open task.</item>
-        <item quantity="other">It has %d open tasks.</item>
-    </plurals>
-    <plurals name="hide_list_reminders">
-        <item quantity="one">⏰ %d reminder will no longer come.</item>
-        <item quantity="other">⏰ %d reminders will no longer come.</item>
     </plurals>
 </resources>
