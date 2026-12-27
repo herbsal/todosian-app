@@ -199,33 +199,13 @@ fun <T : Any> AiCleanupButton(
     }
 
     if (askSettings) {
-        AlertDialog(
-            onDismissRequest = { askSettings = false },
-            icon = { BadgedSparkle(badge = "AI", filled = false, tint = MaterialTheme.colorScheme.tertiary) },
-            title = { Text(text = stringResource(R.string.ai_cleanup_not_ready_title)) },
-            text = {
-                Text(
-                    text = stringResource(
-                        when (status) {
-                            AiStatus.Downloadable -> R.string.ai_cleanup_not_ready_downloadable
-                            is AiStatus.Downloading -> R.string.ai_cleanup_not_ready_downloading
-                            AiStatus.Preparing -> R.string.ai_cleanup_not_ready_preparing
-                            else -> R.string.ai_cleanup_not_ready_other
-                        },
-                    ),
-                )
+        AiNotReadyDialog(
+            message = stringResource(notReadyText(status)),
+            onOpenSettings = {
+                askSettings = false
+                showSettings = true
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    askSettings = false
-                    showSettings = true
-                }) { Text(text = stringResource(R.string.ai_cleanup_open_settings)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { askSettings = false }) {
-                    Text(text = stringResource(R.string.ai_cleanup_download_cancel))
-                }
-            },
+            onDismiss = { askSettings = false },
         )
     }
 
@@ -248,6 +228,30 @@ fun <T : Any> AiCleanupButton(
             },
         )
     }
+}
+
+/** Says why the AI can't work yet and leads to its settings, where a model can be loaded. */
+@Composable
+internal fun AiNotReadyDialog(message: String, onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { BadgedSparkle(badge = "AI", filled = false, tint = MaterialTheme.colorScheme.tertiary) },
+        title = { Text(text = stringResource(R.string.ai_cleanup_not_ready_title)) },
+        text = { Text(text = message) },
+        confirmButton = {
+            TextButton(onClick = onOpenSettings) { Text(text = stringResource(R.string.ai_cleanup_open_settings)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.ai_cleanup_download_cancel)) }
+        },
+    )
+}
+
+internal fun notReadyText(status: AiStatus): Int = when (status) {
+    AiStatus.Downloadable -> R.string.ai_cleanup_not_ready_downloadable
+    is AiStatus.Downloading -> R.string.ai_cleanup_not_ready_downloading
+    AiStatus.Preparing -> R.string.ai_cleanup_not_ready_preparing
+    else -> R.string.ai_cleanup_not_ready_other
 }
 
 /**
@@ -330,7 +334,7 @@ private fun rejectionText(rejection: AiTextGuard.Rejection): Int = when (rejecti
     AiTextGuard.Rejection.RECOGNITION -> R.string.ai_cleanup_rejected_recognition
 }
 
-private fun failureText(failure: AiFailure): Int = when (failure) {
+internal fun failureText(failure: AiFailure): Int = when (failure) {
     AiFailure.BUSY -> R.string.ai_cleanup_failed_busy
     AiFailure.DAILY_LIMIT -> R.string.ai_cleanup_failed_limit
     AiFailure.TIMEOUT -> R.string.ai_cleanup_failed_timeout

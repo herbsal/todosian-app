@@ -177,6 +177,7 @@ internal fun SubtaskOverviewDialog(
                     state.addNewWords()
                     templates = TemplatesRequest(SubtaskTemplate(state.parentTitle, steps = state.steps.map { it.words }))
                 },
+                ai = { AiSteps(state, settings, appSettingsRepository) },
             )
         }
     }
@@ -224,6 +225,7 @@ private fun Overview(
     onFirstDayChange: ((LocalDate?) -> Unit)?,
     onTemplates: () -> Unit,
     onSaveTemplate: () -> Unit,
+    ai: @Composable () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -274,7 +276,7 @@ private fun Overview(
                 NewStepField(state, focusNewStep)
             }
             if (onFirstDayChange != null) FirstDay(state, firstDay, onFirstDayChange)
-            Suggestions(state, onTemplates, onSaveTemplate)
+            Suggestions(state, onTemplates, onSaveTemplate, ai)
         }
     }
 }
@@ -440,7 +442,7 @@ private fun NewStepField(state: SubtaskPlanState, focus: Boolean) {
 /** Steps from finished similar tasks and from templates; only a tap adds one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Suggestions(state: SubtaskPlanState, onTemplates: () -> Unit, onSaveTemplate: () -> Unit) {
+private fun Suggestions(state: SubtaskPlanState, onTemplates: () -> Unit, onSaveTemplate: () -> Unit, ai: @Composable () -> Unit) {
     val suggestions = remember(state.sources, state.steps, state.parentText) { state.suggestions() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -456,32 +458,41 @@ private fun Suggestions(state: SubtaskPlanState, onTemplates: () -> Unit, onSave
             )
         }
         suggestions.forEach { suggestion ->
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(
-                            if (suggestion.isTemplate) R.string.subtask_suggestions_template else R.string.subtask_suggestions_task,
-                            suggestion.source,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (suggestion.steps.size > 1) {
-                        TextButton(onClick = { state.addSteps(suggestion.steps) }) { Text(text = stringResource(R.string.subtask_suggestions_all)) }
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    suggestion.steps.forEach { step ->
-                        AssistChip(onClick = { state.addSteps(listOf(step)) }, label = { Text(text = "+ $step") })
-                    }
-                }
+            SuggestedSteps(suggestion.steps, state::addSteps) {
+                Text(
+                    text = stringResource(
+                        if (suggestion.isTemplate) R.string.subtask_suggestions_template else R.string.subtask_suggestions_task,
+                        suggestion.source,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
+        ai()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onTemplates) { Text(text = stringResource(R.string.subtask_templates_open)) }
             if (state.steps.size > 1) {
                 TextButton(onClick = onSaveTemplate) { Text(text = stringResource(R.string.subtask_templates_save_steps)) }
+            }
+        }
+    }
+}
+
+/** Chips to add [steps] one by one or all at once, below where they come from ([source]). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SuggestedSteps(steps: List<String>, onAdd: (List<String>) -> Unit, source: @Composable () -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f)) { source() }
+            if (steps.size > 1) {
+                TextButton(onClick = { onAdd(steps) }) { Text(text = stringResource(R.string.subtask_suggestions_all)) }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            steps.forEach { step ->
+                AssistChip(onClick = { onAdd(listOf(step)) }, label = { Text(text = "+ $step") })
             }
         }
     }
@@ -516,7 +527,7 @@ private fun FirstDay(state: SubtaskPlanState, day: LocalDate?, onChange: (LocalD
             FilterChip(
                 selected = picked,
                 onClick = { showDatePicker(context, day ?: today.plusDays(1)) { value -> TodoDates.parseDate(value)?.let(onChange) } },
-                label = { Text(text = if (picked && day != null) dayLabel(day, today) else stringResource(R.string.decision_pick_date)) },
+                label = { Text(text = if (picked) dayLabel(day, today) else stringResource(R.string.decision_pick_date)) },
             )
             FilterChip(selected = day == null, onClick = { onChange(null) }, label = { Text(text = stringResource(R.string.subtask_plan_no_day)) })
         }

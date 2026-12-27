@@ -683,9 +683,9 @@
     <string name="ai_cleanup_hint_message">Removes filler words and repeats from the task with Gemini Nano. Runs only on this device, texts never leave the phone. Tags, dates and lists stay as they are. AI can make mistakes: you can always undo.</string>
     <string name="ai_cleanup_hint_confirm">Got it</string>
     <string name="settings_section_ai">AI (Gemini Nano)</string>
-    <string name="settings_section_ai_summary">Clean up task text on this device</string>
-    <string name="settings_ai_cleanup">Show AI cleanup</string>
-    <string name="settings_ai_cleanup_subtitle">A ✨ with \"AI\" next to the text field removes filler words and repeats</string>
+    <string name="settings_section_ai_summary">Clean up task text and suggest steps, on this device</string>
+    <string name="settings_ai_cleanup">Show AI buttons</string>
+    <string name="settings_ai_cleanup_subtitle">A ✨ with \"AI\" next to the text field removes filler words and repeats. For subtasks the AI suggests steps.</string>
     <string name="settings_ai_status_unknown">Checking…</string>
     <string name="settings_ai_status_downloading">Model is loading…</string>
     <string name="settings_ai_status_downloading_bytes">Model is loading… %1$s</string>
@@ -1091,4 +1091,10 @@
         <item>- Throw away the rest</item>
         <item>- Clean</item>
     </string-array>
+    <string name="ai_steps_button">Suggest steps with AI</string>
+    <string name="ai_steps_again">Ask the AI again</string>
+    <string name="ai_steps_source">AI idea, made on this device. It can be wrong.</string>
+    <string name="ai_steps_none">The AI had no new steps for this task</string>
+    <string name="ai_steps_failed">The AI could not suggest steps</string>
+    <string name="ai_steps_not_ready_downloadable">For new steps the app needs the Gemini Nano model “Full”, which is not on this device yet. “Shorten” can only rephrase. You can load it in the AI settings.</string>
 </resources>
