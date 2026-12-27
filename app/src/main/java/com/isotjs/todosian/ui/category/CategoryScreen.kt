@@ -228,7 +228,14 @@ fun CategoryScreen(
     var deleteTodoHasSubtasks by remember { mutableStateOf(false) }
     var moveTodoTarget by remember { mutableStateOf<Todo?>(null) }
     var showCopyOption by remember { mutableStateOf(false) }
+    val sheetTree = remember(uiState.activeTodos, uiState.completedTodos) { TaskTree(uiState.activeTodos + uiState.completedTodos) }
+    var subtaskPlan by remember { mutableStateOf<OpenSubtaskPlan?>(null) }
     fun openEdit(todo: Todo) {
+        // With others above or below it, all of them are edited together.
+        OpenSubtaskPlan.forEdit(settings, todo, sheetTree, uiState.tagDefinitions)?.let {
+            subtaskPlan = it
+            return
+        }
         sheetMode = TodoSheetMode.Edit(todo)
         sheetText = todo.text
         sheetMeta = MarkdownParser.TasksMeta(
@@ -336,8 +343,6 @@ fun CategoryScreen(
         )
     }
 
-    val sheetTree = remember(uiState.activeTodos, uiState.completedTodos) { TaskTree(uiState.activeTodos + uiState.completedTodos) }
-    var subtaskPlan by remember { mutableStateOf<OpenSubtaskPlan?>(null) }
     subtaskPlan?.let { plan ->
         LaunchedEffect(uiState.tagDefinitions) { plan.state.applyDefinitions(uiState.tagDefinitions) }
         SubtaskOverviewDialog(
@@ -347,9 +352,14 @@ fun CategoryScreen(
             fileRepository = fileRepository,
             noteUri = categoryUri,
             focusNewStep = plan.addStep,
+            title = if (plan.isEdit) R.string.category_edit_todo_title else R.string.subtask_plan_title,
+            initialStep = plan.openStep,
+            onShowNote = { previewTodo = it },
             onDismiss = { subtaskPlan = null },
             onDone = {
-                viewModel.editSubtasks(plan.task, plan.edit(settings.enableTasksPluginSupport), settings.enableTasksPluginSupport)
+                if (plan.isChanged) {
+                    viewModel.editSubtasks(plan.task, plan.edit(settings.enableTasksPluginSupport), settings.enableTasksPluginSupport)
+                }
                 subtaskPlan = null
                 if (sheetMode != null) {
                     scope.launch {

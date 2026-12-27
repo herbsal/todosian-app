@@ -112,6 +112,7 @@ import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.ui.preview.NotePreviewRequest
 import com.isotjs.todosian.ui.preview.NotePreviewSheet
 import com.isotjs.todosian.utils.ObsidianLinks
+import com.isotjs.todosian.utils.SubtaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -127,10 +128,12 @@ import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.PreferencesManager
+import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.CategorySort
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.ui.components.ChangelogBottomSheet
+import com.isotjs.todosian.ui.components.OpenSubtaskPlan
 import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
 import com.isotjs.todosian.ui.components.SubtaskPlanState
 import com.isotjs.todosian.ui.components.TaskEditSheet
@@ -259,6 +262,8 @@ fun HomeScreen(
     var splitItem by remember { mutableStateOf<Pair<DecisionItem, SubtaskPlanState>?>(null) }
     /** The task of the "Decide" tab that is being edited. */
     var editItem by remember { mutableStateOf<DecisionItem?>(null) }
+    /** The same with the tasks above and below it. */
+    var editFamily by remember { mutableStateOf<Pair<DecisionItem, OpenSubtaskPlan>?>(null) }
     var decisionRound by rememberSaveable(shownVault?.toString()) { mutableStateOf(DecisionRound()) }
     // The chips show the views of the shown vault; with all vaults, views of the same name are one chip.
     val shownViews = remember(savedViews, shownVault) { SavedViews.forVault(savedViews, shownVault?.toString()) }
@@ -805,6 +810,29 @@ fun HomeScreen(
                     },
                 )
             }
+            editFamily?.let { (item, plan) ->
+                val definitions = tagDefinitionsByList[item.category.uri]
+                LaunchedEffect(definitions) { definitions?.let(plan.state::applyDefinitions) }
+                SubtaskOverviewDialog(
+                    state = plan.state,
+                    settings = settings,
+                    appSettingsRepository = appSettingsRepository,
+                    fileRepository = fileRepository,
+                    noteUri = item.category.uri,
+                    title = R.string.category_edit_todo_title,
+                    initialStep = plan.openStep,
+                    onShowNote = { preview = NotePreviewRequest(item.category.uri, it) },
+                    onDismiss = { editFamily = null },
+                    onDone = {
+                        editFamily = null
+                        if (plan.isChanged) {
+                            val edit = plan.edit(settings.enableTasksPluginSupport)
+                            if (!item.waitsAfter(plan, edit, settings)) decisionRound = decisionRound.copy(decided = decisionRound.decided + 1)
+                            viewModel.editSubtasks(item.category.uri, plan.task, edit)
+                        }
+                    },
+                )
+            }
             editItem?.let { item ->
                 TaskEditSheet(
                     todo = item.todo,
@@ -833,7 +861,11 @@ fun HomeScreen(
                     val definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY
                     splitItem = item to SubtaskPlanState(settings).apply { load(item.todo, item.category.tree, definitions) }
                 },
-                onEdit = { editItem = it },
+                onEdit = { item ->
+                    val definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY
+                    val family = OpenSubtaskPlan.forEdit(settings, item.todo, item.category.tree, definitions)
+                    if (family == null) editItem = item else editFamily = item to family
+                },
                 onOpenList = { onOpenCategory(it.uri) },
                 onShowNote = { preview = NotePreviewRequest(it.category.uri, it.todo) },
                 modifier = Modifier
@@ -1188,3 +1220,12 @@ private class HomeViewModelFactory(
 }
 
 private const val UNDO_MS = 10_000L
+
+/** Whether the task still needs a decision after it was edited in [plan] together with others. */
+private fun DecisionItem.waitsAfter(plan: OpenSubtaskPlan, edit: SubtaskEdit, settings: AppSettings): Boolean {
+    if (plan.task.lineIndex == todo.lineIndex) {
+        return !SubtaskPlan.hasPlannedStep(edit.steps) && waitsAs(edit.parentText ?: todo.text, edit.parentMeta ?: todo.toMeta(), settings)
+    }
+    val step = edit.steps.firstOrNull { it.existing?.lineIndex == todo.lineIndex } ?: return false
+    return waitsAs(step.text, step.meta, settings)
+}

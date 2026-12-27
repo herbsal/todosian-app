@@ -993,6 +993,9 @@
     <string name="subtask_plan_steps">Schritte</string>
     <string name="subtask_plan_next_step">Nächster Schritt</string>
     <string name="subtask_plan_add_step">Schritt hinzufügen</string>
+    <string name="subtask_plan_new_step">Neuer Schritt</string>
+    <string name="subtask_plan_move_up">Nach oben verschieben</string>
+    <string name="subtask_plan_move_down">Nach unten verschieben</string>
     <string name="subtask_plan_open_step">Schritt bearbeiten</string>
     <string name="subtask_plan_first_day">Wann den ersten Schritt?</string>
     <string name="subtask_plan_no_day">Ohne</string>

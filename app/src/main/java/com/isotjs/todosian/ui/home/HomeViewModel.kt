@@ -192,8 +192,13 @@ class HomeViewModel(
     }
 
     /** Writes the subtasks a task was split into instead of deciding on it as a whole. */
-    fun split(categoryUri: Uri, todo: Todo, edit: SubtaskEdit) {
-        writeDecision(categoryUri, todo, UndoKind.EDIT) { lines, tasksPlugin, markers ->
+    fun split(categoryUri: Uri, todo: Todo, edit: SubtaskEdit) = writeSubtasks(categoryUri, todo, edit, hide = true)
+
+    /** Writes [todo] as it was edited together with its subtasks. */
+    fun editSubtasks(categoryUri: Uri, todo: Todo, edit: SubtaskEdit) = writeSubtasks(categoryUri, todo, edit, hide = false)
+
+    private fun writeSubtasks(categoryUri: Uri, todo: Todo, edit: SubtaskEdit, hide: Boolean) {
+        writeDecision(categoryUri, todo, UndoKind.EDIT, hide) { lines, tasksPlugin, markers ->
             SubtaskPlan.write(lines, todo, edit, tasksPlugin, markers)
         }
     }

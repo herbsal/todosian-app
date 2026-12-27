@@ -31,6 +31,15 @@ class TaskTree(todos: List<Todo>) {
 
     fun openSubtasksOf(todo: Todo): List<Todo> = subtasksOf(todo).filter { !it.isDone }
 
+    /**
+     * The open task that [todo] is edited together with: the topmost one above it, or [todo] itself
+     * when it has open subtasks. Null when there is nothing else to edit along with it.
+     */
+    fun openFamilyOf(todo: Todo): Todo? {
+        if (todo.isDone) return null
+        return ancestorsOf(todo).takeWhile { !it.isDone }.lastOrNull() ?: todo.takeIf { openSubtasksOf(it).isNotEmpty() }
+    }
+
     /** The task with all its subtasks holds nothing open. */
     fun isFinished(todo: Todo): Boolean = todo.isDone && openSubtasksOf(todo).isEmpty()
 
