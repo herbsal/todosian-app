@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.isotjs.todosian.R
+import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.ui.components.VaultDot
 import com.isotjs.todosian.utils.QuickListPattern
@@ -61,6 +62,7 @@ import java.time.LocalDate
 @Composable
 internal fun VaultDetailsDialog(
     folder: Uri,
+    fileRepository: FileRepository,
     vaultCount: Int,
     hasPermission: Boolean,
     onSetDefault: (Uri) -> Unit,
@@ -203,7 +205,7 @@ internal fun VaultDetailsDialog(
         )
     }
     if (showContent) {
-        VaultContentDialog(folder = folder, folderName = vault.name, onDismiss = { showContent = false })
+        VaultContentDialog(folder = folder, folderName = vault.name, fileRepository = fileRepository, onDismiss = { showContent = false })
     }
     if (confirmRemove) {
         AlertDialog(

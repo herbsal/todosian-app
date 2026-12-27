@@ -40,6 +40,9 @@ internal val TAG_NOTE_NAMES = listOf("Tags.md")
 /** Names of the note with saved views (keyword filters with a name) in `Todosian/`. */
 internal val VIEW_NOTE_NAMES = listOf("Views.md")
 
+/** Names of the note with the lists and folders hidden for everyone in `Todosian/`. */
+internal val HIDDEN_NOTE_NAMES = listOf("Hidden.md")
+
 /** Names of the note with templates for subtasks in `Todosian/`. */
 internal val TEMPLATE_NOTE_NAMES = listOf("Templates.md")
 
@@ -140,7 +143,7 @@ internal fun configNotesHash(
 
     val configId = folderIn(rootId, listOf(CONFIG_FOLDER_NAME)) ?: return 0L
     val notes = listChildren(configId)
-        .filter { child -> !child.isDirectory && (TAG_NOTE_NAMES + VIEW_NOTE_NAMES).any { sameName(child.name, it) } }
+        .filter { child -> !child.isDirectory && (TAG_NOTE_NAMES + VIEW_NOTE_NAMES + HIDDEN_NOTE_NAMES).any { sameName(child.name, it) } }
     val profiles = folderIn(configId, PROFILE_FOLDER_NAMES)?.let(listChildren).orEmpty()
         .filter { !it.isDirectory && isMarkdownNoteName(it.name) }
     return (notes + profiles).sortedBy { it.id }.fold(1L) { acc, note ->

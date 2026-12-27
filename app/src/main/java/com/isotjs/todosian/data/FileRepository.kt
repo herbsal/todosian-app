@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
+import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.utils.MarkdownParser
@@ -45,6 +46,8 @@ import com.isotjs.todosian.sync.FolderChangeCheck
 import com.isotjs.todosian.sync.FolderWatchScheduler
 import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
+import com.isotjs.todosian.utils.HiddenLevel
+import com.isotjs.todosian.utils.HiddenNotes
 import com.isotjs.todosian.utils.SavedView
 import com.isotjs.todosian.utils.SavedViews
 import com.isotjs.todosian.utils.SubtaskSources
@@ -237,6 +240,16 @@ interface FileRepository {
 
     /** Like [editTagNote] for the saved views note. */
     suspend fun editViewNote(folderUri: Uri, title: String, edit: (List<String>) -> List<String>?): Result<List<String>>
+
+    /** The paths of all notes in the vault [folderUri], hidden ones too. */
+    suspend fun listAllNotePaths(folderUri: Uri): Result<List<String>> = Result.success(emptyList())
+
+    /**
+     * Hides the list or folder [key] (see [HiddenNotes]) in the vault [folderUri], or shows it
+     * again. For everyone it is written to `Todosian/Hidden.md`.
+     */
+    suspend fun setHidden(folderUri: Uri, key: String, level: HiddenLevel): Result<Unit> =
+        Result.failure(UnsupportedOperationException())
 
     /** The lines of the templates note (`Todosian/Templates.md`) of [folderUri]; empty when there is none. */
     suspend fun readTemplateNote(folderUri: Uri): List<String>
@@ -847,6 +860,42 @@ class SafFileRepository(
                 }
             }
         }
+
+    private fun notePaths(folderUri: Uri): List<String> =
+        scanMarkdownTree(appContext, folderUri, vaultSettings.includeSubfolders(folderUri)).files.map { it.relativePath }
+
+    override suspend fun listAllNotePaths(folderUri: Uri): Result<List<String>> =
+        withContext(Dispatchers.IO) { runCatching { notePaths(folderUri) } }
+
+    override suspend fun setHidden(folderUri: Uri, key: String, level: HiddenLevel): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            fileMutex.withLock {
+                val everyone = level == HiddenLevel.EVERYONE
+                val note = findConfigNote(appContext, folderUri, HIDDEN_NOTE_NAMES)
+                // Without the note there is nothing to take back.
+                if (everyone || note != null) {
+                    val paths = notePaths(folderUri)
+                    val (uri, created) = note?.let { it to false }
+                        ?: ensureConfigNote(appContext, folderUri, subfolderNames = null, fileNames = HIDDEN_NOTE_NAMES)
+                    val current = if (created) emptyList() else readLinesInternal(uri)
+                    val updated = if (everyone) HiddenNotes.add(current, key, paths) else HiddenNotes.remove(current, key, paths)
+                    if (updated != current) {
+                        val heading = "# ${appContext.getString(R.string.hidden_note_title)}"
+                        val intro = appContext.getString(R.string.hidden_note_intro)
+                        editConfigNote(uri, created, heading) { lines ->
+                            if (everyone) {
+                                HiddenNotes.add(if (lines == listOf(heading)) lines + "" + intro else lines, key, paths)
+                            } else {
+                                HiddenNotes.remove(lines, key, paths)
+                            }
+                        }.let { vaultSettings.setHiddenForEveryone(folderUri, HiddenNotes.parse(it, paths)) }
+                    }
+                }
+                vaultSettings.setHiddenHere(folderUri, key, hidden = level == HiddenLevel.HERE)
+                scheduleWidgetUpdate()
+            }
+        }.onFailure { Log.w(TAG, "Changing what is hidden failed", it) }
+    }
 
     override suspend fun readTemplateNote(folderUri: Uri): List<String> = withContext(Dispatchers.IO) {
         runCatching { findConfigNote(appContext, folderUri, TEMPLATE_NOTE_NAMES)?.let { readLinesInternal(it) } }.getOrNull().orEmpty()

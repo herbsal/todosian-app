@@ -10,13 +10,14 @@ class ConfigNotesHashTest {
 
     private val tree = mutableMapOf(
         "root" to listOf(file("inbox", "Inbox.md"), folder("config", "Todosian")),
-        "config" to listOf(file("tags", "Tags.md"), file("views", "Views.md"), folder("reminders", "Reminders")),
+        "config" to listOf(file("tags", "Tags.md"), file("views", "Views.md"), file("hidden", "Hidden.md"), folder("reminders", "Reminders")),
         "reminders" to listOf(file("standard", "Standard.md")),
     )
     private val contents = mutableMapOf(
         "inbox" to "- [ ] Water the plants",
         "tags" to "## Energy\n- Low: #low",
         "views" to "- Quick: #low",
+        "hidden" to "- Archive/",
         "standard" to "## #low\n- 09:00",
     )
 
@@ -35,8 +36,8 @@ class ConfigNotesHashTest {
     }
 
     @Test
-    fun `tags, views and profiles each change the hash`() {
-        listOf("tags", "views", "standard").forEach { id ->
+    fun `tags, views, hidden lists and profiles each change the hash`() {
+        listOf("tags", "views", "hidden", "standard").forEach { id ->
             val before = hash()
             contents[id] = contents.getValue(id) + "\n- More: #more"
 

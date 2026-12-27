@@ -12,7 +12,6 @@ import com.isotjs.todosian.data.index.NoteState
 import com.isotjs.todosian.data.index.ReconcileResult
 import com.isotjs.todosian.data.index.Reconciler
 import com.isotjs.todosian.data.index.VaultIndex
-import com.isotjs.todosian.data.settings.isInExcludedFolder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -181,14 +180,15 @@ internal class VaultSync(private val context: Context, private val index: VaultI
         val started = System.currentTimeMillis()
         val key = folder.toString()
         vaultSettings.refreshTemplateFolders(folder)
+        val scanned = scanMarkdownTree(context, folder, vaultSettings.includeSubfolders(folder))
+        vaultSettings.refreshHidden(folder, scanned.files.map { it.relativePath })
         val scope = vaultSettings.scope(folder)
-        val excluded = scope.excluded
-        val scanned = scanMarkdownTree(context, folder, scope.recursive)
-        // Notes in excluded folders do not exist for the app: not listed, not indexed, no reminders.
+        // Hidden notes do not exist for the app: not listed, not indexed, no reminders.
+        fun hidesCopy(path: String) = scope.hides(ConflictNames.originalOf(path) ?: path)
         val tree = scanned.copy(
-            files = scanned.files.filter { !isInExcludedFolder(it.relativePath, excluded) },
-            conflictPaths = scanned.conflictPaths.filter { !isInExcludedFolder(it, excluded) },
-            conflictDocs = scanned.conflictDocs.filterKeys { !isInExcludedFolder(it, excluded) },
+            files = scanned.files.filter { !scope.hides(it.relativePath) },
+            conflictPaths = scanned.conflictPaths.filter { !hidesCopy(it) },
+            conflictDocs = scanned.conflictDocs.filterKeys { !hidesCopy(it) },
         )
         val listed = tree.files.map { it.toListed() }
         val result: ReconcileResult
@@ -206,7 +206,7 @@ internal class VaultSync(private val context: Context, private val index: VaultI
                 _progress.value = null
             }
             noteRenames(result.renamed)
-            // Gone from the vault, not just left out by an excluded folder or a subfolder no longer read.
+            // Gone from the vault, not just hidden or in a subfolder no longer read.
             noteDeletions(result.removed.filter { scope.includes(before[it].orEmpty()) }.associateWith { before[it].orEmpty() })
         }
         updateConflicts(key, tree.conflictPaths, tree.conflictDocs)
@@ -338,7 +338,7 @@ internal class VaultSync(private val context: Context, private val index: VaultI
             val folders = path.split('/').dropLast(1)
             folders.none { it.startsWith('.') } &&
                 folders.firstOrNull()?.equals(CONFIG_FOLDER_NAME, ignoreCase = true) != true &&
-                vaultScope.includes(path)
+                vaultScope.includes(path.dropLast(3))
         }
         if (notes.isEmpty()) return ReconcileResult()
         val treeId = DocumentsContract.getTreeDocumentId(folder)

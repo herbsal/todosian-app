@@ -43,6 +43,15 @@ class VaultSettingsTest {
     }
 
     @Test
+    fun scopeLeavesOutSingleNotes() {
+        val scope = VaultScope(recursive = true, excluded = emptySet(), excludedNotes = setOf("Home/Packing"))
+        assertFalse(scope.includes("Home/Packing"))
+        assertFalse(scope.includes("home/packing"))
+        assertTrue(scope.includes("Home/Packing list"))
+        assertTrue(scope.includes("Packing"))
+    }
+
+    @Test
     fun scopeWithoutSubfoldersKeepsOnlyTopLevelNotes() {
         val scope = VaultScope(recursive = false, excluded = emptySet())
         assertTrue(scope.includes("Inbox"))

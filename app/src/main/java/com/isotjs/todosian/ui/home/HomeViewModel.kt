@@ -21,6 +21,7 @@ import com.isotjs.todosian.utils.DailyFocusFilter
 import com.isotjs.todosian.utils.DecisionReason
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.TaskDecision
+import com.isotjs.todosian.utils.HiddenLevel
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.SubtaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
@@ -270,6 +271,16 @@ class HomeViewModel(
                 return@launch
             }
             refresh()
+        }
+    }
+
+    /** Leaves [category] out of the app, on this device or for everyone who uses the vault. */
+    fun hideCategory(category: Category, level: HiddenLevel) {
+        val vault = category.vault ?: return
+        viewModelScope.launch {
+            val result = fileRepository.setHidden(vault, category.pathInVault, level)
+            launch { _events.emit(Event.ShowMessage(if (result.isSuccess) R.string.hide_list_done else R.string.error_write_failed)) }
+            refresh(showLoading = false)
         }
     }
 

@@ -440,6 +440,7 @@ fun SettingsScreen(
     vaultDetailsTarget?.let { folder ->
         VaultDetailsDialog(
             folder = folder,
+            fileRepository = fileRepository,
             vaultCount = 1 + storageState.extraFolders.size,
             hasPermission = if (folder == storageState.folderUri) {
                 storageState.hasPersistedPermission

@@ -9,19 +9,25 @@ import androidx.core.content.edit
 import com.isotjs.todosian.data.settings.isInExcludedFolder
 import com.isotjs.todosian.data.settings.normalizeFolderPath
 import com.isotjs.todosian.utils.AlertRules
+import com.isotjs.todosian.utils.HiddenNotes
+import com.isotjs.todosian.utils.HiddenRules
 import com.isotjs.todosian.utils.QuickListPattern
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
 
-/** Which notes of a vault the app reads: with or without subfolders, minus [excluded] folders. */
-data class VaultScope(val recursive: Boolean, val excluded: Set<String>) {
+/** Which notes of a vault the app reads: with or without subfolders, minus [excluded] folders and [excludedNotes]. */
+data class VaultScope(val recursive: Boolean, val excluded: Set<String>, val excludedNotes: Set<String> = emptySet()) {
     /** Whether the note [relPath] (relative to the vault, without `.md`) belongs to this scope. */
     fun includes(relPath: String): Boolean {
         val folders = relPath.split('/').dropLast(1)
-        return (recursive || folders.isEmpty()) && !isInExcludedFolder(relPath, excluded)
+        return (recursive || folders.isEmpty()) && !hides(relPath)
     }
+
+    /** Whether the note [relPath] is left out on its own or with a folder. */
+    fun hides(relPath: String): Boolean =
+        isInExcludedFolder(relPath, excluded) || excludedNotes.any { it.equals(relPath, ignoreCase = true) }
 }
 
 /**
@@ -78,12 +84,52 @@ class VaultSettings private constructor(context: Context) {
 
     fun setIncludeSubfolders(folder: Uri, enabled: Boolean) = change { putBoolean(KEY_SUBFOLDERS + folder, enabled) }
 
-    /** Folders the user hid in this vault, relative to it. */
-    fun excludedFolders(folder: Uri): Set<String> = prefs.getStringSet(KEY_EXCLUDED + folder, emptySet()).orEmpty().toSet()
+    private fun stored(key: String): Set<String> = prefs.getStringSet(key, emptySet()).orEmpty().toSet()
 
-    fun setExcludedFolders(folder: Uri, folders: Set<String>) = change {
-        val cleaned = folders.map(::normalizeFolderPath).filter { it.isNotEmpty() }.toSet()
-        if (cleaned.isEmpty()) remove(KEY_EXCLUDED + folder) else putStringSet(KEY_EXCLUDED + folder, cleaned)
+    private fun SharedPreferences.Editor.store(key: String, values: Set<String>) {
+        if (values.isEmpty()) remove(key) else putStringSet(key, values)
+    }
+
+    /**
+     * What is hidden in this vault, as keys (see [HiddenNotes]). What everyone hides is the state
+     * of `Todosian/Hidden.md` at the last look; the rest is only on this device.
+     */
+    fun hiddenRules(folder: Uri): HiddenRules = HiddenRules(
+        everyone = stored(KEY_SHARED_HIDDEN + folder),
+        here = stored(KEY_EXCLUDED + folder).mapTo(HashSet()) { "$it/" } + stored(KEY_EXCLUDED_NOTES + folder),
+        templates = if (hideTemplates(folder)) templateFolders(folder).mapTo(HashSet()) { "$it/" } else emptySet(),
+    )
+
+    /** Hides [key] on this device only, or no longer. */
+    @Synchronized
+    fun setHiddenHere(folder: Uri, key: String, hidden: Boolean) {
+        val isFolder = AlertRules.isFolder(key)
+        val prefKey = (if (isFolder) KEY_EXCLUDED else KEY_EXCLUDED_NOTES) + folder
+        val path = if (isFolder) normalizeFolderPath(key) else key
+        val old = stored(prefKey)
+        val others = old.filterTo(HashSet()) { !it.equals(path, ignoreCase = true) }
+        val new = if (hidden) others + path else others
+        if (path.isNotEmpty() && new != old) change { store(prefKey, new) }
+    }
+
+    /** Takes over what `Todosian/Hidden.md` hides. */
+    @Synchronized
+    fun setHiddenForEveryone(folder: Uri, keys: Set<String>) {
+        if (keys != stored(KEY_SHARED_HIDDEN + folder)) change { store(KEY_SHARED_HIDDEN + folder, keys) }
+    }
+
+    /**
+     * Reads `Todosian/Hidden.md` again; [paths] are all notes of the vault, to resolve its links.
+     * When it cannot be read right now, what was known stays.
+     */
+    fun refreshHidden(folder: Uri, paths: Collection<String>) {
+        runCatching<Set<String>> {
+            val note = findConfigNote(appContext, folder, HIDDEN_NOTE_NAMES) ?: return@runCatching emptySet()
+            val text = appContext.contentResolver.openInputStream(note)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                ?: throw java.io.FileNotFoundException(note.toString())
+            HiddenNotes.parse(text.lines(), paths)
+        }.onSuccess { setHiddenForEveryone(folder, it) }
+            .onFailure { Log.w(TAG, "Reading the hidden lists failed", it) }
     }
 
     /** Whether the template folders found in the vault's Obsidian settings are left out. */
@@ -151,8 +197,8 @@ class VaultSettings private constructor(context: Context) {
     }
 
     fun scope(folder: Uri): VaultScope {
-        val excluded = excludedFolders(folder) + if (hideTemplates(folder)) templateFolders(folder) else emptySet()
-        return VaultScope(includeSubfolders(folder), excluded)
+        val (folders, notes) = hiddenRules(folder).all.partition(AlertRules::isFolder)
+        return VaultScope(includeSubfolders(folder), folders.mapTo(HashSet()) { it.dropLast(1) }, notes.toSet())
     }
 
     /**
@@ -185,7 +231,7 @@ class VaultSettings private constructor(context: Context) {
     }
 
     private fun forgetSettings(folder: Uri) = change {
-        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST, KEY_ALERTS)
+        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST, KEY_ALERTS, KEY_EXCLUDED_NOTES, KEY_SHARED_HIDDEN)
             .forEach { remove(it + folder) }
     }
 
@@ -239,6 +285,8 @@ class VaultSettings private constructor(context: Context) {
         private const val KEY_ALERTS = "alerts|"
         private const val KEY_SUBFOLDERS = "subfolders|"
         private const val KEY_EXCLUDED = "excluded|"
+        private const val KEY_EXCLUDED_NOTES = "excluded_notes|"
+        private const val KEY_SHARED_HIDDEN = "shared_hidden|"
         private const val KEY_HIDE_TEMPLATES = "hide_templates|"
         private const val KEY_TEMPLATES = "templates|"
         private const val DETECTION_INTERVAL_MS = 10 * 60 * 1000L

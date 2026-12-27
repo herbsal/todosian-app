@@ -565,11 +565,6 @@
     </plurals>
     <string name="settings_index_rebuild_done">Index aus deinen Notizen neu aufgebaut.</string>
     <string name="settings_index_failed">Das hat nicht geklappt. Bitte noch einmal versuchen.</string>
-    <string name="settings_excluded_folders">Ordner ausschließen</string>
-    <string name="settings_excluded_folders_hint">Notizen in diesen Ordnern erscheinen nicht in Listen, Kalender, Widgets und Erinnerungen. Pfade relativ zum Notizordner, z. B. Archiv oder Tagebuch/2024.</string>
-    <string name="settings_excluded_folders_placeholder">Ordner, z. B. Archiv</string>
-    <string name="settings_excluded_folders_add">Ordner hinzufügen</string>
-    <string name="settings_excluded_folders_remove">%1$s entfernen</string>
     <string name="settings_hide_empty_notes">Notizen ohne Aufgaben ausblenden</string>
     <string name="settings_hide_empty_notes_subtitle">Die Startseite zeigt nur Notizen, die Aufgaben enthalten</string>
     <string name="settings_deleted_note">Notiz mit Erinnerungen gelöscht</string>
@@ -1135,5 +1130,40 @@
     <plurals name="place_task_with_subtasks_and_notes">
         <item quantity="one">%1$d Unteraufgabe und Notizen kommen mit</item>
         <item quantity="other">%1$d Unteraufgaben und Notizen kommen mit</item>
+    </plurals>
+
+    <!-- Ausgeblendete Listen und Ordner -->
+    <string name="hidden_note_title">Ausgeblendet</string>
+    <string name="hidden_note_intro">Gilt für alle, die diesen Vault nutzen. Ein Ordner endet mit Schrägstrich (Archiv/) und blendet alles darin aus, eine Liste ist ein Link.</string>
+    <string name="hidden_lists_title">Listen und Ordner</string>
+    <string name="hidden_lists_hint">Tippe rechts, um zu wechseln. Ausgeblendetes fehlt überall: Listen, Kalender, Suche, Widgets und Erinnerungen. „Nur hier aus“ gilt nur auf diesem Gerät, „Für alle aus“ steht in Todosian/Hidden.md im Vault.</string>
+    <string name="hidden_level_visible">Sichtbar</string>
+    <string name="hidden_level_here">Nur hier aus</string>
+    <string name="hidden_level_everyone">Für alle aus</string>
+    <string name="hidden_by_folder">über %1$s</string>
+    <string name="hidden_as_templates">Vorlagen-Ordner</string>
+    <string name="home_category_action_hide">Ausblenden …</string>
+    <string name="hide_list_title">„%1$s“ ausblenden?</string>
+    <string name="hide_list_body">Die Liste erscheint dann nirgends mehr in der App. Die Notiz bleibt erhalten.</string>
+    <string name="hide_list_here">Nur auf diesem Gerät</string>
+    <string name="hide_list_here_detail">Andere sehen die Liste weiter</string>
+    <string name="hide_list_everyone">Für alle im Vault</string>
+    <string name="hide_list_everyone_detail">Steht in Todosian/Hidden.md</string>
+    <string name="hide_list_done">Liste ausgeblendet. Ändern unter Einstellungen → Vault &amp; Ordner → Angezeigte Notizen.</string>
+    <plurals name="hidden_below">
+        <item quantity="one">%d ausgeblendet</item>
+        <item quantity="other">%d ausgeblendet</item>
+    </plurals>
+    <plurals name="hidden_open_tasks">
+        <item quantity="one">%d offen</item>
+        <item quantity="other">%d offen</item>
+    </plurals>
+    <plurals name="hide_list_tasks">
+        <item quantity="one">Darin ist %d offene Aufgabe.</item>
+        <item quantity="other">Darin sind %d offene Aufgaben.</item>
+    </plurals>
+    <plurals name="hide_list_reminders">
+        <item quantity="one">⏰ %d Erinnerung kommt nicht mehr.</item>
+        <item quantity="other">⏰ %d Erinnerungen kommen nicht mehr.</item>
     </plurals>
 </resources>
