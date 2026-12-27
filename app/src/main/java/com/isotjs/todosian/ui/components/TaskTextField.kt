@@ -5,7 +5,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -54,5 +59,29 @@ internal fun KeyboardFirstBackHandler() {
     BackHandler(enabled = imeVisible) {
         keyboard?.hide()
         focusManager.clearFocus()
+    }
+}
+
+/**
+ * Shows the "discard changes?" question only once the task sheet is fully back up. The sheet's veto
+ * on closing ([requested]) is also asked while anchors move, e.g. with the keyboard. A dialog opened
+ * at once took the keyboard away from a sheet that was still half pulled down, the sheet moved again,
+ * was asked again and shook up and down under the dialog.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AskWhenSheetIsUp(sheetState: SheetState, requested: Boolean, onUp: () -> Unit) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(requested) {
+        if (!requested) return@LaunchedEffect
+        // The sheet heads back up first, then the keyboard goes down along with it, so nothing moves
+        // any more once the dialog is there.
+        // A move that takes over (e.g. a new drag) cancels this one; the question still comes.
+        val up = launch(start = CoroutineStart.UNDISPATCHED) { runCatching { sheetState.expand() } }
+        focusManager.clearFocus()
+        keyboard?.hide()
+        up.join()
+        onUp()
     }
 }

@@ -137,6 +137,7 @@ fun AddTaskSheet(
     var chosenList by remember { mutableStateOf<Category?>(null) }
     var saving by remember { mutableStateOf(false) }
     var askDiscard by remember { mutableStateOf(false) }
+    var discardRequested by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val aiCleanup = rememberAiCleanupState<TaskDraft.Snapshot>()
@@ -147,7 +148,8 @@ fun AddTaskSheet(
         skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden && draft.text.isNotBlank() && !closing) {
-                askDiscard = true
+                // Only noted here: the question comes once the sheet is back up (see AskWhenSheetIsUp).
+                if (!askDiscard) discardRequested = true
                 false
             } else {
                 true
@@ -313,6 +315,10 @@ fun AddTaskSheet(
         }
     }
 
+    AskWhenSheetIsUp(sheetState, discardRequested) {
+        discardRequested = false
+        askDiscard = true
+    }
     if (askDiscard) {
         AlertDialog(
             onDismissRequest = { askDiscard = false },
