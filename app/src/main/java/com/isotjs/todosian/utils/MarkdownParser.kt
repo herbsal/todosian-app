@@ -865,6 +865,20 @@ object MarkdownParser {
     }
 }
 
+/** The task as it reads with a new [text] and [meta]. */
+fun Todo.edited(text: String, meta: MarkdownParser.TasksMeta): Todo = copy(
+    text = text,
+    dueDate = meta.dueDate,
+    startDate = meta.startDate,
+    scheduledDate = meta.scheduledDate,
+    completionDate = meta.completionDate,
+    createdDate = meta.createdDate,
+    priority = meta.priority,
+    recurrence = meta.recurrence,
+    onCompletion = meta.onCompletion,
+    reminder = meta.reminder,
+)
+
 /** The Obsidian Tasks fields of a parsed task. */
 fun Todo.toMeta(): MarkdownParser.TasksMeta = MarkdownParser.TasksMeta(
     dueDate = dueDate,

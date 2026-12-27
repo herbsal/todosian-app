@@ -24,7 +24,9 @@ import com.isotjs.todosian.utils.TaskDecision
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.SubtaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
+import com.isotjs.todosian.ui.components.TaskEdit
 import com.isotjs.todosian.utils.TaskMarkers
+import com.isotjs.todosian.utils.edited
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +57,16 @@ data class HomeUiState(
 /** A task in the "Needs a decision" tab. */
 data class DecisionItem(val category: Category, val todo: Todo, val reason: DecisionReason) {
     val key: String get() = decisionKey(category.uri, todo)
+
+    /** Whether the task still needs a decision once it reads [text] and [meta]. */
+    fun waitsAs(text: String, meta: MarkdownParser.TasksMeta, settings: AppSettings, today: LocalDate = LocalDate.now()): Boolean =
+        DecisionTasks.reasonFor(
+            todo = todo.edited(text, meta),
+            today = today,
+            overdueDays = settings.decisionOverdueDays,
+            parentOpen = category.tree.parentOf(todo)?.isDone == false,
+            stepPlanned = DecisionTasks.hasPlannedStep(todo, category.tree),
+        ) != null
 }
 
 /** Tells the task apart while its line may move: its list, text and dates. */
@@ -186,15 +198,24 @@ class HomeViewModel(
         }
     }
 
+    /** Writes [todo] as it was edited; it stays to be decided on unless it has a day now. */
+    internal fun edit(categoryUri: Uri, todo: Todo, edit: TaskEdit) {
+        writeDecision(categoryUri, todo, UndoKind.EDIT, hide = false) { lines, tasksPlugin, markers ->
+            SubtaskPlan.editTask(lines, todo, edit.text, edit.meta.takeIf { tasksPlugin }, edit.moves, edit.tagChange, markers)
+        }
+    }
+
     private fun writeDecision(
         categoryUri: Uri,
         todo: Todo,
         kind: UndoKind,
+        /** The next task shows right away, before this one is written. */
+        hide: Boolean = true,
         edit: (lines: List<String>, tasksPlugin: Boolean, markers: TaskMarkers) -> List<String>?,
     ) {
         val key = decisionKey(categoryUri, todo)
         if (key in _uiState.value.deciding) return
-        _uiState.update { it.copy(deciding = it.deciding + key) }
+        if (hide) _uiState.update { it.copy(deciding = it.deciding + key) }
         viewModelScope.launch {
             try {
                 decisionMutex.withLock {

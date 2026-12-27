@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -117,11 +118,14 @@ internal fun SubtaskOverviewDialog(
     /** Closing drops what was changed, so ask first. */
     askDiscard: Boolean = true,
     focusNewStep: Boolean = false,
+    /** Where the task itself is edited when it is not in a note yet; null opens it from here. */
+    onEditParent: (() -> Unit)? = null,
 ) {
     var openStep by remember { mutableStateOf<Long?>(null) }
     var showDiscard by remember { mutableStateOf(false) }
     var firstDay by remember { mutableStateOf<LocalDate?>(null) }
     var templates by remember { mutableStateOf<TemplatesRequest?>(null) }
+    var editParent by remember { mutableStateOf(false) }
     // Read again after the templates were open.
     LaunchedEffect(noteUri, templates == null) {
         if (templates == null) state.sources = fileRepository.getSubtaskSources(noteUri, settings.toTaskMarkers())
@@ -166,6 +170,7 @@ internal fun SubtaskOverviewDialog(
             Overview(
                 state = state,
                 onRemember = appSettingsRepository::setSubtaskTagChoices,
+                onEditParent = onEditParent ?: { editParent = true },
                 onOpen = { openStep = it.id },
                 onClose = ::close,
                 onDone = ::done,
@@ -180,6 +185,22 @@ internal fun SubtaskOverviewDialog(
                 ai = { AiSteps(state, settings, appSettingsRepository) },
             )
         }
+    }
+
+    val parent = state.currentParent
+    if (editParent && parent != null) {
+        TaskEditSheet(
+            todo = parent,
+            tree = state.tree,
+            definitions = state.definitions,
+            settings = settings,
+            affected = state::affectedBy,
+            onDismiss = { editParent = false },
+            onSave = { edit ->
+                editParent = false
+                state.editParent(edit)
+            },
+        )
     }
 
     templates?.let { request ->
@@ -217,6 +238,7 @@ private class TemplatesRequest(val template: SubtaskTemplate?)
 private fun Overview(
     state: SubtaskPlanState,
     onRemember: (Set<String>) -> Unit,
+    onEditParent: () -> Unit,
     onOpen: (SubtaskStep) -> Unit,
     onClose: () -> Unit,
     onDone: () -> Unit,
@@ -247,7 +269,7 @@ private fun Overview(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            ParentCard(state, onRemember)
+            ParentCard(state, onRemember, onEditParent)
             Column {
                 Text(
                     text = stringResource(R.string.subtask_plan_steps),
@@ -284,17 +306,26 @@ private fun Overview(
 /** The task with its tags and date; those switched on go to all steps. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ParentCard(state: SubtaskPlanState, onRemember: (Set<String>) -> Unit) {
+private fun ParentCard(state: SubtaskPlanState, onRemember: (Set<String>) -> Unit, onEdit: () -> Unit) {
     val today = LocalDate.now()
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = state.parentTitle.ifBlank { stringResource(R.string.notification_task_reminder_untitled) },
-                style = MaterialTheme.typography.titleMedium,
-            )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .clickable(onClickLabel = stringResource(R.string.category_edit_todo_title), onClick = onEdit)
+                .padding(16.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = state.parentTitle.ifBlank { stringResource(R.string.notification_task_reminder_untitled) },
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
             if (state.parentItems.isNotEmpty()) {
                 Text(text = stringResource(R.string.subtask_plan_pass_on), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

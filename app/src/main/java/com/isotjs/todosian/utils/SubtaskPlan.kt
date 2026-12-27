@@ -234,6 +234,25 @@ object SubtaskPlan {
         return result
     }
 
+    /**
+     * [lines] with [parent] edited to [text] and [meta] (null without the Tasks plugin), and what
+     * [moves] and [change] mean for related tasks; null when it is no longer there as it was shown.
+     */
+    fun editTask(
+        lines: List<String>,
+        parent: Todo,
+        text: String,
+        meta: MarkdownParser.TasksMeta?,
+        moves: RelatedMoves,
+        change: ParentTagChange?,
+        markers: TaskMarkers,
+    ): List<String>? {
+        val task = find(MarkdownParser.parse(lines, markers), parent) ?: return null
+        val tagged = if (change == null) lines else applyTagChange(lines, task.lineIndex, change, markers)
+        val moved = if (meta == null) tagged else DateChecks.applyMoves(tagged, task.lineIndex, task.toMeta(), meta, moves, markers)
+        return edited(moved, task.lineIndex, text, meta ?: task.toMeta(), tasksPlugin = meta != null, markers)
+    }
+
     private fun edited(
         lines: List<String>,
         line: Int,
@@ -267,6 +286,32 @@ object SubtaskPlan {
     fun follow(step: SubtaskStep, change: ParentTagChange): SubtaskStep {
         val cleared = change.removed.fold(step) { acc, item -> take(acc, item, change.definitions) }
         return change.added.fold(cleared) { acc, item -> give(acc, item, change.known) }
+    }
+
+    /** The subtasks of the note among [steps] that [change] is about. */
+    fun affected(steps: List<SubtaskStep>, change: ParentTagChange): List<SubtaskStep> =
+        steps.filter { it.existing != null && follow(it, change) != it }
+
+    /**
+     * [steps] of the note after their task went from [old] to [new]: they follow a [change] of its tags,
+     * and with [shift] those with a date move along with it. Repeating ones keep their own rhythm.
+     */
+    fun afterParentEdit(
+        steps: List<SubtaskStep>,
+        old: MarkdownParser.TasksMeta,
+        new: MarkdownParser.TasksMeta,
+        shift: Boolean,
+        change: ParentTagChange?,
+    ): List<SubtaskStep> {
+        val days = if (shift) DateChecks.daysMoved(old, new) else 0L
+        return steps.map { step ->
+            if (step.existing == null) return@map step
+            val tagged = if (change == null) step else follow(step, change)
+            val day = DateChecks.dayOf(tagged.meta)
+            if (days == 0L || day == null || !tagged.meta.recurrence.isNullOrBlank()) tagged else {
+                tagged.copy(meta = DateChecks.movedTo(tagged.meta, day.plusDays(days)))
+            }
+        }
     }
 
     /** The open subtasks of [todo] that [change] is about. */
