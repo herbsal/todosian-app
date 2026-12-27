@@ -67,7 +67,6 @@
     <string name="category_move_mode_copy">Copy</string>
     <string name="category_move_success">Todo moved.</string>
     <string name="category_copy_success">Todo copied.</string>
-    <string name="category_move_subtask_disabled">Subtasks can’t be moved.</string>
 
     <string name="category_tasks_metadata_title">Tasks metadata</string>
     <string name="category_tasks_created">➕ Created</string>
@@ -1114,4 +1113,27 @@
     <string name="ai_plan_undone">AI idea undone</string>
     <string name="ai_tags_source">AI idea, tap to take it</string>
     <string name="ai_tags_failed">The AI could not suggest tags</string>
+    <string name="place_task_title">Change position</string>
+    <string name="place_task_target">To “%1$s”</string>
+    <string name="place_task_hint">Tap what the task should stand below, or drag it by its handle.</string>
+    <string name="place_task_start">Start of the note</string>
+    <string name="place_task_below">Put the task below</string>
+    <string name="place_task_former">Position so far</string>
+    <string name="place_task_move_here">Move here</string>
+    <string name="place_task_copy_here">Copy here</string>
+    <string name="place_task_table">Table</string>
+    <string name="place_task_code">Code block</string>
+    <string name="place_task_comment">Comment</string>
+    <string name="place_task_finished">Done</string>
+    <string name="place_task_with_notes">Its notes come along</string>
+    <string name="place_task_changed">The note was changed meanwhile and has been reloaded. Choose the position again.</string>
+    <string name="place_task_gone">This task is no longer in the note as it was. Go back and try again.</string>
+    <plurals name="place_task_with_subtasks">
+        <item quantity="one">%1$d subtask comes along</item>
+        <item quantity="other">%1$d subtasks come along</item>
+    </plurals>
+    <plurals name="place_task_with_subtasks_and_notes">
+        <item quantity="one">%1$d subtask and notes come along</item>
+        <item quantity="other">%1$d subtasks and notes come along</item>
+    </plurals>
 </resources>

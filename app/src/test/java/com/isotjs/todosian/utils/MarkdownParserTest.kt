@@ -324,6 +324,18 @@ class MarkdownParserTest {
     }
 
     @Test
+    fun tryMoveTodoLine_takes_the_notes_below_the_task_along() {
+        val source = listOf("- [ ] Paint the fence", "  Green, two liters", "- [ ] Hedge")
+        val target = listOf("# Garden", "- [ ] Lawn", "# Later")
+
+        val (newSource, newTarget) = MarkdownParser.tryMoveTodoLine(source, 0, target, gap = 2)
+            ?: error("Expected move to succeed")
+
+        assertEquals(listOf("- [ ] Hedge"), newSource)
+        assertEquals(listOf("# Garden", "- [ ] Lawn", "- [ ] Paint the fence", "  Green, two liters", "# Later"), newTarget)
+    }
+
+    @Test
     fun tryCopyTodoLine_keeps_source_intact_and_appends_to_target() {
         val source = listOf(
             "- [ ] Copy me",

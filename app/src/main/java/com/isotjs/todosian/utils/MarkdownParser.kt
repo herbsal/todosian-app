@@ -434,37 +434,42 @@ object MarkdownParser {
         return editTodoText(lines, lineIndex, cleaned, markers)
     }
 
+    /** Copies the task line to [gap] of the target note, see [NotePlaces]; without one to its end. */
     fun tryCopyTodoLine(
         sourceLines: List<String>,
         lineIndex: Int,
         targetLines: List<String>,
+        gap: Int? = null,
     ): Pair<List<String>, List<String>>? {
         if (lineIndex !in sourceLines.indices) return null
         val line = sourceLines[lineIndex]
         if (!isTodoLine(line)) return null
 
         // A copy is a new task: it must not share the 🆔 of the original.
-        val newTargetLines = targetLines.toMutableList().apply { add(withoutTaskId(line)) }
-        return sourceLines to newTargetLines
+        val places = NotePlaces(targetLines)
+        return sourceLines to places.inserted(gap ?: places.blocks.size, listOf(withoutTaskId(line).trimStart()))
     }
 
+    /**
+     * Moves the task with its subtasks and the notes indented below it to [gap] of the target note,
+     * see [NotePlaces]; without one to its end.
+     */
     fun tryMoveTodoLine(
         sourceLines: List<String>,
         lineIndex: Int,
         targetLines: List<String>,
+        gap: Int? = null,
     ): Pair<List<String>, List<String>>? {
-        if (lineIndex !in sourceLines.indices) return null
+        val source = NotePlaces(sourceLines, lineIndex)
+        val own = source.taken
+        val target = NotePlaces(targetLines)
+        val targetGap = gap ?: target.blocks.size
+        if (own != null) return source.without() to target.inserted(targetGap, sourceLines.subList(own.from, own.to))
+        // Not a block of its own, e.g. inside code.
         val tree = TaskTree(parse(sourceLines))
-        val todo = tree.at(lineIndex) ?: return null
-        // Up to the last subtask, with the notes in between.
-        val endIndex = (tree.subtasksOf(todo).lastOrNull() ?: todo).lineIndex + 1
-
-        val block = sourceLines.subList(lineIndex, endIndex)
-        val newSourceLines = sourceLines.toMutableList().apply {
-            subList(lineIndex, endIndex).clear()
-        }
-        val newTargetLines = targetLines.toMutableList().apply { addAll(block) }
-        return newSourceLines to newTargetLines
+        val end = blockEnd(sourceLines, tree, tree.at(lineIndex) ?: return null)
+        val block = sourceLines.subList(lineIndex, end)
+        return sourceLines.filterIndexed { index, _ -> index !in lineIndex until end } to target.inserted(targetGap, block)
     }
 
     fun editTodo(

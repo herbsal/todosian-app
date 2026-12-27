@@ -67,7 +67,6 @@
     <string name="category_move_mode_copy">Kopieren</string>
     <string name="category_move_success">Aufgabe verschoben.</string>
     <string name="category_copy_success">Aufgabe kopiert.</string>
-    <string name="category_move_subtask_disabled">Unteraufgaben können nicht verschoben werden.</string>
 
     <string name="category_tasks_metadata_title">Tasks-Angaben</string>
     <string name="category_tasks_created">➕ Erstellt</string>
@@ -1114,4 +1113,27 @@
     <string name="ai_plan_undone">KI-Idee zurückgenommen</string>
     <string name="ai_tags_source">KI-Idee, zum Übernehmen antippen</string>
     <string name="ai_tags_failed">Die KI konnte keine Tags vorschlagen</string>
+    <string name="place_task_title">Position ändern</string>
+    <string name="place_task_target">Nach „%1$s“</string>
+    <string name="place_task_hint">Tippe an, worunter die Aufgabe stehen soll, oder zieh sie am Griff.</string>
+    <string name="place_task_start">Anfang der Notiz</string>
+    <string name="place_task_below">Aufgabe darunter setzen</string>
+    <string name="place_task_former">Bisherige Position</string>
+    <string name="place_task_move_here">Hierher verschieben</string>
+    <string name="place_task_copy_here">Hierher kopieren</string>
+    <string name="place_task_table">Tabelle</string>
+    <string name="place_task_code">Codeblock</string>
+    <string name="place_task_comment">Kommentar</string>
+    <string name="place_task_finished">Erledigt</string>
+    <string name="place_task_with_notes">Ihre Notizen kommen mit</string>
+    <string name="place_task_changed">Die Notiz wurde inzwischen geändert und neu geladen. Wähle die Position noch einmal.</string>
+    <string name="place_task_gone">Diese Aufgabe steht nicht mehr so in der Notiz. Geh zurück und versuche es noch einmal.</string>
+    <plurals name="place_task_with_subtasks">
+        <item quantity="one">%1$d Unteraufgabe kommt mit</item>
+        <item quantity="other">%1$d Unteraufgaben kommen mit</item>
+    </plurals>
+    <plurals name="place_task_with_subtasks_and_notes">
+        <item quantity="one">%1$d Unteraufgabe und Notizen kommen mit</item>
+        <item quantity="other">%1$d Unteraufgaben und Notizen kommen mit</item>
+    </plurals>
 </resources>

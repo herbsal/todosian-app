@@ -14,6 +14,7 @@ import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TaskMarkers
+import com.isotjs.todosian.utils.TaskPlace
 import com.isotjs.todosian.utils.TaskIds
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -56,7 +57,7 @@ import java.time.LocalDate
 
 private const val CONTENT_SCHEME = "content"
 
-/** A config note changed since it was shown, so the line to edit was not found exactly once. */
+/** A note changed since it was shown, so the line to edit or the place chosen in it is no longer certain. */
 class NoteChangedException : IllegalStateException("The note changed in the meantime")
 
 internal fun isDocumentWithinFolder(
@@ -169,11 +170,31 @@ interface FileRepository {
 
     suspend fun deleteCategory(categoryUri: Uri): Result<Unit>
 
-    /** Fails with [TodoLineChangedException] when [expectedLine] is no longer in the source file. */
-    suspend fun moveTodoLine(sourceUri: Uri, targetUri: Uri, lineIndex: Int, expectedLine: String): Result<Unit>
+    /**
+     * Fails with [TodoLineChangedException] when [expectedLine] is no longer in the source file, and with
+     * [NoteChangedException] when the target is not as it was when [place] was chosen. Without a
+     * [place] the task goes to the end.
+     */
+    suspend fun moveTodoLine(
+        sourceUri: Uri,
+        targetUri: Uri,
+        lineIndex: Int,
+        expectedLine: String,
+        place: TaskPlace? = null,
+    ): Result<Unit>
 
-    /** Fails with [TodoLineChangedException] when [expectedLine] is no longer in the source file. */
-    suspend fun copyTodoLine(sourceUri: Uri, targetUri: Uri, lineIndex: Int, expectedLine: String): Result<Unit>
+    /**
+     * Fails with [TodoLineChangedException] when [expectedLine] is no longer in the source file, and with
+     * [NoteChangedException] when the target is not as it was when [place] was chosen. Without a
+     * [place] the task goes to the end.
+     */
+    suspend fun copyTodoLine(
+        sourceUri: Uri,
+        targetUri: Uri,
+        lineIndex: Int,
+        expectedLine: String,
+        place: TaskPlace? = null,
+    ): Result<Unit>
 
     fun hasPersistedReadWritePermission(uri: Uri): Boolean
 
@@ -654,6 +675,7 @@ class SafFileRepository(
         targetUri: Uri,
         lineIndex: Int,
         expectedLine: String,
+        place: TaskPlace?,
     ): Result<Unit> {
         if (!isCategoryUri(sourceUri) || !isCategoryUri(targetUri)) return foreignUriError()
         val recorder = UndoRecorder.current()
@@ -664,10 +686,12 @@ class SafFileRepository(
                     val currentIndex = MarkdownParser.locateTodoLine(sourceLines, lineIndex, expectedLine)
                         ?: throw TodoLineChangedException()
                     val targetLines = readLinesInternal(targetUri)
+                    if (place != null && place.lines != targetLines) throw NoteChangedException()
                     val updated = MarkdownParser.tryMoveTodoLine(
                         sourceLines = sourceLines,
                         lineIndex = currentIndex,
                         targetLines = targetLines,
+                        gap = place?.gap,
                     ) ?: throw TodoLineChangedException()
 
                     // Target first: if the second write fails the todo exists twice instead of not at all.
@@ -686,6 +710,7 @@ class SafFileRepository(
         targetUri: Uri,
         lineIndex: Int,
         expectedLine: String,
+        place: TaskPlace?,
     ): Result<Unit> {
         if (!isCategoryUri(sourceUri) || !isCategoryUri(targetUri)) return foreignUriError()
         return withContext(Dispatchers.IO) {
@@ -695,10 +720,12 @@ class SafFileRepository(
                     val currentIndex = MarkdownParser.locateTodoLine(sourceLines, lineIndex, expectedLine)
                         ?: throw TodoLineChangedException()
                     val targetLines = readLinesInternal(targetUri)
+                    if (place != null && place.lines != targetLines) throw NoteChangedException()
                     val updated = MarkdownParser.tryCopyTodoLine(
                         sourceLines = sourceLines,
                         lineIndex = currentIndex,
                         targetLines = targetLines,
+                        gap = place?.gap,
                     ) ?: throw TodoLineChangedException()
 
                     writeLinesInternal(targetUri, updated.second)

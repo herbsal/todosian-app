@@ -215,6 +215,9 @@ fun DailyFocusScreen(
         sheetMoves = RelatedMoves()
     }
 
+    val sheetOpened = remember(sheetMode) { sheetText to sheetMeta }
+    val sheetChanged = sheetMode != null && (sheetText to sheetMeta) != sheetOpened
+
     var subtaskPlan by remember { mutableStateOf<OpenSubtaskPlan?>(null) }
     var askTagChange by remember { mutableStateOf<ParentTagChange?>(null) }
 
@@ -375,6 +378,14 @@ fun DailyFocusScreen(
             todo = request.todo,
             markers = settings.toTaskMarkers(),
             onDismiss = { preview = null },
+            // Not over an unsaved draft: it is about the note as it is now.
+            onPlaced = if (sheetChanged || subtaskPlan?.isChanged == true) null else {
+                {
+                    subtaskPlan = null
+                    dismissSheet()
+                    viewModel.refreshFromDisk(showLoading = false)
+                }
+            },
             onObsidianMissing = {
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }
             },

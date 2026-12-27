@@ -18,11 +18,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -33,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,8 +54,11 @@ import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.data.listVaultFiles
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.ui.components.EdgeIconButton
+import com.isotjs.todosian.ui.components.PlaceTaskDialog
+import com.isotjs.todosian.ui.components.PlacedTask
 import com.isotjs.todosian.ui.components.TodosianLoadingIndicator
 import com.isotjs.todosian.utils.MarkdownParser
+import com.isotjs.todosian.utils.NotePlaces
 import com.isotjs.todosian.utils.ObsidianLinks
 import com.isotjs.todosian.utils.ObsidianMarkdown
 import com.isotjs.todosian.utils.TaskMarkers
@@ -80,12 +86,15 @@ private data class PreviewContent(
     val taskOffset: Int? = null,
     /** Where Obsidian should open the note. */
     val anchor: String? = null,
+    /** The wanted task when it can stand elsewhere in the note. */
+    val movable: PlacedTask? = null,
 )
 
 /**
  * The whole note, nicely rendered, in a bottom sheet: images from the vault, wikilinks open the
  * linked note in the same sheet, and a button opens the note in Obsidian. With [todo] the sheet
- * opens at that task and highlights it, and Obsidian opens at the heading above it.
+ * opens at that task and highlights it, and Obsidian opens at the heading above it. With [onPlaced]
+ * the task can be put elsewhere in the note; it runs once that is written.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,11 +104,13 @@ internal fun NotePreviewSheet(
     onObsidianMissing: () -> Unit,
     todo: Todo? = null,
     markers: TaskMarkers = TaskMarkers.Default,
+    onPlaced: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val stack = remember(noteUri) { mutableStateListOf(noteUri) }
     val current = stack.last()
     var content by remember { mutableStateOf<PreviewContent?>(null) }
+    var placing by remember { mutableStateOf<PlacedTask?>(null) }
 
     LaunchedEffect(current) {
         content = null
@@ -163,10 +174,28 @@ internal fun NotePreviewSheet(
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
                 else -> CompositionLocalProvider(LocalUriHandler provides handler) {
-                    NoteText(markdown = markdown, taskOffset = content?.taskOffset)
+                    val movable = content?.movable
+                    NoteText(
+                        markdown = markdown,
+                        taskOffset = content?.taskOffset,
+                        onPlace = if (onPlaced != null && movable != null) ({ placing = movable }) else null,
+                    )
                 }
             }
         }
+    }
+
+    val task = placing
+    if (task != null && onPlaced != null) {
+        PlaceTaskDialog(
+            task = task,
+            onDismiss = { placing = null },
+            onPlaced = {
+                placing = null
+                onDismiss()
+                onPlaced()
+            },
+        )
     }
 }
 
@@ -178,9 +207,9 @@ internal fun ShowInNoteButton(onClick: () -> Unit) {
     }
 }
 
-/** The rendered note; it scrolls to the paragraph around [taskOffset] and highlights it. */
+/** The rendered note; it scrolls to the paragraph around [taskOffset], highlights it and offers [onPlace] below. */
 @Composable
-private fun NoteText(markdown: String, taskOffset: Int?) {
+private fun NoteText(markdown: String, taskOffset: Int?, onPlace: (() -> Unit)?) {
     val scrollState = rememberScrollState()
     var textCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var taskTop by remember { mutableStateOf<Int?>(null) }
@@ -193,20 +222,30 @@ private fun NoteText(markdown: String, taskOffset: Int?) {
         if (!movedByUser) scrollState.scrollTo((top - scrollState.viewportSize / 3).coerceAtLeast(0))
     }
     val highlight = MaterialTheme.colorScheme.secondaryContainer
-    val components = remember(taskOffset, highlight) {
+    val currentOnPlace by rememberUpdatedState(onPlace)
+    val canPlace = onPlace != null
+    val components = remember(taskOffset, highlight, canPlace) {
         val paragraph: MarkdownComponent = { model ->
             if (taskOffset != null && taskOffset >= model.node.startOffset && taskOffset < model.node.endOffset) {
-                Box(
-                    modifier = Modifier
-                        .onGloballyPositioned { task ->
-                            val text = textCoordinates
-                            if (text != null && text.isAttached) taskTop = text.localPositionOf(task, Offset.Zero).y.roundToInt()
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .onGloballyPositioned { task ->
+                                val text = textCoordinates
+                                if (text != null && text.isAttached) taskTop = text.localPositionOf(task, Offset.Zero).y.roundToInt()
+                            }
+                            .fillMaxWidth()
+                            .background(highlight, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        CurrentComponentsBridge.paragraph(model)
+                    }
+                    if (canPlace) {
+                        OutlinedButton(onClick = { currentOnPlace?.invoke() }, modifier = Modifier.padding(vertical = 4.dp)) {
+                            Icon(Icons.Filled.SwapVert, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(text = stringResource(R.string.place_task_title), modifier = Modifier.padding(start = 8.dp))
                         }
-                        .fillMaxWidth()
-                        .background(highlight, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    CurrentComponentsBridge.paragraph(model)
+                    }
                 }
             } else {
                 CurrentComponentsBridge.paragraph(model)
@@ -262,5 +301,6 @@ private fun loadPreview(context: android.content.Context, uri: Uri, todo: Todo?,
         markdown = prepared.markdown,
         taskOffset = prepared.offset,
         anchor = line?.let { ObsidianMarkdown.anchorOf(lines, it) },
+        movable = line?.takeIf { NotePlaces(lines, it).taken != null }?.let { PlacedTask(uri, uri, it, lines[it]) },
     )
 }

@@ -15,7 +15,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.FileRepository
-import com.isotjs.todosian.data.TodoLineChangedException
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettingsRepository
@@ -241,64 +240,6 @@ class CategoryViewModel(
         }
     }
 
-    fun moveTodo(todo: Todo, targetUri: Uri) {
-        viewModelScope.launch {
-            if (todo.indentLevel > 0) {
-                _events.emit(Event.ShowMessage(R.string.category_move_subtask_disabled))
-                return@launch
-            }
-            val markers = currentMarkers()
-            val previousLines = _uiState.value.lines
-            val expectedLine = previousLines.getOrNull(todo.lineIndex)
-            val newLines = MarkdownParser.tryDeleteTodoWithSubtasks(previousLines, todo.lineIndex)
-            if (expectedLine == null || newLines == null) {
-                _events.emit(Event.ShowMessage(R.string.error_read_failed))
-                refreshFromDisk(showLoading = false)
-                return@launch
-            }
-
-            applyLines(newLines, markers)
-
-            inFlightWrites.incrementAndGet()
-            try {
-                val result = recordUndo(UndoKind.MOVE, todo.text) {
-                    fileRepository.moveTodoLine(categoryUri, targetUri, todo.lineIndex, expectedLine)
-                }
-                if (result.isFailure) {
-                    if (_uiState.value.lines == newLines) {
-                        applyLines(previousLines, markers)
-                    }
-                    reportFailure(result.exceptionOrNull())
-                }
-                // On success the "moved" message with "Undo" comes from the undo history.
-            } finally {
-                onWriteFinishedMaybeRefresh()
-            }
-        }
-    }
-
-    fun copyTodo(todo: Todo, targetUri: Uri) {
-        viewModelScope.launch {
-            val expectedLine = _uiState.value.lines.getOrNull(todo.lineIndex)
-            if (expectedLine == null) {
-                _events.emit(Event.ShowMessage(R.string.error_read_failed))
-                refreshFromDisk(showLoading = false)
-                return@launch
-            }
-            inFlightWrites.incrementAndGet()
-            try {
-                val result = fileRepository.copyTodoLine(categoryUri, targetUri, todo.lineIndex, expectedLine)
-                if (result.isFailure) {
-                    reportFailure(result.exceptionOrNull())
-                } else {
-                    _events.emit(Event.ShowMessage(R.string.category_copy_success))
-                }
-            } finally {
-                onWriteFinishedMaybeRefresh()
-            }
-        }
-    }
-
     /**
      * Applies an edit of the line [todo] was parsed from. The edit runs twice: on the lines shown
      * (for an instant UI update) and on the file as it is right before writing, where the line is
@@ -356,15 +297,6 @@ class CategoryViewModel(
             } finally {
                 onWriteFinishedMaybeRefresh()
             }
-        }
-    }
-
-    private suspend fun reportFailure(error: Throwable?) {
-        if (error is TodoLineChangedException) {
-            _events.emit(Event.ShowMessage(R.string.error_todo_changed_externally))
-            pendingRefreshFromObserver.set(true)
-        } else {
-            _events.emit(Event.ShowMessage(R.string.error_write_failed))
         }
     }
 
