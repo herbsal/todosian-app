@@ -57,7 +57,7 @@ import java.time.LocalDate
 
 private const val CONTENT_SCHEME = "content"
 
-/** A config note changed since it was shown, so the line to edit was not found exactly once. */
+/** A note changed since it was shown, so the line to edit or the place chosen in it is no longer certain. */
 class NoteChangedException : IllegalStateException("The note changed in the meantime")
 
 internal fun isDocumentWithinFolder(
@@ -84,9 +84,6 @@ internal fun joinLinesLike(original: String, lines: List<String>): String {
  * (Obsidian, Syncthing) changed it after Todosian last read the file. Nothing was written.
  */
 class TodoLineChangedException : IllegalStateException("Todo line changed on disk")
-
-/** Thrown when a note no longer reads as it did when a place in it was chosen. */
-class NoteChangedException : IllegalStateException("Note changed on disk")
 
 /** A folder the app reads notes from; [prefix] is put in front of its notes' names, empty for the main folder. */
 internal data class NoteFolder(val uri: Uri, val prefix: String)
