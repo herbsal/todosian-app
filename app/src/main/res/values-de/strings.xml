@@ -695,6 +695,12 @@
     <string name="settings_ai_status_downloading_bytes">Modell wird geladen… %1$s</string>
     <string name="settings_ai_status_preparing">KI wird vorbereitet, das kann dauern</string>
     <string name="settings_ai_download">Modell laden</string>
+    <string name="settings_ai_download_title">„%1$s“ laden?</string>
+    <string name="settings_ai_download_size_unknown">Download-Größe: noch nicht bekannt. Google meldet sie erst, wenn der Download begonnen hat, dann steht sie hier in der Liste. Das volle Modell kann mehrere GB groß sein, am besten im WLAN laden.</string>
+    <string name="settings_ai_download_size_last">Download-Größe: %1$s, so gemeldet beim letzten Start eines Downloads.</string>
+    <string name="settings_ai_download_free">Freier Speicher: %1$s</string>
+    <string name="settings_ai_download_no_stop">Den Download macht AICore, eine System-App von Google. Ist er einmal gestartet, kann Todosian ihn nicht sicher stoppen.</string>
+    <string name="settings_ai_download_start">Download starten</string>
     <string name="settings_ai_note">Läuft nur auf diesem Gerät. Texte verlassen das Handy nicht. KI kann Fehler machen.</string>
     <string name="ai_cleanup_not_ready_title">KI noch nicht bereit</string>
     <string name="ai_cleanup_not_ready_downloadable">AICore meldet, dass das Gemini-Nano-Modell für diese Funktion noch nicht auf dem Gerät ist. In den KI-Einstellungen siehst du, was vorhanden ist und was geladen werden kann.</string>

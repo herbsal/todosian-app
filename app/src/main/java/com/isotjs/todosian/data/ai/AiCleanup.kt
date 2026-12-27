@@ -1,6 +1,7 @@
 package com.isotjs.todosian.data.ai
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.google.mlkit.genai.common.DownloadCallback
 import com.google.mlkit.genai.rewriting.Rewriter
@@ -108,6 +109,7 @@ enum class AiFailure { BUSY, DAILY_LIMIT, TIMEOUT, UNSAFE, NOT_READY, LEFT_APP, 
  */
 object AiCleanup {
     private const val TAG = "AiCleanup"
+    private const val SIZES_PREFS = "ai_download_sizes"
     private const val TIMEOUT_MS = 8_000L
     private const val MAX_SHOWN_ANSWER = 200
     private const val BUSY_RETRY_MS = 1_000L
@@ -141,6 +143,18 @@ object AiCleanup {
     fun init(context: Context) {
         appContext = context.applicationContext
     }
+
+    /**
+     * The download size of [model] AICore reported the last time a download began, or null. ML Kit
+     * only tells the size with the start of a download, there is no call to ask for it before.
+     */
+    fun lastDownloadSize(model: AiModel): Long? =
+        sizes()?.getLong(sizeKey(model), 0)?.takeIf { it > 0 }
+
+    private fun sizes() = appContext?.getSharedPreferences(SIZES_PREFS, Context.MODE_PRIVATE)
+
+    // A backup can end up on another phone, which gets another model.
+    private fun sizeKey(model: AiModel) = "${Build.MODEL}/${model.name}"
 
     private fun rewriter(): Rewriter = synchronized(clients) {
         rewriter ?: Rewriting.getClient(
@@ -244,6 +258,7 @@ object AiCleanup {
                     when (step) {
                         is DownloadStatus.DownloadStarted -> {
                             total = step.bytesToDownload.takeIf { it > 0 }
+                            total?.let { sizes()?.edit()?.putLong(sizeKey(model), it)?.apply() }
                             setModel(model, AiModelInfo(AiStatus.Downloading(0, total)))
                         }
                         is DownloadStatus.DownloadProgress ->
