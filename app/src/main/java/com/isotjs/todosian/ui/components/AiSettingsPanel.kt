@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Environment
 import android.provider.Settings
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,7 +45,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -174,6 +178,10 @@ fun ColumnScope.AiSettingsPanel(settings: AppSettings, appSettingsRepository: Ap
 @Composable
 private fun AiModelRow(model: AiModel, info: AiModelInfo, inUse: Boolean, context: Context) {
     val status = info.status
+    var askDownload by remember { mutableStateOf(false) }
+    if (askDownload) {
+        DownloadDialog(model = model, context = context, onDismiss = { askDownload = false })
+    }
     val statusText = when (status) {
         AiStatus.Unknown -> stringResource(R.string.settings_ai_status_unknown)
         AiStatus.Available -> info.name?.let { stringResource(R.string.settings_ai_model_present_named, it) }
@@ -239,7 +247,7 @@ private fun AiModelRow(model: AiModel, info: AiModelInfo, inUse: Boolean, contex
         },
         trailingContent = when (status) {
             AiStatus.Downloadable -> {
-                { TextButton(onClick = { AiCleanup.download(model) }) { Text(text = stringResource(R.string.settings_ai_download)) } }
+                { TextButton(onClick = { askDownload = true }) { Text(text = stringResource(R.string.settings_ai_download)) } }
             }
             is AiStatus.Downloading -> {
                 { TextButton(onClick = { AiCleanup.cancelDownload(model) }) { Text(text = stringResource(R.string.settings_ai_download_cancel)) } }
@@ -247,6 +255,42 @@ private fun AiModelRow(model: AiModel, info: AiModelInfo, inUse: Boolean, contex
             else -> null
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+/**
+ * Asks before [model] is loaded. The size is only known once AICore has begun a download, so the
+ * dialog says so instead of guessing, or shows what was reported the last time.
+ */
+@Composable
+private fun DownloadDialog(model: AiModel, context: Context, onDismiss: () -> Unit) {
+    val size = remember(model) { AiCleanup.lastDownloadSize(model) }
+    val free = remember { Environment.getDataDirectory().usableSpace }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(imageVector = Icons.Filled.CloudDownload, contentDescription = null) },
+        title = { Text(text = stringResource(R.string.settings_ai_download_title, modelLabel(model))) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = size?.let { stringResource(R.string.settings_ai_download_size_last, Formatter.formatShortFileSize(context, it)) }
+                        ?: stringResource(R.string.settings_ai_download_size_unknown),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = stringResource(R.string.settings_ai_download_free, Formatter.formatShortFileSize(context, free)))
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = stringResource(R.string.settings_ai_download_no_stop))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                AiCleanup.download(model)
+            }) { Text(text = stringResource(R.string.settings_ai_download_start)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.action_cancel)) }
+        },
     )
 }
 

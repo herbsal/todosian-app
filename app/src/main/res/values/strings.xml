@@ -695,6 +695,12 @@
     <string name="settings_ai_status_downloading_bytes">Model is loading… %1$s</string>
     <string name="settings_ai_status_preparing">AI is being prepared, this can take a while</string>
     <string name="settings_ai_download">Load model</string>
+    <string name="settings_ai_download_title">Load “%1$s”?</string>
+    <string name="settings_ai_download_size_unknown">Download size: not known yet. Google only reports it once the download has begun, then it shows here in the list. The full model can be several GB, so Wi-Fi is best.</string>
+    <string name="settings_ai_download_size_last">Download size: %1$s, as reported the last time a download began.</string>
+    <string name="settings_ai_download_free">Free storage: %1$s</string>
+    <string name="settings_ai_download_no_stop">AICore, a Google system app, does the download. Once it has begun, Todosian can\'t reliably stop it.</string>
+    <string name="settings_ai_download_start">Start download</string>
     <string name="settings_ai_note">Runs only on this device. Texts never leave the phone. AI can make mistakes.</string>
     <string name="ai_cleanup_not_ready_title">AI is not ready yet</string>
     <string name="ai_cleanup_not_ready_downloadable">AICore reports that the Gemini Nano model for this function is not on the device yet. In the AI settings you see what is there and what can be loaded.</string>
