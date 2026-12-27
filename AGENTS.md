@@ -146,7 +146,8 @@ When modifying file access logic:
 
 1. Only `.md` files are treated as categories.
 2. Files whose name contains `sync-conflict` are ignored.
-3. Category creation/rename should avoid invalid filename characters and avoid `sync-conflict` in the name.
+3. Lists and folders can be hidden (`HiddenNotes`): for everyone in `Todosian/Hidden.md`, or on one device in `VaultSettings`. Hidden notes are not listed, not indexed and have no reminders.
+4. Category creation/rename should avoid invalid filename characters and avoid `sync-conflict` in the name.
 
 ## F-Droid Publishing
 

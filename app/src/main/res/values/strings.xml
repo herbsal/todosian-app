@@ -565,11 +565,6 @@
     </plurals>
     <string name="settings_index_rebuild_done">Index rebuilt from your notes.</string>
     <string name="settings_index_failed">That did not work. Please try again.</string>
-    <string name="settings_excluded_folders">Exclude folders</string>
-    <string name="settings_excluded_folders_hint">Notes in these folders do not appear in lists, the calendar, widgets or reminders. Paths are relative to the notes folder, e.g. Archive or Journal/2024.</string>
-    <string name="settings_excluded_folders_placeholder">Folder, e.g. Archive</string>
-    <string name="settings_excluded_folders_add">Add folder</string>
-    <string name="settings_excluded_folders_remove">Remove %1$s</string>
     <string name="settings_hide_empty_notes">Hide notes without tasks</string>
     <string name="settings_hide_empty_notes_subtitle">The home screen only shows notes that hold tasks</string>
     <string name="settings_deleted_note">Note with reminders deleted</string>
@@ -1135,5 +1130,40 @@
     <plurals name="place_task_with_subtasks_and_notes">
         <item quantity="one">%1$d subtask and notes come along</item>
         <item quantity="other">%1$d subtasks and notes come along</item>
+    </plurals>
+
+    <!-- Lists and folders left out of the app -->
+    <string name="hidden_note_title">Hidden</string>
+    <string name="hidden_note_intro">Applies to everyone who uses this vault. A folder ends with a slash (Archive/) and hides everything in it, a list is a link.</string>
+    <string name="hidden_lists_title">Lists and folders</string>
+    <string name="hidden_lists_hint">Tap on the right to switch. What is hidden is missing everywhere: lists, calendar, search, widgets and reminders. “Hidden here” counts on this device only, “Hidden for all” is saved in Todosian/Hidden.md in the vault.</string>
+    <string name="hidden_level_visible">Visible</string>
+    <string name="hidden_level_here">Hidden here</string>
+    <string name="hidden_level_everyone">Hidden for all</string>
+    <string name="hidden_by_folder">via %1$s</string>
+    <string name="hidden_as_templates">Template folder</string>
+    <string name="home_category_action_hide">Hide…</string>
+    <string name="hide_list_title">Hide “%1$s”?</string>
+    <string name="hide_list_body">The list no longer shows up anywhere in the app. The note stays.</string>
+    <string name="hide_list_here">Only on this device</string>
+    <string name="hide_list_here_detail">Others still see the list</string>
+    <string name="hide_list_everyone">For everyone using the vault</string>
+    <string name="hide_list_everyone_detail">Saved in Todosian/Hidden.md</string>
+    <string name="hide_list_done">List hidden. Change it in Settings → Vault &amp; folders → Notes shown.</string>
+    <plurals name="hidden_below">
+        <item quantity="one">%d hidden</item>
+        <item quantity="other">%d hidden</item>
+    </plurals>
+    <plurals name="hidden_open_tasks">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d open</item>
+    </plurals>
+    <plurals name="hide_list_tasks">
+        <item quantity="one">It has %d open task.</item>
+        <item quantity="other">It has %d open tasks.</item>
+    </plurals>
+    <plurals name="hide_list_reminders">
+        <item quantity="one">⏰ %d reminder will no longer come.</item>
+        <item quantity="other">⏰ %d reminders will no longer come.</item>
     </plurals>
 </resources>

@@ -219,7 +219,12 @@ fun AddTaskSheet(
     val vaultSettings = VaultSettings.get(LocalContext.current)
     val vaultSettingsVersion by vaultSettings.version.collectAsState()
     val quickPath = remember(quickCapture, currentVault, vaultSettingsVersion) {
-        if (!quickCapture) null else currentVault?.let { vaultSettings.quickListPattern(it) }?.let { QuickListPattern.resolve(it, LocalDate.now()) }
+        currentVault?.takeIf { quickCapture }?.let { target ->
+            vaultSettings.quickListPattern(target)
+                ?.let { QuickListPattern.resolve(it, LocalDate.now()) }
+                // A task in a hidden list would not be seen again.
+                ?.takeUnless { vaultSettings.scope(target).hides(it) }
+        }
     }
     val quickList = remember(vaultLists, quickPath, currentVault) {
         quickPath?.let { path -> vaultLists.firstOrNull { it.vault == currentVault && it.pathInVault.equals(path, ignoreCase = true) } }

@@ -80,7 +80,8 @@ object NewTaskAlerts {
         // An empty listing is more likely a folder that is not available than one without notes.
         if (notes.isEmpty()) return emptyMap()
         val prefs = prefs(context)
-        val scopeId = "${scope.recursive}|${scope.excluded.sorted().joinToString("|")}"
+        val hidden = scope.excluded.sorted() + scope.excludedNotes.sorted().map { "$it.md" }
+        val scopeId = "${scope.recursive}|${hidden.joinToString("|")}"
         val seen = notes.mapNotNull { note -> prefs.getStringSet(KEY_SEEN_PREFIX + note.key, null)?.let { note.key to it.toSet() } }.toMap()
         val unread = prefs.getStringSet(KEY_UNREAD_PREFIX + folder, emptySet()).orEmpty().toSet()
         val lastScope = prefs.getString(KEY_SCOPE_PREFIX + folder, null)

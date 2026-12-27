@@ -275,6 +275,11 @@ fun HomeScreen(
     }
     // The list overview leaves out past quick-capture lists (e.g. last month's) once all their tasks are done.
     val vaultSettingsVersion by vaultSettings.version.collectAsState()
+    // Lists hidden or shown again elsewhere (settings, Todosian/Hidden.md) go or come right away.
+    val firstVersion = remember { vaultSettingsVersion }
+    LaunchedEffect(vaultSettingsVersion) {
+        if (vaultSettingsVersion != firstVersion) viewModel.refresh(showLoading = false)
+    }
     val overviewCategories = remember(visibleCategories, vaultSettingsVersion) {
         val today = LocalDate.now()
         val patterns = visibleCategories.mapNotNull { it.vault }.distinct().associateWith { vaultSettings.quickListPattern(it) }
@@ -310,6 +315,7 @@ fun HomeScreen(
     var renameTarget by remember { mutableStateOf<Category?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<Category?>(null) }
+    var hideTarget by remember { mutableStateOf<Category?>(null) }
 
     // Reminders are planned but Android would not show them: say so instead of staying silent.
     val reminderIssues = rememberReminderIssues()
@@ -492,6 +498,17 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    hideTarget?.let { target ->
+        HideListDialog(
+            category = target,
+            onHide = { level ->
+                viewModel.hideCategory(target, level)
+                hideTarget = null
+            },
+            onDismiss = { hideTarget = null },
+        )
     }
 
     if (deleteTarget != null) {
@@ -1048,6 +1065,7 @@ fun HomeScreen(
                                             // Notes in subfolders show their path; rename only the file itself.
                                             renameValue = category.displayName.substringAfterLast('/')
                                         },
+                                        onHide = { hideTarget = category },
                                         onDelete = {
                                             deleteTarget = category
                                         },
@@ -1127,6 +1145,7 @@ private fun CategoryCard(
     category: Category,
     onClick: () -> Unit,
     onRename: () -> Unit,
+    onHide: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1161,6 +1180,13 @@ private fun CategoryCard(
                         onClick = {
                             menuExpanded = false
                             onRename()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.home_category_action_hide)) },
+                        onClick = {
+                            menuExpanded = false
+                            onHide()
                         },
                     )
                     DropdownMenuItem(

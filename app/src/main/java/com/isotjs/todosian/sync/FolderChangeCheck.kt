@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
  * date and compares a fingerprint of the index with the last one seen. When it changed, ⏰ alarms
  * are re-planned and widgets refreshed. Only notes whose time or size changed are read.
  *
- * Todosian's own notes (tags, views, reminder profiles) are not in the index, as they hold no
+ * Todosian's own notes (tags, views, hidden lists, reminder profiles) are not in the index, as they hold no
  * tasks; every check compares them on their own.
  */
 object FolderChangeCheck {
@@ -95,11 +95,16 @@ object FolderChangeCheck {
             val folders = (listOfNotNull(preferences.getFolderUri()) + preferences.getExtraFolderUris()).distinct()
             val sync = VaultSync.get(appContext)
             update(sync, folders)
-            // The app may have read the changes already (lists); the fingerprint still tells.
-            val fingerprint = sync.fingerprint(folders) * 31 + folders.map { vaultSettings.scope(it) }.hashCode()
             val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val config = configHashes(appContext, folders)
-            val configChanged = config.any { (key, hash) -> !prefs.contains(key) || prefs.getLong(key, 0L) != hash }
+            val changedConfig = config.filter { (key, hash) -> !prefs.contains(key) || prefs.getLong(key, 0L) != hash }.keys
+            val configChanged = changedConfig.isNotEmpty()
+            // Other lists may be hidden now, or shown again: those are not in the index yet.
+            folders.filter { KEY_CONFIG + it in changedConfig }.forEach { folder ->
+                runCatching { sync.notes(folder) }.onFailure { Log.w(TAG, "Folder check failed", it) }
+            }
+            // The app may have read the changes already (lists); the fingerprint still tells.
+            val fingerprint = sync.fingerprint(folders) * 31 + folders.map { vaultSettings.scope(it) }.hashCode()
             // Open screens do not have to wait for the reminders.
             if (configChanged) _configVersion.update { it + 1 }
             val notesChanged = !prefs.contains(KEY_FINGERPRINT) || prefs.getLong(KEY_FINGERPRINT, 0L) != fingerprint
