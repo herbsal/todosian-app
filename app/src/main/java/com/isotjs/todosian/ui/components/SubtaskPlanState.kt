@@ -13,7 +13,10 @@ import com.isotjs.todosian.utils.PassOn
 import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.SubtaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
+import com.isotjs.todosian.utils.SubtaskSources
 import com.isotjs.todosian.utils.SubtaskStep
+import com.isotjs.todosian.utils.SubtaskSuggestion
+import com.isotjs.todosian.utils.SubtaskSuggestions
 import com.isotjs.todosian.utils.SubtaskWords
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
@@ -40,6 +43,9 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
         private set
     var doneCount by mutableIntStateOf(0)
         private set
+
+    /** What steps can be suggested from; empty until it is read. */
+    var sources by mutableStateOf(SubtaskSources())
 
     /** The words in the "next step" field. */
     var newWords by mutableStateOf("")
@@ -123,6 +129,9 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
         addSteps(SubtaskWords.lines(newWords))
         newWords = ""
     }
+
+    /** Steps to offer now; those already there are left out. */
+    fun suggestions(): List<SubtaskSuggestion> = SubtaskSuggestions.find(parentTitle, sources, steps.map { it.words } + removed.map { it.text })
 
     fun addSteps(texts: List<String>) {
         val created = if (settings.enableTasksPluginSupport) LocalDate.now().toString() else null

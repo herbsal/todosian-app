@@ -252,6 +252,8 @@ fun DailyFocusScreen(
                 state = plan.state,
                 settings = settings,
                 appSettingsRepository = appSettingsRepository,
+                fileRepository = fileRepository,
+                noteUri = editedTask.categoryUri,
                 onDismiss = { subtaskPlan = null },
                 onDone = {
                     viewModel.editSubtasks(editedTask, plan.edit(settings.enableTasksPluginSupport))

@@ -46,6 +46,8 @@ import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.SavedView
 import com.isotjs.todosian.utils.SavedViews
+import com.isotjs.todosian.utils.SubtaskSources
+import com.isotjs.todosian.utils.SubtaskTemplates
 import com.isotjs.todosian.ui.widget.WidgetRefresher
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
@@ -214,6 +216,21 @@ interface FileRepository {
 
     /** Like [editTagNote] for the saved views note. */
     suspend fun editViewNote(folderUri: Uri, title: String, edit: (List<String>) -> List<String>?): Result<List<String>>
+
+    /** The lines of the templates note (`Todosian/Templates.md`) of [folderUri]; empty when there is none. */
+    suspend fun readTemplateNote(folderUri: Uri): List<String>
+
+    /** Like [editTagNote] for the templates note. */
+    suspend fun editTemplateNote(folderUri: Uri, title: String, edit: (List<String>) -> List<String>?): Result<List<String>>
+
+    /** The folder that holds [noteUri]; the main folder when it is null or in none. */
+    fun folderOf(noteUri: Uri?): Uri?
+
+    /**
+     * What subtasks can be suggested from for a task in [noteUri]: tasks of the same folder only, so
+     * nothing private gets into a shared one, and its templates, else those of the main folder.
+     */
+    suspend fun getSubtaskSources(noteUri: Uri?, markers: TaskMarkers): SubtaskSources
 
     /** The saved views of all folders, in folder order. */
     suspend fun getSavedViews(): List<SavedView>
@@ -803,6 +820,34 @@ class SafFileRepository(
                 }
             }
         }
+
+    override suspend fun readTemplateNote(folderUri: Uri): List<String> = withContext(Dispatchers.IO) {
+        runCatching { findConfigNote(appContext, folderUri, TEMPLATE_NOTE_NAMES)?.let { readLinesInternal(it) } }.getOrNull().orEmpty()
+    }
+
+    override suspend fun editTemplateNote(folderUri: Uri, title: String, edit: (List<String>) -> List<String>?): Result<List<String>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                fileMutex.withLock {
+                    val (uri, created) = findConfigNote(appContext, folderUri, TEMPLATE_NOTE_NAMES)?.let { it to false }
+                        ?: ensureConfigNote(appContext, folderUri, subfolderNames = null, fileNames = TEMPLATE_NOTE_NAMES)
+                    editConfigNote(uri, created, "# $title", edit)
+                }
+            }
+        }
+
+    override fun folderOf(noteUri: Uri?): Uri? = tagFolderOf(noteUri)
+
+    override suspend fun getSubtaskSources(noteUri: Uri?, markers: TaskMarkers): SubtaskSources {
+        val folder = folderOf(noteUri) ?: return SubtaskSources()
+        val templates = SubtaskTemplates.parse(readTemplateNote(folder)).ifEmpty {
+            getFolderUri()?.takeIf { it != folder }?.let { SubtaskTemplates.parse(readTemplateNote(it)) }.orEmpty()
+        }
+        return SubtaskSources(
+            history = getIndexedCategories(markers).filter { it.vault == folder }.map { it.tree },
+            templates = templates,
+        )
+    }
 
     override suspend fun getSavedViews(): List<SavedView> = withContext(Dispatchers.IO) {
         allFolderUris().flatMap { folder ->

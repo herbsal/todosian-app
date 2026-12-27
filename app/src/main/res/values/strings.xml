@@ -1039,4 +1039,56 @@
         <item quantity="one">Change the step too</item>
         <item quantity="other">Change all %1$d</item>
     </plurals>
+    <string name="subtask_suggestions">Suggestions</string>
+    <string name="subtask_suggestions_none">Nothing fits yet. Steps of finished similar tasks and of templates show up here.</string>
+    <string name="subtask_suggestions_task">As with “%1$s”</string>
+    <string name="subtask_suggestions_template">Template “%1$s”</string>
+    <string name="subtask_suggestions_all">Add all</string>
+    <string name="subtask_templates_open">Templates…</string>
+    <string name="subtask_templates_save_steps">Save as template</string>
+    <string name="subtask_templates_title">Subtask templates</string>
+    <string name="subtask_templates_subtitle">Typical steps to suggest, saved in Todosian/Templates.md</string>
+    <string name="subtask_templates_empty">No templates yet. Start with a few examples or add your own.</string>
+    <string name="subtask_templates_examples">Add examples</string>
+    <string name="subtask_templates_new">New template</string>
+    <string name="subtask_templates_edit">Edit template</string>
+    <string name="subtask_templates_name">Name</string>
+    <string name="subtask_templates_words">Also for these words</string>
+    <string name="subtask_templates_words_hint">Separated by commas. The name counts too.</string>
+    <string name="subtask_templates_steps">Steps, one per line</string>
+    <string name="subtask_templates_delete">Delete</string>
+    <string-array name="subtask_templates_example_lines">
+        <item>## Party: birthday, celebration</item>
+        <item>- Set date and place</item>
+        <item>- Invite guests</item>
+        <item>- Plan food and drinks</item>
+        <item>- Do the shopping</item>
+        <item>- Decorate</item>
+        <item></item>
+        <item>## Trip: vacation, holiday, travel</item>
+        <item>- Check travel documents</item>
+        <item>- Book a place to stay</item>
+        <item>- Book the journey</item>
+        <item>- Write a packing list</item>
+        <item>- Pack</item>
+        <item></item>
+        <item>## Moving: move house</item>
+        <item>- Give notice</item>
+        <item>- Get boxes</item>
+        <item>- Organize helpers and a van</item>
+        <item>- Change address</item>
+        <item>- Hand over the keys</item>
+        <item></item>
+        <item>## Repair: fix</item>
+        <item>- Find out what is broken</item>
+        <item>- Get tools and parts</item>
+        <item>- Repair it or make an appointment</item>
+        <item>- Test it</item>
+        <item></item>
+        <item>## Tidy up: declutter, clear out</item>
+        <item>- Sort out</item>
+        <item>- Give away or sell</item>
+        <item>- Throw away the rest</item>
+        <item>- Clean</item>
+    </string-array>
 </resources>

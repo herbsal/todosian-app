@@ -1039,4 +1039,56 @@
         <item quantity="one">Beim Schritt auch ändern</item>
         <item quantity="other">Bei allen %1$d ändern</item>
     </plurals>
+    <string name="subtask_suggestions">Vorschläge</string>
+    <string name="subtask_suggestions_none">Noch nichts Passendes. Hier erscheinen Schritte aus erledigten ähnlichen Aufgaben und aus Vorlagen.</string>
+    <string name="subtask_suggestions_task">Wie bei „%1$s“</string>
+    <string name="subtask_suggestions_template">Vorlage „%1$s“</string>
+    <string name="subtask_suggestions_all">Alle</string>
+    <string name="subtask_templates_open">Vorlagen …</string>
+    <string name="subtask_templates_save_steps">Als Vorlage speichern</string>
+    <string name="subtask_templates_title">Vorlagen für Unteraufgaben</string>
+    <string name="subtask_templates_subtitle">Typische Schritte als Vorschläge, gespeichert in Todosian/Templates.md</string>
+    <string name="subtask_templates_empty">Noch keine Vorlagen. Fang mit ein paar Beispielen an oder lege eigene an.</string>
+    <string name="subtask_templates_examples">Beispiele anlegen</string>
+    <string name="subtask_templates_new">Neue Vorlage</string>
+    <string name="subtask_templates_edit">Vorlage bearbeiten</string>
+    <string name="subtask_templates_name">Name</string>
+    <string name="subtask_templates_words">Auch bei diesen Wörtern</string>
+    <string name="subtask_templates_words_hint">Mit Komma getrennt. Der Name zählt auch.</string>
+    <string name="subtask_templates_steps">Schritte, einer pro Zeile</string>
+    <string name="subtask_templates_delete">Löschen</string>
+    <string-array name="subtask_templates_example_lines">
+        <item>## Fest: Feier, Party, Geburtstag</item>
+        <item>- Termin und Ort festlegen</item>
+        <item>- Gäste einladen</item>
+        <item>- Essen und Getränke planen</item>
+        <item>- Einkaufen</item>
+        <item>- Dekorieren</item>
+        <item></item>
+        <item>## Reise: Urlaub, Ausflug</item>
+        <item>- Reisedokumente prüfen</item>
+        <item>- Unterkunft buchen</item>
+        <item>- Anreise buchen</item>
+        <item>- Packliste schreiben</item>
+        <item>- Koffer packen</item>
+        <item></item>
+        <item>## Umzug: umziehen</item>
+        <item>- Alte Wohnung kündigen</item>
+        <item>- Kartons besorgen</item>
+        <item>- Helfer und Transporter organisieren</item>
+        <item>- Adresse ändern</item>
+        <item>- Schlüssel übergeben</item>
+        <item></item>
+        <item>## Reparatur: reparieren</item>
+        <item>- Herausfinden, was kaputt ist</item>
+        <item>- Werkzeug und Ersatzteile besorgen</item>
+        <item>- Reparieren oder Termin ausmachen</item>
+        <item>- Testen</item>
+        <item></item>
+        <item>## Aufräumen: ausmisten, entrümpeln</item>
+        <item>- Aussortieren</item>
+        <item>- Verschenken oder verkaufen</item>
+        <item>- Rest entsorgen</item>
+        <item>- Putzen</item>
+    </string-array>
 </resources>

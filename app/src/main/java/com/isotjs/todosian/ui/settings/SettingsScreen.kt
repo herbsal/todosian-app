@@ -4,6 +4,7 @@ import com.isotjs.todosian.utils.TagGroup
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.utils.TagDisplayMode
 import com.isotjs.todosian.utils.TagDisplay
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.selection.toggleable
@@ -179,6 +180,7 @@ import com.isotjs.todosian.data.settings.TodoGrouping
 import com.isotjs.todosian.data.settings.TodoSort
 import com.isotjs.todosian.ui.components.ChangelogBottomSheet
 import com.isotjs.todosian.ui.components.TodosianSectionHeader
+import com.isotjs.todosian.ui.components.SubtaskTemplatesDialog
 import com.isotjs.todosian.utils.TaskMarkers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -273,6 +275,7 @@ fun SettingsScreen(
     var showUndoHistory by remember { mutableStateOf(false) }
     var showReminderProfilesDialog by remember { mutableStateOf(false) }
     var showKeywordEditor by remember { mutableStateOf(false) }
+    var showSubtaskTemplates by remember { mutableStateOf(false) }
     var showTagDisplayDialog by remember { mutableStateOf(false) }
     var showFilterBarDialog by remember { mutableStateOf(false) }
     var hasAllFilesAccess by remember { mutableStateOf(FolderWatchScheduler.hasAllFilesAccess()) }
@@ -517,6 +520,10 @@ fun SettingsScreen(
             onChange = { appSettingsRepository.setFilterBar(it.encode()) },
             onDismiss = { showFilterBarDialog = false },
         )
+    }
+
+    if (showSubtaskTemplates) {
+        SubtaskTemplatesDialog(fileRepository = fileRepository, onDismiss = { showSubtaskTemplates = false })
     }
 
     if (showKeywordEditor) {
@@ -1127,6 +1134,15 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.settings_enable_subtasks_subtitle),
                             checked = settings.enableSubtasks,
                             onCheckedChange = { appSettingsRepository.setEnableSubtasks(it) },
+                        )
+
+                        SettingsDivider()
+
+                        SettingsNavRow(
+                            icon = Icons.AutoMirrored.Filled.CallSplit,
+                            title = stringResource(R.string.subtask_templates_title),
+                            subtitle = stringResource(R.string.subtask_templates_subtitle),
+                            onClick = { showSubtaskTemplates = true },
                         )
                     
                     }

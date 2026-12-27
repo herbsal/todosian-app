@@ -1,5 +1,6 @@
 package com.isotjs.todosian.ui.components
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -76,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.isotjs.todosian.R
+import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
@@ -85,6 +88,7 @@ import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.PassOn
 import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.SubtaskStep
+import com.isotjs.todosian.utils.SubtaskTemplate
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.utils.TodoDates
@@ -102,6 +106,9 @@ internal fun SubtaskOverviewDialog(
     state: SubtaskPlanState,
     settings: AppSettings,
     appSettingsRepository: AppSettingsRepository,
+    fileRepository: FileRepository,
+    /** The list the task is in or goes to: suggestions come from its vault. */
+    noteUri: Uri?,
     onDismiss: () -> Unit,
     /** The day chosen for the first step when [askFirstDay] is set. */
     onDone: (firstDay: LocalDate?) -> Unit,
@@ -114,6 +121,11 @@ internal fun SubtaskOverviewDialog(
     var openStep by remember { mutableStateOf<Long?>(null) }
     var showDiscard by remember { mutableStateOf(false) }
     var firstDay by remember { mutableStateOf<LocalDate?>(null) }
+    var templates by remember { mutableStateOf<TemplatesRequest?>(null) }
+    // Read again after the templates were open.
+    LaunchedEffect(noteUri, templates == null) {
+        if (templates == null) state.sources = fileRepository.getSubtaskSources(noteUri, settings.toTaskMarkers())
+    }
 
     fun close() {
         if (askDiscard && state.isChanged) showDiscard = true else onDismiss()
@@ -160,8 +172,22 @@ internal fun SubtaskOverviewDialog(
                 focusNewStep = focusNewStep,
                 firstDay = firstDay,
                 onFirstDayChange = if (askFirstDay && settings.enableTasksPluginSupport) { day -> firstDay = day } else null,
+                onTemplates = { templates = TemplatesRequest(null) },
+                onSaveTemplate = {
+                    state.addNewWords()
+                    templates = TemplatesRequest(SubtaskTemplate(state.parentTitle, steps = state.steps.map { it.words }))
+                },
             )
         }
+    }
+
+    templates?.let { request ->
+        SubtaskTemplatesDialog(
+            fileRepository = fileRepository,
+            initialFolder = fileRepository.folderOf(noteUri),
+            newTemplate = request.template,
+            onDismiss = { templates = null },
+        )
     }
 
     if (showDiscard) {
@@ -182,6 +208,9 @@ internal fun SubtaskOverviewDialog(
     }
 }
 
+/** The templates are shown; with [template] to add this one. */
+private class TemplatesRequest(val template: SubtaskTemplate?)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Overview(
@@ -193,6 +222,8 @@ private fun Overview(
     focusNewStep: Boolean,
     firstDay: LocalDate?,
     onFirstDayChange: ((LocalDate?) -> Unit)?,
+    onTemplates: () -> Unit,
+    onSaveTemplate: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -243,6 +274,7 @@ private fun Overview(
                 NewStepField(state, focusNewStep)
             }
             if (onFirstDayChange != null) FirstDay(state, firstDay, onFirstDayChange)
+            Suggestions(state, onTemplates, onSaveTemplate)
         }
     }
 }
@@ -403,6 +435,56 @@ private fun NewStepField(state: SubtaskPlanState, focus: Boolean) {
             .focusRequester(focusRequester)
             .onFocusEvent { focused = it.isFocused },
     )
+}
+
+/** Steps from finished similar tasks and from templates; only a tap adds one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Suggestions(state: SubtaskPlanState, onTemplates: () -> Unit, onSaveTemplate: () -> Unit) {
+    val suggestions = remember(state.sources, state.steps, state.parentText) { state.suggestions() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.subtask_suggestions),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (suggestions.isEmpty()) {
+            Text(
+                text = stringResource(R.string.subtask_suggestions_none),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        suggestions.forEach { suggestion ->
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(
+                            if (suggestion.isTemplate) R.string.subtask_suggestions_template else R.string.subtask_suggestions_task,
+                            suggestion.source,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (suggestion.steps.size > 1) {
+                        TextButton(onClick = { state.addSteps(suggestion.steps) }) { Text(text = stringResource(R.string.subtask_suggestions_all)) }
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestion.steps.forEach { step ->
+                        AssistChip(onClick = { state.addSteps(listOf(step)) }, label = { Text(text = "+ $step") })
+                    }
+                }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onTemplates) { Text(text = stringResource(R.string.subtask_templates_open)) }
+            if (state.steps.size > 1) {
+                TextButton(onClick = onSaveTemplate) { Text(text = stringResource(R.string.subtask_templates_save_steps)) }
+            }
+        }
+    }
 }
 
 /** When the first step is planned for, so the split task counts as decided. */
