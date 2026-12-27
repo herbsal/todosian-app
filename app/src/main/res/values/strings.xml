@@ -988,7 +988,7 @@
     <string name="subtask_plan_title">Split up</string>
     <string name="subtask_plan_done">Done</string>
     <string name="subtask_plan_overview">Overview</string>
-    <string name="subtask_plan_open">+ Subtasks</string>
+    <string name="subtask_plan_open">Split into subtasks</string>
     <string name="subtask_plan_pass_on">Give to all steps:</string>
     <string name="subtask_plan_steps">Steps</string>
     <string name="subtask_plan_next_step">Next step</string>

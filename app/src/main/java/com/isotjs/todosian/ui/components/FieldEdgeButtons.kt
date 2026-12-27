@@ -3,18 +3,21 @@ package com.isotjs.todosian.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -24,42 +27,79 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.isotjs.todosian.R
 
-/** How far the round buttons on a text field's right edge stick out of it. */
-private val EdgeInset = 18.dp
+/** How far the round buttons above a text field reach into it: not as far as its first line. */
+private val EdgeOverlap = 12.dp
 
-/** A text field tall enough for two edge buttons above each other. */
-internal val EdgeFieldMinHeight = 88.dp
+/** The upper edge of a text field with a label lies this much below its top. */
+private val LabelSpace = 8.dp
+
+/** Between the [title][FieldWithEdgeButtons] and the text field. */
+private val TitleGap = 12.dp
 
 /**
- * A task's text field with its round buttons (tag recognition, AI cleanup) sitting on its right
- * edge, half inside and half outside, above each other, so they take no width from the words.
- * Give the field [EdgeFieldTrailingSpace] as trailing icon and [EdgeFieldMinHeight] as minimum height.
+ * A task's text field with its round buttons (tag recognition, AI cleanup, subtasks) side by side
+ * on its upper right edge. Most of them is beside the [title], so they need no height of their own
+ * and take no width from the words. [hasLabel] says whether the field has a label on its edge.
  */
 @Composable
 internal fun FieldWithEdgeButtons(
-    buttons: @Composable ColumnScope.() -> Unit,
+    title: @Composable () -> Unit,
+    buttons: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
+    hasLabel: Boolean = true,
     field: @Composable () -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxWidth().padding(end = EdgeInset)) {
-        field()
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(Alignment.CenterEnd).offset(x = EdgeInset).padding(top = 4.dp),
-            content = buttons,
-        )
+    Layout(
+        contents = listOf(
+            title,
+            field,
+            { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = buttons) },
+        ),
+        modifier = modifier.fillMaxWidth(),
+    ) { (titles, fields, rows), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val row = rows.first().measure(loose)
+        val end = 12.dp.roundToPx()
+        val titleWidth = (constraints.maxWidth - row.width - end - 8.dp.roundToPx()).coerceAtLeast(0)
+        val heading = titles.map { it.measure(loose.copy(maxWidth = titleWidth)) }
+        val text = fields.map { it.measure(loose.copy(minWidth = constraints.maxWidth)) }
+
+        // From the top of the field to where the buttons end.
+        val overlap = (if (hasLabel) LabelSpace else 0.dp).roundToPx() + EdgeOverlap.roundToPx()
+        val headingHeight = (heading.maxOfOrNull { it.height } ?: 0) + TitleGap.roundToPx()
+        val fieldTop = maxOf(headingHeight, row.height - overlap)
+        layout(constraints.maxWidth, fieldTop + (text.maxOfOrNull { it.height } ?: 0)) {
+            heading.forEach { it.placeRelative(0, 0) }
+            text.forEach { it.placeRelative(0, fieldTop) }
+            row.placeRelative(constraints.maxWidth - row.width - end, fieldTop + overlap - row.height)
+        }
     }
 }
 
-/** Keeps the field's words clear of the edge buttons. */
+/** Opens a task's subtasks; [count] tells how many open ones there are. */
 @Composable
-internal fun EdgeFieldTrailingSpace() {
-    Spacer(modifier = Modifier.width(EdgeInset))
+internal fun SubtasksButton(count: Int, enabled: Boolean, onClick: () -> Unit) {
+    val description = if (count == 0) stringResource(R.string.subtask_plan_open) else {
+        pluralStringResource(R.plurals.subtask_plan_open_count, count, count)
+    }
+    BadgedBox(badge = { if (count > 0) Badge { Text(text = "$count") } }) {
+        EdgeIconButton(onClick = onClick, selected = count > 0, enabled = enabled, description = description) {
+            Icon(
+                Icons.AutoMirrored.Filled.CallSplit,
+                contentDescription = null,
+                tint = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
 }
 
 /** A small round button on a text field's edge; [selected] fills it (e.g. recognition on). */

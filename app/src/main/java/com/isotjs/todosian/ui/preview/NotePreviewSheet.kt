@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,6 +50,7 @@ import com.isotjs.todosian.R
 import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.data.listVaultFiles
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.ui.components.EdgeIconButton
 import com.isotjs.todosian.ui.components.TodosianLoadingIndicator
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.ObsidianLinks
@@ -168,12 +170,11 @@ internal fun NotePreviewSheet(
     }
 }
 
-/** For the title row of a sheet about one task: opens the preview at that task. */
+/** For the text field of a sheet about one task: opens the preview at that task. */
 @Composable
 internal fun ShowInNoteButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
-        Icon(Icons.AutoMirrored.Filled.Article, contentDescription = null)
-        Text(stringResource(R.string.preview_show_in_note), modifier = Modifier.padding(start = 6.dp))
+    EdgeIconButton(onClick = onClick, selected = false, description = stringResource(R.string.preview_show_in_note)) {
+        Icon(Icons.AutoMirrored.Filled.Article, contentDescription = null, modifier = Modifier.size(20.dp))
     }
 }
 
