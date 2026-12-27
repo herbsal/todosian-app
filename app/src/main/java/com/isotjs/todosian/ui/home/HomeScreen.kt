@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,6 +78,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -170,6 +172,8 @@ fun HomeScreen(
     /** Opens a list with the encoded [FilterSelection] of the tab it is opened from. */
     onOpenFilteredCategory: (android.net.Uri, String) -> Unit,
     onOpenSettings: () -> Unit,
+    /** Opens the settings where the list can be hidden. */
+    onHideCategory: (Category) -> Unit,
     refreshSignal: Long,
     onRequireOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
@@ -315,7 +319,6 @@ fun HomeScreen(
     var renameTarget by remember { mutableStateOf<Category?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<Category?>(null) }
-    var hideTarget by remember { mutableStateOf<Category?>(null) }
 
     // Reminders are planned but Android would not show them: say so instead of staying silent.
     val reminderIssues = rememberReminderIssues()
@@ -498,17 +501,6 @@ fun HomeScreen(
                 }
             }
         }
-    }
-
-    hideTarget?.let { target ->
-        HideListDialog(
-            category = target,
-            onHide = { level ->
-                viewModel.hideCategory(target, level)
-                hideTarget = null
-            },
-            onDismiss = { hideTarget = null },
-        )
     }
 
     if (deleteTarget != null) {
@@ -1042,6 +1034,7 @@ fun HomeScreen(
                                         appSettingsRepository.setHomeCollapsed(if (key in collapsed) collapsed - key else collapsed + key)
                                     },
                                     onOpenCategory = { onOpenFilteredCategory(it, listsFilter) },
+                                    onHideCategory = onHideCategory,
                                     onToggleTodo = toggleTodo,
                                     onShowNote = { preview = NotePreviewRequest(it.listUri, it.todo) },
                                     header = {},
@@ -1065,7 +1058,7 @@ fun HomeScreen(
                                             // Notes in subfolders show their path; rename only the file itself.
                                             renameValue = category.displayName.substringAfterLast('/')
                                         },
-                                        onHide = { hideTarget = category },
+                                        onHide = { onHideCategory(category) },
                                         onDelete = {
                                             deleteTarget = category
                                         },
@@ -1140,6 +1133,7 @@ private fun validateCategoryNameForRename(input: String): RenameCategoryValidati
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CategoryCard(
     category: Category,
@@ -1151,11 +1145,18 @@ private fun CategoryCard(
 ) {
     val progress = if (category.todoCount == 0) 0f else category.doneCount.toFloat() / category.todoCount.toFloat()
     var menuExpanded by remember(category.uri) { mutableStateOf(false) }
+    val shape = MaterialTheme.shapes.extraLarge
     Card(
-        onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .combinedClickable(
+                onLongClickLabel = stringResource(R.string.home_category_action_hide),
+                onLongClick = onHide,
+                onClick = onClick,
+            ),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

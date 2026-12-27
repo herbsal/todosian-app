@@ -257,6 +257,9 @@ interface FileRepository {
     /** Like [editTagNote] for the templates note. */
     suspend fun editTemplateNote(folderUri: Uri, title: String, edit: (List<String>) -> List<String>?): Result<List<String>>
 
+    /** The vault of the note [noteUri] and its path in it, without `.md`; null when unknown. */
+    fun notePlace(noteUri: Uri): Pair<Uri, String>? = null
+
     /** The folder that holds [noteUri]; the main folder when it is null or in none. */
     fun folderOf(noteUri: Uri?): Uri?
 
@@ -913,6 +916,10 @@ class SafFileRepository(
         }
 
     override fun folderOf(noteUri: Uri?): Uri? = tagFolderOf(noteUri)
+
+    // A hidden note is not in the index; its path then comes from its id.
+    override fun notePlace(noteUri: Uri): Pair<Uri, String>? = vaultSync.noteInfo(noteUri)
+        ?: folderOf(noteUri)?.let { folder -> notePathIn(folder, noteUri.toString())?.let { folder to it } }
 
     override suspend fun getSubtaskSources(noteUri: Uri?, markers: TaskMarkers): SubtaskSources {
         val folder = folderOf(noteUri) ?: return SubtaskSources()

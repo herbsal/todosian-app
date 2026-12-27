@@ -27,6 +27,7 @@ import com.isotjs.todosian.ui.dailyfocus.DailyFocusScreen
 import com.isotjs.todosian.ui.home.HomeScreen
 import com.isotjs.todosian.ui.onboarding.OnboardingScreen
 import com.isotjs.todosian.ui.settings.SettingsScreen
+import com.isotjs.todosian.ui.settings.VaultContentScreen
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -87,6 +88,10 @@ fun TodosianApp(
                     navController.navigate(Routes.addTask(request.text)) { launchSingleTop = !shared }
             }
         }
+    }
+
+    val openVaultContent = { vault: Uri, path: String ->
+        navController.navigate(Routes.vaultContent(vault, path)) { launchSingleTop = true }
     }
 
     NavHost(
@@ -163,6 +168,7 @@ fun TodosianApp(
                 onOpenSettings = {
                     navController.navigate(Routes.Settings)
                 },
+                onHideCategory = { category -> category.vault?.let { openVaultContent(it, category.pathInVault) } },
                 refreshSignal = refreshSignal,
                 quickAddRequest = addTaskRequest.takeIf { it.quick },
                 onRequireOnboarding = {
@@ -236,6 +242,7 @@ fun TodosianApp(
                 editTodoText = backStackEntry.arguments?.getString(Routes.ARG_EDIT_TEXT),
                 editTodoLine = backStackEntry.arguments?.getInt(Routes.ARG_EDIT_LINE) ?: -1,
                 initialFilter = backStackEntry.arguments?.getString(Routes.ARG_FILTER).orEmpty(),
+                onHide = { fileRepository.notePlace(uri)?.let { (vault, path) -> openVaultContent(vault, path) } },
                 onBack = {
                     navController.previousBackStackEntry?.savedStateHandle?.set(
                         KEY_REFRESH_HOME,
@@ -269,6 +276,21 @@ fun TodosianApp(
                     )
                     navController.popBackStack()
                 },
+            )
+        }
+
+        composable(
+            route = Routes.VaultContent,
+            arguments = listOf(
+                navArgument(Routes.ARG_VIEW_FOLDER) { type = NavType.StringType },
+                navArgument(Routes.ARG_PATH) { type = NavType.StringType },
+            ),
+        ) { backStackEntry ->
+            VaultContentScreen(
+                folder = backStackEntry.arguments?.getString(Routes.ARG_VIEW_FOLDER).orEmpty().toUri(),
+                fileRepository = fileRepository,
+                onBack = { navController.popBackStack() },
+                focus = backStackEntry.arguments?.getString(Routes.ARG_PATH),
             )
         }
 
@@ -330,6 +352,13 @@ object Routes {
     const val ARG_VIEW_FOLDER = "folder"
     const val ARG_VIEW_NAME = "name"
     const val SavedView = "view?$ARG_VIEW_FOLDER={$ARG_VIEW_FOLDER}&$ARG_VIEW_NAME={$ARG_VIEW_NAME}"
+
+    const val ARG_PATH = "path"
+    const val VaultContent = "vault_content?$ARG_VIEW_FOLDER={$ARG_VIEW_FOLDER}&$ARG_PATH={$ARG_PATH}"
+
+    /** The notes shown of [vault], at the list [path]. */
+    fun vaultContent(vault: Uri, path: String): String =
+        "vault_content?$ARG_VIEW_FOLDER=${Uri.encode(vault.toString())}&$ARG_PATH=${Uri.encode(path)}"
 
     fun savedView(folder: String, name: String): String =
         "view?$ARG_VIEW_FOLDER=${Uri.encode(folder)}&$ARG_VIEW_NAME=${Uri.encode(name)}"

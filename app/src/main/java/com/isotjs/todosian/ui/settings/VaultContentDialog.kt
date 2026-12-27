@@ -1,6 +1,7 @@
 package com.isotjs.todosian.ui.settings
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -30,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -85,15 +88,25 @@ internal fun vaultContentSummary(folder: Uri): String {
 /** The open tasks of the list, and how many of them have a reminder. */
 internal fun Category.openCount(): OpenCount = OpenCount(openTodos.size, openTodos.count { it.reminder != null })
 
+/** [VaultContentScreen] on top of the vault's settings. */
+@Composable
+internal fun VaultContentDialog(folder: Uri, fileRepository: FileRepository, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        VaultContentScreen(folder = folder, fileRepository = fileRepository, onBack = onDismiss)
+    }
+}
+
 /**
  * Which notes of one vault the app reads: subfolders, the template folder from Obsidian's
- * settings, and a folder tree to hide lists and folders. Takes effect right away.
+ * settings, and a folder tree to hide lists and folders. Takes effect right away. The tree opens
+ * at the list [focus] (its path in the vault) and marks it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun VaultContentDialog(folder: Uri, folderName: String, fileRepository: FileRepository, onDismiss: () -> Unit) {
+internal fun VaultContentScreen(folder: Uri, fileRepository: FileRepository, onBack: () -> Unit, focus: String? = null) {
     val vaultSettings = VaultSettings.get(LocalContext.current)
     val version by vaultSettings.version.collectAsState()
+    val folderName = remember(folder, version) { vaultSettings.vault(folder)?.name.orEmpty() }
     LaunchedEffect(folder) { withContext(Dispatchers.IO) { vaultSettings.refreshTemplateFolders(folder, force = true) } }
 
     val includeSubfolders = vaultSettings.includeSubfolders(folder)
@@ -115,7 +128,7 @@ internal fun VaultContentDialog(folder: Uri, folderName: String, fileRepository:
             templates = HiddenNotes.canonical(stored.templates, known),
         )
     }
-    var expanded by remember(folder) { mutableStateOf(HiddenTree.initiallyExpanded(rules)) }
+    var expanded by remember(folder) { mutableStateOf(HiddenTree.initiallyExpanded(rules) + focus?.let(HiddenNotes::foldersOf).orEmpty()) }
     var query by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -125,79 +138,90 @@ internal fun VaultContentDialog(folder: Uri, folderName: String, fileRepository:
     }
     val templates = vaultSettings.templateFolders(folder).sortedBy { it.lowercase() }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.vault_content_title, folderName)) },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.vault_details_close))
-                        }
-                    },
-                )
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    item(key = "switches") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SwitchLine(
-                                title = stringResource(R.string.settings_include_subfolders),
-                                subtitle = stringResource(R.string.settings_include_subfolders_subtitle),
-                                checked = includeSubfolders,
-                                onCheckedChange = { vaultSettings.setIncludeSubfolders(folder, it) },
-                            )
-                            SwitchLine(
-                                title = stringResource(R.string.vault_content_hide_templates),
-                                subtitle = if (templates.isEmpty()) {
-                                    stringResource(R.string.vault_content_templates_none)
-                                } else {
-                                    stringResource(R.string.vault_content_templates_found, templates.joinToString(", "))
-                                },
-                                checked = vaultSettings.hideTemplates(folder),
-                                onCheckedChange = { vaultSettings.setHideTemplates(folder, it) },
-                            )
-                            HorizontalDivider()
-                            Text(text = stringResource(R.string.hidden_lists_title), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = stringResource(R.string.hidden_lists_hint),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (failed) {
-                                Text(
-                                    text = stringResource(R.string.error_write_failed),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
+    val listState = rememberLazyListState()
+    val focusIndex = rows?.indexOfFirst { it.key == focus } ?: -1
+    var focused by remember(focus) { mutableStateOf(false) }
+    LaunchedEffect(focusIndex >= 0) {
+        if (focusIndex < 0 || focused) return@LaunchedEffect
+        focused = true
+        // Two rows above it stay in view, so its folder can be seen.
+        listState.scrollToItem((ITEMS_ABOVE_ROWS + focusIndex - 2).coerceAtLeast(0))
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.vault_content_title, folderName)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.vault_details_close))
                     }
-                    item(key = "search") { SearchField(query) { query = it } }
-                    when {
-                        rows == null -> item(key = "loading") { CircularProgressIndicator(Modifier.padding(16.dp)) }
-                        rows.isEmpty() -> item(key = "empty") {
-                            Text(text = stringResource(R.string.alert_exceptions_nothing_found), modifier = Modifier.padding(16.dp))
-                        }
-                    }
-                    items(rows.orEmpty(), key = { "row|${it.key}" }) { node ->
-                        HiddenRow(
-                            node = node,
-                            searching = query.isNotBlank(),
-                            enabled = !saving,
-                            onToggle = { expanded = if (node.key in expanded) expanded - node.key else expanded + node.key },
-                            onLevel = { level ->
-                                saving = true
-                                scope.launch {
-                                    failed = fileRepository.setHidden(folder, node.key, level).isFailure
-                                    saving = false
-                                }
-                            },
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            item(key = "switches") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SwitchLine(
+                        title = stringResource(R.string.settings_include_subfolders),
+                        subtitle = stringResource(R.string.settings_include_subfolders_subtitle),
+                        checked = includeSubfolders,
+                        onCheckedChange = { vaultSettings.setIncludeSubfolders(folder, it) },
+                    )
+                    SwitchLine(
+                        title = stringResource(R.string.vault_content_hide_templates),
+                        subtitle = if (templates.isEmpty()) {
+                            stringResource(R.string.vault_content_templates_none)
+                        } else {
+                            stringResource(R.string.vault_content_templates_found, templates.joinToString(", "))
+                        },
+                        checked = vaultSettings.hideTemplates(folder),
+                        onCheckedChange = { vaultSettings.setHideTemplates(folder, it) },
+                    )
+                    HorizontalDivider()
+                    Text(text = stringResource(R.string.hidden_lists_title), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = stringResource(R.string.hidden_lists_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (failed) {
+                        Text(
+                            text = stringResource(R.string.error_write_failed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
+            }
+            item(key = "search") { SearchField(query) { query = it } }
+            when {
+                rows == null -> item(key = "loading") { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                rows.isEmpty() -> item(key = "empty") {
+                    Text(text = stringResource(R.string.alert_exceptions_nothing_found), modifier = Modifier.padding(16.dp))
+                }
+            }
+            items(rows.orEmpty(), key = { "row|${it.key}" }) { node ->
+                HiddenRow(
+                    node = node,
+                    searching = query.isNotBlank(),
+                    isFocus = node.key == focus,
+                    enabled = !saving,
+                    onToggle = { expanded = if (node.key in expanded) expanded - node.key else expanded + node.key },
+                    onLevel = { level ->
+                        saving = true
+                        scope.launch {
+                            failed = fileRepository.setHidden(folder, node.key, level).isFailure
+                            saving = false
+                        }
+                    },
+                )
             }
         }
     }
@@ -229,13 +253,18 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 private fun HiddenRow(
     node: HiddenNode,
     searching: Boolean,
+    isFocus: Boolean,
     enabled: Boolean,
     onToggle: () -> Unit,
     onLevel: (HiddenLevel) -> Unit,
 ) {
     val canOpen = node.isFolder && !searching
     val colors = MaterialTheme.colorScheme
-    Surface(color = colors.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+    Surface(
+        color = colors.surfaceContainer,
+        shape = MaterialTheme.shapes.medium,
+        border = if (isFocus) BorderStroke(2.dp, colors.primary) else null,
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -274,6 +303,13 @@ private fun HiddenRow(
                 )
                 hiddenRowDetail(node, searching)?.let { detail ->
                     Text(text = detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+                if (isFocus && !node.isHidden) {
+                    Text(
+                        text = stringResource(R.string.hidden_focus_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.primary,
+                    )
                 }
             }
             // A folder above decides; showing the note again starts there.
@@ -360,4 +396,7 @@ private fun SwitchLine(title: String, subtitle: String, checked: Boolean, onChec
 }
 
 private const val MAX_INDENT = 6
+
+/** The switches and the search field. */
+private const val ITEMS_ABOVE_ROWS = 2
 private const val SUMMARY_NAMES = 3
