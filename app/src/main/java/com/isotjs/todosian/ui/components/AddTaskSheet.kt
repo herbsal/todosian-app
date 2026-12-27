@@ -153,6 +153,7 @@ fun AddTaskSheet(
     var closing by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val aiCleanup = rememberAiCleanupState<TaskDraft.Snapshot>()
+    val aiTags = remember { AiTagIdeasState() }
     val aiShown = aiCleanupShown(settings)
 
     // Changes are not dropped by a swipe, a tap beside the sheet or Back: first ask.
@@ -330,6 +331,18 @@ fun AddTaskSheet(
         if (openSubtasks) showSubtasks = true
         openSubtasks = false
     }
+    /** Back from the subtasks; the AI may have changed the task itself there. */
+    fun closeSubtasks(plan: SubtaskPlanState) {
+        showSubtasks = false
+        val (taskText, taskMeta) = built()
+        if (plan.parentText == taskText) return
+        // The date and list words are gone from the new text: what they said is kept.
+        meta = taskMeta
+        chosenList = chosenList ?: recognition.list?.let { byName[it.name] }
+        aiCleanup.taken(draft.snapshot)
+        setText(plan.parentText)
+    }
+
     val openPlan = subtasks
     if (showSubtasks && openPlan != null) {
         LaunchedEffect(definitions) { openPlan.applyDefinitions(definitions) }
@@ -339,13 +352,13 @@ fun AddTaskSheet(
             appSettingsRepository = appSettingsRepository,
             fileRepository = fileRepository,
             noteUri = tagsFrom,
-            onDismiss = { showSubtasks = false },
-            onDone = { showSubtasks = false },
+            onDismiss = { closeSubtasks(openPlan) },
+            onDone = { closeSubtasks(openPlan) },
             // Nothing is written yet: the subtasks wait in the sheet for the task to be saved.
             askDiscard = false,
             focusNewStep = openPlan.steps.isEmpty(),
             // The sheet below is where the task is written; the steps wait in it.
-            onEditParent = { showSubtasks = false },
+            onEditParent = { closeSubtasks(openPlan) },
         )
     }
 
@@ -434,6 +447,7 @@ fun AddTaskSheet(
                                 },
                                 protect = { words -> protectedWords(words, recognizeWords) },
                                 verify = { original, cleaned -> keepsRecognized(original, cleaned, recognizeWords) },
+                                onAnswered = { aiTags.ask(draft.text, definitions) },
                             )
                         }
                 },
@@ -482,6 +496,10 @@ fun AddTaskSheet(
                     draft.restore(restored)
                 },
             )
+            AiTagIdeas(aiTags, text, definitions) { tagged ->
+                aiCleanup.taken(draft.snapshot)
+                setText(tagged)
+            }
             // Finished tag words typed on the keyboard turn into the tag: "5 Minuten " → "#5min ".
             TagSettleEffect(
                 value = draft.value,

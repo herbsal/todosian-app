@@ -657,8 +657,8 @@
     <string name="category_discard_draft_keep">Keep editing</string>
 
     <!-- AI cleanup (Gemini Nano) -->
-    <string name="ai_cleanup_button">Clean up with AI (Gemini Nano, on this device)</string>
-    <string name="ai_cleanup_done">Cleaned up with AI</string>
+    <string name="ai_cleanup_button">Clean up and suggest tags with AI (Gemini Nano, on the device)</string>
+    <string name="ai_cleanup_done">Changed with AI</string>
     <string name="ai_cleanup_undo">Undo</string>
     <string name="ai_cleanup_undone">Original text is back</string>
     <string name="ai_cleanup_redo">Redo</string>
@@ -680,7 +680,7 @@
     <string name="ai_cleanup_unchanged">AI found nothing to clean up</string>
     <string name="ai_cleanup_download_cancel">Not now</string>
     <string name="ai_cleanup_hint_title">Clean up with AI</string>
-    <string name="ai_cleanup_hint_message">Removes filler words and repeats from the task with Gemini Nano. Runs only on this device, texts never leave the phone. Tags, dates and lists stay as they are. AI can make mistakes: you can always undo.</string>
+    <string name="ai_cleanup_hint_message">Removes filler words and repeats from the task with Gemini Nano. With the model “Full” it also suggests fitting tags to tap. Runs only on this device, texts never leave the phone. Tags, dates and lists stay as they are. AI can make mistakes: you can always undo.</string>
     <string name="ai_cleanup_hint_confirm">Got it</string>
     <string name="settings_section_ai">AI (Gemini Nano)</string>
     <string name="settings_section_ai_summary">Clean up task text and suggest steps, on this device</string>
@@ -1092,10 +1092,23 @@
         <item>- Throw away the rest</item>
         <item>- Clean</item>
     </string-array>
-    <string name="ai_steps_button">Suggest steps with AI</string>
-    <string name="ai_steps_again">Ask the AI again</string>
-    <string name="ai_steps_source">AI idea, made on this device. It can be wrong.</string>
-    <string name="ai_steps_none">The AI had no new steps for this task</string>
-    <string name="ai_steps_failed">The AI could not suggest steps</string>
-    <string name="ai_steps_not_ready_downloadable">For new steps the app needs the Gemini Nano model “Full”, which is not on this device yet. “Shorten” can only rephrase. You can load it in the AI settings.</string>
+    <string name="ai_ideas_not_ready_downloadable">For suggestions the app needs the Gemini Nano model “Full”, which is not on this device yet. “Shorten” can only rephrase. You can load it in the AI settings.</string>
+    <string name="ai_plan_title">The AI should</string>
+    <string name="ai_plan_part_title">Word the task more clearly</string>
+    <string name="ai_plan_part_steps">Add steps</string>
+    <string name="ai_plan_part_tags">Set tags</string>
+    <string name="ai_plan_button">Make a suggestion</string>
+    <string name="ai_plan_again">Ask the AI again</string>
+    <string name="ai_plan_none">The AI had no new ideas for this task</string>
+    <string name="ai_plan_failed">The AI could not suggest anything</string>
+    <string name="ai_plan_source">AI ideas, made on this device. They can be wrong. Tap to take one.</string>
+    <string name="ai_ideas_take_all">Take all</string>
+    <string name="ai_plan_for_title">Task in clearer words</string>
+    <string name="ai_plan_for_parent">Tags for the task</string>
+    <string name="ai_plan_for_steps">New steps</string>
+    <string name="ai_plan_for_step">Tags for “%1$s”</string>
+    <string name="ai_plan_taken">AI idea taken</string>
+    <string name="ai_plan_undone">AI idea undone</string>
+    <string name="ai_tags_source">AI idea, tap to take it</string>
+    <string name="ai_tags_failed">The AI could not suggest tags</string>
 </resources>

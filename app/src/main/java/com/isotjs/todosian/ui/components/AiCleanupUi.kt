@@ -93,6 +93,11 @@ class AiCleanupState<T : Any> {
     /** The text a failure or "nothing to clean up" belongs to; typing on hides the note. */
     internal var noticeText by mutableStateOf<String?>(null)
 
+    /** A suggestion was taken over what was there [before]. */
+    internal fun taken(before: T) {
+        history = history.cleaned(before)
+    }
+
     internal fun clearNotice() {
         failure = null
         rejection = null
@@ -123,6 +128,7 @@ fun aiCleanupShown(settings: AppSettings): Boolean {
  * [prepare] runs right before, e.g. to turn tag words into tags so the AI does not get them.
  * [protect] gives the parts of the text the AI must keep, e.g. words that become a tag.
  * [verify] may reject a result (e.g. when the words for a date changed).
+ * [onAnswered] runs once the AI is done, with the new text or null when it stayed as it was.
  */
 @Composable
 fun <T : Any> AiCleanupButton(
@@ -136,6 +142,7 @@ fun <T : Any> AiCleanupButton(
     prepare: () -> Unit = {},
     protect: (text: String) -> List<IntRange> = { emptyList() },
     verify: (original: String, cleaned: String) -> Boolean = { _, _ -> true },
+    onAnswered: suspend (cleaned: String?) -> Unit = {},
 ) {
     val status by AiCleanup.status.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -161,12 +168,17 @@ fun <T : Any> AiCleanupButton(
                 is AiCleanupResult.Cleaned -> {
                     state.history = state.history.cleaned(before)
                     onCleaned(result.text)
+                    onAnswered(result.text)
                 }
-                AiCleanupResult.Unchanged -> state.unchanged = true
+                AiCleanupResult.Unchanged -> {
+                    state.unchanged = true
+                    onAnswered(null)
+                }
                 is AiCleanupResult.Failed -> if (result.reason != AiFailure.LEFT_APP) {
                     state.failure = result.reason
                     state.rejection = result.rejection
                     state.rejectedAnswer = result.answer
+                    if (result.reason == AiFailure.UNSAFE) onAnswered(null)
                 }
             }
         }
@@ -299,29 +311,37 @@ fun <T : Any> AiCleanupNotice(state: AiCleanupState<T>, currentText: String, sna
         )
     }
 
-    val history = state.history
-    if (!history.canUndo && history.redo == null) return
     fun restore(step: Pair<T, AiTextHistory<T>>?) {
         val (earlier, after) = step ?: return
         state.clearNotice()
         state.history = after
         onRestore(earlier)
     }
+    val history = state.history
+    AiHistoryRow(
+        history = history,
+        doneText = R.string.ai_cleanup_done,
+        undoneText = R.string.ai_cleanup_undone,
+        onUndo = { restore(history.undo(snapshot)) },
+        onRedo = { restore(history.redo(snapshot)) },
+    )
+}
+
+/** "✨ [doneText] · Undo" once something of the AI was taken; after going back also "Redo". */
+@Composable
+internal fun AiHistoryRow(history: AiTextHistory<*>, doneText: Int, undoneText: Int, onUndo: () -> Unit, onRedo: () -> Unit) {
+    if (!history.canUndo && history.redo == null) return
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         BadgedSparkle(badge = "AI", filled = history.redo == null, tint = MaterialTheme.colorScheme.tertiary)
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = stringResource(if (history.redo == null) R.string.ai_cleanup_done else R.string.ai_cleanup_undone),
+            text = stringResource(if (history.redo == null) doneText else undoneText),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.tertiary,
             modifier = Modifier.weight(1f),
         )
-        if (history.canUndo) {
-            TextButton(onClick = { restore(history.undo(snapshot)) }) { Text(text = stringResource(R.string.ai_cleanup_undo)) }
-        }
-        if (history.redo != null) {
-            TextButton(onClick = { restore(history.redo(snapshot)) }) { Text(text = stringResource(R.string.ai_cleanup_redo)) }
-        }
+        if (history.canUndo) TextButton(onClick = onUndo) { Text(text = stringResource(R.string.ai_cleanup_undo)) }
+        if (history.redo != null) TextButton(onClick = onRedo) { Text(text = stringResource(R.string.ai_cleanup_redo)) }
     }
 }
 

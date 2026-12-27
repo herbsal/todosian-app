@@ -182,7 +182,7 @@ internal fun SubtaskOverviewDialog(
                     state.addNewWords()
                     templates = TemplatesRequest(SubtaskTemplate(state.parentTitle, steps = state.steps.map { it.words }))
                 },
-                ai = { AiSteps(state, settings, appSettingsRepository) },
+                ai = { AiPlanBox(state, settings, appSettingsRepository) },
             )
         }
     }
@@ -194,6 +194,7 @@ internal fun SubtaskOverviewDialog(
             tree = state.tree,
             definitions = state.definitions,
             settings = settings,
+            appSettingsRepository = appSettingsRepository,
             affected = state::affectedBy,
             onDismiss = { editParent = false },
             onSave = { edit ->
@@ -298,7 +299,8 @@ private fun Overview(
                 NewStepField(state, focusNewStep)
             }
             if (onFirstDayChange != null) FirstDay(state, firstDay, onFirstDayChange)
-            Suggestions(state, onTemplates, onSaveTemplate, ai)
+            ai()
+            Suggestions(state, onTemplates, onSaveTemplate)
         }
     }
 }
@@ -473,7 +475,7 @@ private fun NewStepField(state: SubtaskPlanState, focus: Boolean) {
 /** Steps from finished similar tasks and from templates; only a tap adds one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Suggestions(state: SubtaskPlanState, onTemplates: () -> Unit, onSaveTemplate: () -> Unit, ai: @Composable () -> Unit) {
+private fun Suggestions(state: SubtaskPlanState, onTemplates: () -> Unit, onSaveTemplate: () -> Unit) {
     val suggestions = remember(state.sources, state.steps, state.parentText) { state.suggestions() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -500,7 +502,6 @@ private fun Suggestions(state: SubtaskPlanState, onTemplates: () -> Unit, onSave
                 )
             }
         }
-        ai()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onTemplates) { Text(text = stringResource(R.string.subtask_templates_open)) }
             if (state.steps.size > 1) {
@@ -513,7 +514,7 @@ private fun Suggestions(state: SubtaskPlanState, onTemplates: () -> Unit, onSave
 /** Chips to add [steps] one by one or all at once, below where they come from ([source]). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SuggestedSteps(steps: List<String>, onAdd: (List<String>) -> Unit, source: @Composable () -> Unit) {
+private fun SuggestedSteps(steps: List<String>, onAdd: (List<String>) -> Unit, source: @Composable () -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.weight(1f)) { source() }
