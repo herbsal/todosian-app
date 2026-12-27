@@ -435,15 +435,15 @@ fun CategoryScreen(
                             )
                         }
                         if (!mode.todo.isDone) {
-                        SubtasksButton(
-                            count = sheetTree.openSubtasksOf(mode.todo).size,
-                            enabled = sheetText.isNotBlank(),
-                            onClick = {
-                                subtaskPlan = OpenSubtaskPlan.forDraft(
-                                    settings, mode.todo, sheetTree, uiState.tagDefinitions, uiState.lines, sheetText, sheetMeta, sheetMoves,
-                                )
-                            },
-                        )
+                            SubtasksButton(
+                                count = sheetTree.openSubtasksOf(mode.todo).size,
+                                enabled = sheetText.isNotBlank(),
+                                onClick = {
+                                    subtaskPlan = OpenSubtaskPlan.forDraft(
+                                        settings, mode.todo, sheetTree, uiState.tagDefinitions, uiState.lines, sheetText, sheetMeta, sheetMoves,
+                                    )
+                                },
+                            )
                         }
                     },
                 ) {
