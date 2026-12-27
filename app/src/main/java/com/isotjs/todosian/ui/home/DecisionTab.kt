@@ -76,6 +76,7 @@ import com.isotjs.todosian.utils.TodoDates
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 
 /** Where the user is in a round of [DecisionTasks.ROUND_SIZE] tasks. */
 data class DecisionRound(
@@ -109,6 +110,7 @@ fun DecisionTab(
     tagDefinitionsOf: (Category) -> TagDefinitions?,
     tagDisplay: TagDisplaySettings,
     onDecide: (DecisionItem, TaskDecision) -> Unit,
+    onSplit: (DecisionItem) -> Unit,
     onOpenList: (Category) -> Unit,
     onShowNote: (DecisionItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -144,6 +146,7 @@ fun DecisionTab(
                     onDecide(item, decision)
                 },
                 onSkip = { onRoundChange(round.copy(skipped = round.skipped + item.key)) },
+                onSplit = { onSplit(item) },
                 onOpenList = { onOpenList(item.category) },
                 onShowNote = { onShowNote(item) },
             )
@@ -164,6 +167,7 @@ private fun DecisionPage(
     tagDisplay: TagDisplaySettings,
     onDecide: (TaskDecision) -> Unit,
     onSkip: () -> Unit,
+    onSplit: () -> Unit,
     onOpenList: () -> Unit,
     onShowNote: () -> Unit,
 ) {
@@ -261,6 +265,15 @@ private fun DecisionPage(
                     modifier = Modifier.weight(1f),
                 ) { onDecide(TaskDecision.Someday(settings.somedayMonths)) }
             }
+        }
+        ButtonRow {
+            DecisionButton(
+                icon = Icons.AutoMirrored.Filled.CallSplit,
+                label = stringResource(R.string.decision_split),
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+                onClick = onSplit,
+            )
         }
         ButtonRow {
             DecisionButton(

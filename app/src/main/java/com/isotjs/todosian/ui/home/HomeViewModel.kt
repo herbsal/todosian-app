@@ -22,6 +22,9 @@ import com.isotjs.todosian.utils.DecisionReason
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.TaskDecision
 import com.isotjs.todosian.utils.MarkdownParser
+import com.isotjs.todosian.utils.SubtaskEdit
+import com.isotjs.todosian.utils.SubtaskPlan
+import com.isotjs.todosian.utils.TaskMarkers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +70,7 @@ fun decisionItems(categories: List<Category>, settings: AppSettings, today: Loca
                 today = today,
                 overdueDays = settings.decisionOverdueDays,
                 parentOpen = category.tree.parentOf(todo)?.isDone == false,
+                stepPlanned = DecisionTasks.hasPlannedStep(todo, category.tree),
             )?.let { DecisionItem(category, todo, it) }
         }
     }
@@ -165,6 +169,29 @@ class HomeViewModel(
 
     /** Writes what was decided about a task; the next one shows right away. */
     fun decide(categoryUri: Uri, todo: Todo, decision: TaskDecision) {
+        val kind = when (decision) {
+            is TaskDecision.Done -> UndoKind.CHECK
+            TaskDecision.Delete -> UndoKind.DELETE
+            is TaskDecision.MoveTo, is TaskDecision.Someday -> UndoKind.EDIT
+        }
+        writeDecision(categoryUri, todo, kind) { lines, tasksPlugin, markers ->
+            DecisionTasks.apply(lines, todo, decision, LocalDateTime.now(), tasksPlugin, markers)
+        }
+    }
+
+    /** Writes the subtasks a task was split into instead of deciding on it as a whole. */
+    fun split(categoryUri: Uri, todo: Todo, edit: SubtaskEdit) {
+        writeDecision(categoryUri, todo, UndoKind.EDIT) { lines, tasksPlugin, markers ->
+            SubtaskPlan.write(lines, todo, edit, tasksPlugin, markers)
+        }
+    }
+
+    private fun writeDecision(
+        categoryUri: Uri,
+        todo: Todo,
+        kind: UndoKind,
+        edit: (lines: List<String>, tasksPlugin: Boolean, markers: TaskMarkers) -> List<String>?,
+    ) {
         val key = decisionKey(categoryUri, todo)
         if (key in _uiState.value.deciding) return
         _uiState.update { it.copy(deciding = it.deciding + key) }
@@ -173,15 +200,8 @@ class HomeViewModel(
                 decisionMutex.withLock {
                     val settings = appSettingsRepository.settings.first()
                     val markers = settings.toTaskMarkers()
-                    val kind = when (decision) {
-                        is TaskDecision.Done -> UndoKind.CHECK
-                        TaskDecision.Delete -> UndoKind.DELETE
-                        is TaskDecision.MoveTo, is TaskDecision.Someday -> UndoKind.EDIT
-                    }
                     val result = recordUndo(kind, todo.text) {
-                        fileRepository.updateLines(categoryUri) { lines ->
-                            DecisionTasks.apply(lines, todo, decision, LocalDateTime.now(), settings.enableTasksPluginSupport, markers)
-                        }
+                        fileRepository.updateLines(categoryUri) { lines -> edit(lines, settings.enableTasksPluginSupport, markers) }
                     }
                     // Not awaited: the message would hold up the next decision.
                     when {

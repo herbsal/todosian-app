@@ -53,7 +53,6 @@
     <string name="category_completed">Completed</string>
     <string name="category_add_todo_title">Add todo</string>
     <string name="category_add_todo_hint">What needs to be done?</string>
-    <string name="category_add_subtask_title">Add subtask</string>
     <string name="category_add_subtask_hint">Subtask text</string>
     <string name="category_edit_todo_title">Edit todo</string>
     <string name="category_edit_todo_hint">Todo text</string>
@@ -234,8 +233,8 @@
     <string name="settings_marker_example_done">e.g. done: 2026-05-20</string>
     <string name="settings_marker_example_recurrence">e.g. repeat: every week</string>
 
-    <string name="settings_enable_subtasks">Enable subtasks</string>
-    <string name="settings_enable_subtasks_subtitle">Allow adding subtasks to todos.</string>
+    <string name="settings_enable_subtasks">Button for subtasks</string>
+    <string name="settings_enable_subtasks_subtitle">Show a button for new subtasks on each task in the lists.</string>
     <string name="settings_notification_permission_denied">Notifications are disabled, so due reminders cannot be shown.</string>
 
     <string name="settings_reminder_time">Reminder time</string>
@@ -457,9 +456,6 @@
     <string name="category_recognized_reminder">📅 %1$s ⏰ %2$s</string>
     <string name="category_recognized_due">📅 %1$s</string>
     <string name="category_recognized_ignore">Keep the date as text</string>
-    <string name="category_first_step_add">+ First step</string>
-    <string name="category_first_step">First step (optional)</string>
-    <string name="category_first_step_hint">e.g. today 6 pm find the documents</string>
     <string name="settings_new_task_alerts">New tasks</string>
     <string name="settings_new_task_alerts_subtitle">When they come in from outside, e.g. via Syncthing</string>
     <string name="notification_new_task_channel_name">New tasks</string>
@@ -986,5 +982,61 @@
     <plurals name="alert_exceptions_count">
         <item quantity="one">%d exception</item>
         <item quantity="other">%d exceptions</item>
+    </plurals>
+
+    <!-- Splitting a task into subtasks -->
+    <string name="subtask_plan_title">Split up</string>
+    <string name="subtask_plan_done">Done</string>
+    <string name="subtask_plan_overview">Overview</string>
+    <string name="subtask_plan_open">+ Subtasks</string>
+    <string name="subtask_plan_pass_on">Give to all steps:</string>
+    <string name="subtask_plan_steps">Steps</string>
+    <string name="subtask_plan_next_step">Next step</string>
+    <string name="subtask_plan_add_step">Add step</string>
+    <string name="subtask_plan_open_step">Edit step</string>
+    <string name="subtask_plan_first_day">When is the first step?</string>
+    <string name="subtask_plan_no_day">No day</string>
+    <string name="subtask_plan_no_day_hint">Without a day for a step you will be asked about this task again.</string>
+    <string name="subtask_plan_from_above">Taken from above</string>
+    <string name="subtask_plan_own">Only this step</string>
+    <string name="subtask_plan_for_all">Use for all steps</string>
+    <string name="subtask_plan_remove_step">Delete step</string>
+    <string name="subtask_plan_remove_title">Delete step?</string>
+    <string name="subtask_plan_remove_text">“%1$s” is removed from the note once you tap “Done”.</string>
+    <string name="subtask_plan_discard_message">Your changes to the steps will be lost.</string>
+    <string name="subtask_plan_more">and %1$d more</string>
+    <string name="subtask_change_title">Change the steps too?</string>
+    <string name="subtask_change_replaced">%1$s: %2$s → %3$s</string>
+    <string name="subtask_change_added">%1$s: %2$s is new.</string>
+    <string name="subtask_change_removed">%1$s: %2$s was removed.</string>
+    <string name="subtask_change_only_task">Only the task</string>
+    <string name="decision_split">Too big? Split it up</string>
+    <plurals name="subtask_plan_open_count">
+        <item quantity="one">%1$d subtask</item>
+        <item quantity="other">%1$d subtasks</item>
+    </plurals>
+    <plurals name="subtask_plan_split_words">
+        <item quantity="one">Make %1$d subtask</item>
+        <item quantity="other">Make %1$d subtasks</item>
+    </plurals>
+    <plurals name="subtask_plan_missing">
+        <item quantity="one">%1$s · missing in %2$d step</item>
+        <item quantity="other">%1$s · missing in %2$d steps</item>
+    </plurals>
+    <plurals name="subtask_plan_finished">
+        <item quantity="one">%1$d step is done already</item>
+        <item quantity="other">%1$d steps are done already</item>
+    </plurals>
+    <plurals name="subtask_plan_remove_text_with_subtasks">
+        <item quantity="one">“%1$s” and its %2$d subtask are removed from the note once you tap “Done”.</item>
+        <item quantity="other">“%1$s” and its %2$d subtasks are removed from the note once you tap “Done”.</item>
+    </plurals>
+    <plurals name="subtask_change_affected">
+        <item quantity="one">This is about %1$d step:</item>
+        <item quantity="other">This is about %1$d steps:</item>
+    </plurals>
+    <plurals name="subtask_change_all">
+        <item quantity="one">Change the step too</item>
+        <item quantity="other">Change all %1$d</item>
     </plurals>
 </resources>
