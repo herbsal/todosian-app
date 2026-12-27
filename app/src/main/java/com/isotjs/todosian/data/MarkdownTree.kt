@@ -40,6 +40,9 @@ internal val TAG_NOTE_NAMES = listOf("Tags.md")
 /** Names of the note with saved views (keyword filters with a name) in `Todosian/`. */
 internal val VIEW_NOTE_NAMES = listOf("Views.md")
 
+/** Names of the note with templates for subtasks in `Todosian/`. */
+internal val TEMPLATE_NOTE_NAMES = listOf("Templates.md")
+
 /**
  * Picks the folder a document belongs to: the tree whose document id is the longest prefix of
  * [documentId] (`primary:Vault` holds `primary:Vault/Inbox.md`). Null when none does.

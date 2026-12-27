@@ -344,6 +344,8 @@ fun CategoryScreen(
             state = plan.state,
             settings = settings,
             appSettingsRepository = appSettingsRepository,
+            fileRepository = fileRepository,
+            noteUri = categoryUri,
             focusNewStep = plan.addStep,
             onDismiss = { subtaskPlan = null },
             onDone = {

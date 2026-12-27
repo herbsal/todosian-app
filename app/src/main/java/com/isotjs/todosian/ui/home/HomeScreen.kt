@@ -769,6 +769,8 @@ fun HomeScreen(
                     state = plan,
                     settings = settings,
                     appSettingsRepository = appSettingsRepository,
+                    fileRepository = fileRepository,
+                    noteUri = item.category.uri,
                     askFirstDay = true,
                     focusNewStep = true,
                     onDismiss = { splitItem = null },

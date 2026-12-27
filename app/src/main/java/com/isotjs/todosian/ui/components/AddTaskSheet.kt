@@ -337,6 +337,8 @@ fun AddTaskSheet(
             state = openPlan,
             settings = settings,
             appSettingsRepository = appSettingsRepository,
+            fileRepository = fileRepository,
+            noteUri = tagsFrom,
             onDismiss = { showSubtasks = false },
             onDone = { showSubtasks = false },
             // Nothing is written yet: the subtasks wait in the sheet for the task to be saved.
