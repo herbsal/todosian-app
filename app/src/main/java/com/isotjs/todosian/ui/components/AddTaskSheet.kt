@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -408,12 +407,14 @@ fun AddTaskSheet(
                 .verticalScroll(rememberScrollState())
                 .clearFocusOnTap(),
         ) {
-            Text(
-                text = stringResource(if (expanded) R.string.category_add_todo_title else R.string.quick_add_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
             FieldWithEdgeButtons(
+                title = {
+                    Text(
+                        text = stringResource(if (expanded) R.string.category_add_todo_title else R.string.quick_add_title),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                hasLabel = false,
                 buttons = {
                         RecognitionToggle(
                             enabled = settings.tagRecognition,
@@ -450,6 +451,14 @@ fun AddTaskSheet(
                                 onAnswered = { aiTags.ask(draft.text, definitions) },
                             )
                         }
+                        SubtasksButton(
+                            count = subtasks?.steps.orEmpty().size,
+                            enabled = text.isNotBlank(),
+                            onClick = {
+                                settleAllTags()
+                                openSubtasks = true
+                            },
+                        )
                 },
             ) {
             OutlinedTextField(
@@ -474,10 +483,8 @@ fun AddTaskSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
                 },
-                trailingIcon = { EdgeFieldTrailingSpace() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = EdgeFieldMinHeight)
                     .focusRequester(focusRequester)
                     .onFocusEvent { state ->
                         // Leaving the field: the last tag words (also dictated ones) become tags.
@@ -644,16 +651,6 @@ fun AddTaskSheet(
                         )
                     }
                 }
-            }
-            if (steps.isEmpty()) {
-                SubtasksButton(
-                    count = 0,
-                    enabled = text.isNotBlank(),
-                    onClick = {
-                        settleAllTags()
-                        openSubtasks = true
-                    },
-                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))

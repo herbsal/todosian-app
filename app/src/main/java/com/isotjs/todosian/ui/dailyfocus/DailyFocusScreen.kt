@@ -285,17 +285,6 @@ fun DailyFocusScreen(
                     .padding(bottom = 16.dp)
                     .verticalScroll(scrollState),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.category_edit_todo_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    sheetTask?.let { task ->
-                        ShowInNoteButton(onClick = { preview = NotePreviewRequest(task.categoryUri, task.todo) })
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
                 TaskEditFields(
                     text = sheetText,
                     onTextChange = { sheetText = it },
@@ -308,18 +297,32 @@ fun DailyFocusScreen(
                     definitions = sheetTagDefinitions,
                     settings = settings,
                     appSettingsRepository = appSettingsRepository,
-                )
-                if (editedTask != null && editedTree != null && !editedTask.todo.isDone) {
-                    SubtasksButton(
-                        count = editedTree.openSubtasksOf(editedTask.todo).size,
-                        enabled = sheetText.isNotBlank(),
-                        onClick = {
-                            subtaskPlan = OpenSubtaskPlan.forDraft(
-                                settings, editedTask.todo, editedTree, sheetTagDefinitions, viewModel.linesOf(editedTask), sheetText, sheetMeta, sheetMoves,
+                    buttonsBefore = {
+                        sheetTask?.let { task ->
+                            ShowInNoteButton(onClick = { preview = NotePreviewRequest(task.categoryUri, task.todo) })
+                        }
+                    },
+                    buttonsAfter = {
+                        if (editedTask != null && editedTree != null && !editedTask.todo.isDone) {
+                            SubtasksButton(
+                                count = editedTree.openSubtasksOf(editedTask.todo).size,
+                                enabled = sheetText.isNotBlank(),
+                                onClick = {
+                                    subtaskPlan = OpenSubtaskPlan.forDraft(
+                                        settings,
+                                        editedTask.todo,
+                                        editedTree,
+                                        sheetTagDefinitions,
+                                        viewModel.linesOf(editedTask),
+                                        sheetText,
+                                        sheetMeta,
+                                        sheetMoves,
+                                    )
+                                },
                             )
-                        },
-                    )
-                }
+                        }
+                    },
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(

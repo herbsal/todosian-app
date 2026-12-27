@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -700,15 +699,17 @@ private fun StepPage(step: SubtaskStep, state: SubtaskPlanState, settings: AppSe
             .clearFocusOnTap()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Text(
-            text = "↳ ${state.parentTitle}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
         val aiShown = aiCleanupShown(settings)
         FieldWithEdgeButtons(
+            title = {
+                Text(
+                    text = "↳ ${state.parentTitle}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             buttons = {
                 if (aiShown) {
                     AiCleanupButton(
@@ -731,14 +732,8 @@ private fun StepPage(step: SubtaskStep, state: SubtaskPlanState, settings: AppSe
                 maxLines = TaskTextField.MAX_LINES,
                 keyboardOptions = TaskTextField.keyboardOptions,
                 label = { Text(text = stringResource(R.string.category_add_subtask_hint)) },
-                trailingIcon = if (aiShown) {
-                    { EdgeFieldTrailingSpace() }
-                } else {
-                    null
-                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (aiShown) Modifier.heightIn(min = EdgeFieldMinHeight) else Modifier)
                     .onFocusEvent {
                         if (focused && !it.isFocused) state.settle()
                         focused = it.isFocused
@@ -801,18 +796,6 @@ private fun StepTags(title: Int, items: List<PassOn>, step: SubtaskStep, state: 
                 }
             }
         }
-    }
-}
-
-/** Opens the overview from a task sheet; [count] tells how many open subtasks there are. */
-@Composable
-internal fun SubtasksButton(count: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) {
-        Text(
-            text = if (count == 0) stringResource(R.string.subtask_plan_open) else {
-                pluralStringResource(R.plurals.subtask_plan_open_count, count, count)
-            },
-        )
     }
 }
 

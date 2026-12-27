@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -109,8 +108,6 @@ internal fun TaskEditSheet(
                 .padding(bottom = 16.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Text(text = stringResource(R.string.category_edit_todo_title), style = MaterialTheme.typography.titleLarge)
-            Spacer(modifier = Modifier.height(12.dp))
             TaskEditFields(
                 text = text,
                 onTextChange = { text = it },
@@ -144,7 +141,7 @@ internal fun TaskEditSheet(
     }
 }
 
-/** The fields to edit a task: its text, the tags of its vault, dates and what they mean for related tasks. */
+/** The title and fields to edit a task: its text, the tags of its vault, dates and what they mean for related tasks. */
 @Composable
 internal fun TaskEditFields(
     text: String,
@@ -158,6 +155,9 @@ internal fun TaskEditFields(
     definitions: TagDefinitions,
     settings: AppSettings,
     appSettingsRepository: AppSettingsRepository,
+    /** More buttons on the text field, before and after the one for the AI. */
+    buttonsBefore: @Composable () -> Unit = {},
+    buttonsAfter: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val textIntoView = remember { BringIntoViewRequester() }
@@ -169,7 +169,9 @@ internal fun TaskEditFields(
     val aiTags = remember { AiTagIdeasState() }
     val aiShown = aiCleanupShown(settings)
     FieldWithEdgeButtons(
+        title = { Text(text = stringResource(R.string.category_edit_todo_title), style = MaterialTheme.typography.titleLarge) },
         buttons = {
+            buttonsBefore()
             if (aiShown) {
                 AiCleanupButton(
                     state = aiCleanup,
@@ -182,6 +184,7 @@ internal fun TaskEditFields(
                     onAnswered = { cleaned -> aiTags.ask(cleaned ?: currentText, definitions) },
                 )
             }
+            buttonsAfter()
         },
     ) {
         OutlinedTextField(
@@ -190,14 +193,8 @@ internal fun TaskEditFields(
             maxLines = TaskTextField.MAX_LINES,
             keyboardOptions = TaskTextField.keyboardOptions,
             label = { Text(text = stringResource(R.string.category_edit_todo_hint)) },
-            trailingIcon = if (aiShown) {
-                { EdgeFieldTrailingSpace() }
-            } else {
-                null
-            },
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (aiShown) Modifier.heightIn(min = EdgeFieldMinHeight) else Modifier)
                 .bringIntoViewRequester(textIntoView)
                 .onFocusEvent { if (it.isFocused) scope.launch { textIntoView.bringIntoView() } },
         )

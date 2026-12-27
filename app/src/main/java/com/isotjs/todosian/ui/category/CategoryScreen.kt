@@ -104,8 +104,6 @@ import com.isotjs.todosian.ui.components.TagQuickPicker
 import com.isotjs.todosian.ui.components.AiCleanupButton
 import com.isotjs.todosian.ui.components.AiCleanupNotice
 import com.isotjs.todosian.ui.components.AiCleanupState
-import com.isotjs.todosian.ui.components.EdgeFieldMinHeight
-import com.isotjs.todosian.ui.components.EdgeFieldTrailingSpace
 import com.isotjs.todosian.ui.components.FieldWithEdgeButtons
 import com.isotjs.todosian.ui.components.aiCleanupShown
 import com.isotjs.todosian.ui.components.fieldValueFor
@@ -417,17 +415,10 @@ fun CategoryScreen(
                     .verticalScroll(scrollState)
                     .clearFocusOnTap(),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.category_edit_todo_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ShowInNoteButton(onClick = { previewTodo = mode.todo })
-                }
-                Spacer(modifier = Modifier.height(12.dp))
                 FieldWithEdgeButtons(
+                    title = { Text(text = stringResource(R.string.category_edit_todo_title), style = MaterialTheme.typography.titleLarge) },
                     buttons = {
+                        ShowInNoteButton(onClick = { previewTodo = mode.todo })
                         if (aiShown) {
                             AiCleanupButton(
                                 state = aiCleanup,
@@ -443,6 +434,17 @@ fun CategoryScreen(
                                 onAnswered = { aiTags.ask(sheetText, uiState.tagDefinitions) },
                             )
                         }
+                        if (!mode.todo.isDone) {
+                            SubtasksButton(
+                                count = sheetTree.openSubtasksOf(mode.todo).size,
+                                enabled = sheetText.isNotBlank(),
+                                onClick = {
+                                    subtaskPlan = OpenSubtaskPlan.forDraft(
+                                        settings, mode.todo, sheetTree, uiState.tagDefinitions, uiState.lines, sheetText, sheetMeta, sheetMoves,
+                                    )
+                                },
+                            )
+                        }
                     },
                 ) {
                 OutlinedTextField(
@@ -455,14 +457,8 @@ fun CategoryScreen(
                     maxLines = TaskTextField.MAX_LINES,
                     keyboardOptions = TaskTextField.keyboardOptions,
                     label = { Text(text = stringResource(R.string.category_edit_todo_hint)) },
-                    trailingIcon = if (aiShown) {
-                        { EdgeFieldTrailingSpace() }
-                    } else {
-                        null
-                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (aiShown) Modifier.heightIn(min = EdgeFieldMinHeight) else Modifier)
                         .bringIntoViewRequester(todoTextBringIntoView)
                         .onFocusEvent { focusState ->
                             if (focusState.isFocused) {
@@ -516,17 +512,6 @@ fun CategoryScreen(
                         parent = sheetTree.parentOf(mode.todo),
                         moves = sheetMoves,
                         onMovesChange = { sheetMoves = it },
-                    )
-                }
-                if (!mode.todo.isDone) {
-                    SubtasksButton(
-                        count = sheetTree.openSubtasksOf(mode.todo).size,
-                        enabled = sheetText.isNotBlank(),
-                        onClick = {
-                            subtaskPlan = OpenSubtaskPlan.forDraft(
-                                settings, mode.todo, sheetTree, uiState.tagDefinitions, uiState.lines, sheetText, sheetMeta, sheetMoves,
-                            )
-                        },
                     )
                 }
                 Spacer(modifier = Modifier.height(16.dp))

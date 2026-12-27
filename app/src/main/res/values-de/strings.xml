@@ -988,7 +988,7 @@
     <string name="subtask_plan_title">Aufteilen</string>
     <string name="subtask_plan_done">Fertig</string>
     <string name="subtask_plan_overview">Übersicht</string>
-    <string name="subtask_plan_open">+ Unteraufgaben</string>
+    <string name="subtask_plan_open">In Unteraufgaben aufteilen</string>
     <string name="subtask_plan_pass_on">An alle Schritte weitergeben:</string>
     <string name="subtask_plan_steps">Schritte</string>
     <string name="subtask_plan_next_step">Nächster Schritt</string>
