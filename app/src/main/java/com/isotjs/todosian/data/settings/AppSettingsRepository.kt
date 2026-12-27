@@ -71,6 +71,10 @@ interface AppSettingsRepository {
 
     fun setTimedRemindersEnabled(enabled: Boolean) {}
 
+    fun setUntimedRemindersEnabled(enabled: Boolean) {}
+
+    fun setUntimedReminderTime(hour: Int, minute: Int) {}
+
     fun setDailyOverviewEnabled(enabled: Boolean) {}
 
     /** How keyword tags appear in task rows (encoded [com.isotjs.todosian.utils.TagDisplaySettings]). */
@@ -255,6 +259,17 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putBoolean(KEY_TIMED_REMINDERS, enabled) }
     }
 
+    override fun setUntimedRemindersEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_UNTIMED_REMINDERS, enabled) }
+    }
+
+    override fun setUntimedReminderTime(hour: Int, minute: Int) {
+        prefs.edit {
+            putInt(KEY_UNTIMED_REMINDER_HOUR, hour)
+            putInt(KEY_UNTIMED_REMINDER_MINUTE, minute)
+        }
+    }
+
     override fun setDailyOverviewEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_DAILY_OVERVIEW, enabled) }
     }
@@ -389,6 +404,9 @@ class SharedPrefsAppSettingsRepository(
             profileRemindersEnabled = prefs.getBoolean(KEY_PROFILE_REMINDERS, true),
             newTaskAlertsEnabled = prefs.getBoolean(KEY_NEW_TASK_ALERTS, true),
             timedRemindersEnabled = prefs.getBoolean(KEY_TIMED_REMINDERS, true),
+            untimedRemindersEnabled = prefs.getBoolean(KEY_UNTIMED_REMINDERS, true),
+            untimedReminderHour = prefs.getInt(KEY_UNTIMED_REMINDER_HOUR, 7),
+            untimedReminderMinute = prefs.getInt(KEY_UNTIMED_REMINDER_MINUTE, 0),
             dailyOverviewEnabled = prefs.getBoolean(KEY_DAILY_OVERVIEW, true),
             tagDisplay = prefs.getString(KEY_TAG_DISPLAY, null).orEmpty(),
             filterBar = prefs.getString(KEY_FILTER_BAR, null).orEmpty(),
@@ -459,6 +477,9 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_PROFILE_REMINDERS = "profile_reminders_enabled"
         private const val KEY_NEW_TASK_ALERTS = "new_task_alerts_enabled"
         private const val KEY_TIMED_REMINDERS = "timed_reminders_enabled"
+        private const val KEY_UNTIMED_REMINDERS = "untimed_reminders_enabled"
+        private const val KEY_UNTIMED_REMINDER_HOUR = "untimed_reminder_hour"
+        private const val KEY_UNTIMED_REMINDER_MINUTE = "untimed_reminder_minute"
         private const val KEY_DAILY_OVERVIEW = "daily_overview_enabled"
         private const val KEY_TAG_DISPLAY = "tag_display"
         private const val KEY_FILTER_BAR = "filter_bar"

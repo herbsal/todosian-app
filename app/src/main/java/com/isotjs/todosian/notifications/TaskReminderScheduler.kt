@@ -15,6 +15,8 @@ import com.isotjs.todosian.data.findReminderProfiles
 import com.isotjs.todosian.data.findTagNote
 import com.isotjs.todosian.data.isNoteOf
 import com.isotjs.todosian.data.notePathIn
+import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.DeletedNoteReminders
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
 import com.isotjs.todosian.utils.AlertLevel
@@ -38,6 +40,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /**
@@ -53,6 +56,7 @@ object TaskReminderScheduler {
     const val EXTRA_LINE_INDEX = "line_index"
     const val EXTRA_KEY = "key"
     const val EXTRA_FROM_PROFILE = "from_profile"
+    const val EXTRA_DAY_ONLY = "day_only"
     const val EXTRA_DISPLAY_TEXT = "display_text"
     const val EXTRA_TASK_ID = "task_id"
 
@@ -201,7 +205,12 @@ object TaskReminderScheduler {
                         definitions = definitions,
                     )
                 }.orEmpty()
-                (direct + fromProfile).map { it.copy(displayText = display(it.text)) }
+                val onTheDay = if (settings.enableTasksPluginSupport && settings.untimedRemindersEnabled) {
+                    open.mapNotNull { todo -> dayCandidate(fileKey, todo, settings, fromProfile) }
+                } else {
+                    emptyList()
+                }
+                (direct + fromProfile + onTheDay).map { it.copy(displayText = display(it.text)) }
             }
             // Every note is looked at, also a quiet one, so allowing it later tells nothing old.
             runCatching {
@@ -222,10 +231,10 @@ object TaskReminderScheduler {
         val prefs = statePrefs(context)
         // "Already shown" also stays with a task whose text was fixed.
         val notified = TaskReminderPlanner.carryOverNotified(readNotified(prefs), candidates, renames)
-        val plan = TaskReminderPlanner.plan(candidates, LocalDateTime.now(), notified, settings.reminderRepeat)
+        val previous = prefs.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty()
+        val plan = TaskReminderPlanner.plan(candidates, LocalDateTime.now(), notified, settings.reminderRepeat, previous)
 
         val alarmManager = context.getSystemService(AlarmManager::class.java)
-        val previous = prefs.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty()
         val previousSignatures = decodeSignatures(prefs.getStringSet(KEY_SIGNATURES, emptySet()).orEmpty())
         val planned = plan.map { it.key }.toSet()
         val cancelled = previous - planned
@@ -250,6 +259,24 @@ object TaskReminderScheduler {
             putStringSet(KEY_NOTIFIED, encode(notified))
         }
         Log.d(TAG, "Planned ${plan.size} reminder(s), set ${changed.size}, cancelled ${cancelled.size}")
+    }
+
+    private fun dayCandidate(fileKey: String, todo: Todo, settings: AppSettings, fromProfile: List<ReminderCandidate>) =
+        DayReminderPlanner.candidate(
+            fileKey = fileKey,
+            text = todo.text,
+            lineIndex = todo.lineIndex,
+            taskId = todo.taskId,
+            date = (todo.dueDate ?: todo.scheduledDate)?.let { raw -> runCatching { LocalDate.parse(raw) }.getOrNull() },
+            time = LocalTime.of(settings.untimedReminderHour, settings.untimedReminderMinute),
+            hasOwnReminder = MarkdownParser.parseReminder(todo.reminder) != null,
+            fromProfile = fromProfile,
+        )
+
+    /** Whether [todo], a task without a time, was already announced on its own for its day. */
+    internal fun wasRemindedOnItsDay(context: Context, fileKey: String, todo: Todo, settings: AppSettings): Boolean {
+        val candidate = dayCandidate(fileKey, todo, settings, emptyList()) ?: return false
+        return TaskReminderPlanner.keyOf(candidate) in readNotified(statePrefs(context))
     }
 
     private fun carryOverAlertRules(vaultSettings: VaultSettings, folders: List<Uri>, renames: Map<String, String>) {
@@ -337,6 +364,7 @@ object TaskReminderScheduler {
             data = alarmUri(key)
             putExtras(reminderExtras(key, candidate.fileKey, candidate.text, candidate.reminder, candidate.lineIndex))
             putExtra(EXTRA_FROM_PROFILE, candidate.fromProfile)
+            putExtra(EXTRA_DAY_ONLY, candidate.dayOnly)
             putExtra(EXTRA_DISPLAY_TEXT, candidate.displayText)
             putExtra(EXTRA_TASK_ID, candidate.taskId)
         }

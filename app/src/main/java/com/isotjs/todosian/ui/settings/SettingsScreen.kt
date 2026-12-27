@@ -84,6 +84,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterListOff
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.filled.ViewDay
@@ -260,6 +261,7 @@ fun SettingsScreen(
     var showDecisionDaysDialog by remember { mutableStateOf(false) }
     var showSomedayDialog by remember { mutableStateOf(false) }
     var showDecisionListsDialog by remember { mutableStateOf(false) }
+    var showUntimedTimeDialog by remember { mutableStateOf(false) }
     var showReminderTimeDialog by remember { mutableStateOf(false) }
     var showReminderRepeatDialog by remember { mutableStateOf(false) }
     var showFolderWatchDialog by remember { mutableStateOf(false) }
@@ -282,10 +284,7 @@ fun SettingsScreen(
     }
     var showMarkersSheet by remember { mutableStateOf(false) }
 
-    val reminderTimeLabel = remember(settings.reminderTimeHour, settings.reminderTimeMinute) {
-        LocalTime.of(settings.reminderTimeHour, settings.reminderTimeMinute)
-            .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-    }
+    fun timeLabel(hour: Int, minute: Int) = LocalTime.of(hour, minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
     if (showThemeDialog) {
         SingleChoiceDialog(
@@ -664,33 +663,22 @@ fun SettingsScreen(
     }
 
     if (showReminderTimeDialog) {
-        val timePickerState = rememberTimePickerState(
-            initialHour = settings.reminderTimeHour,
-            initialMinute = settings.reminderTimeMinute,
-            is24Hour = DateFormat.is24HourFormat(context),
+        ReminderTimeDialog(
+            title = stringResource(R.string.settings_reminder_time),
+            hour = settings.reminderTimeHour,
+            minute = settings.reminderTimeMinute,
+            onConfirm = { hour, minute -> appSettingsRepository.setReminderTime(hour, minute) },
+            onDismiss = { showReminderTimeDialog = false },
         )
-        AlertDialog(
-            onDismissRequest = { showReminderTimeDialog = false },
-            title = { Text(text = stringResource(R.string.settings_reminder_time)) },
-            text = { TimePicker(state = timePickerState) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        appSettingsRepository.setReminderTime(
-                            timePickerState.hour,
-                            timePickerState.minute,
-                        )
-                        showReminderTimeDialog = false
-                    },
-                ) {
-                    Text(text = stringResource(R.string.action_ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showReminderTimeDialog = false }) {
-                    Text(text = stringResource(R.string.action_cancel))
-                }
-            },
+    }
+
+    if (showUntimedTimeDialog) {
+        ReminderTimeDialog(
+            title = stringResource(R.string.settings_untimed_reminders),
+            hour = settings.untimedReminderHour,
+            minute = settings.untimedReminderMinute,
+            onConfirm = { hour, minute -> appSettingsRepository.setUntimedReminderTime(hour, minute) },
+            onDismiss = { showUntimedTimeDialog = false },
         )
     }
 
@@ -1168,9 +1156,24 @@ fun SettingsScreen(
                         if (settings.enableTasksPluginSupport) {
                             SettingsDivider()
                             SettingsSwitchRow(
+                                icon = Icons.Filled.Today,
+                                title = stringResource(R.string.settings_untimed_reminders),
+                                subtitle = stringResource(
+                                    R.string.settings_untimed_reminders_subtitle,
+                                    timeLabel(settings.untimedReminderHour, settings.untimedReminderMinute),
+                                ),
+                                checked = settings.untimedRemindersEnabled && settings.timedRemindersEnabled,
+                                enabled = settings.timedRemindersEnabled,
+                                onCheckedChange = { appSettingsRepository.setUntimedRemindersEnabled(it) },
+                                onClick = { showUntimedTimeDialog = true },
+                            )
+
+                            SettingsDivider()
+
+                            SettingsSwitchRow(
                                 icon = Icons.Filled.Schedule,
                                 title = stringResource(R.string.settings_daily_overview),
-                                subtitle = stringResource(R.string.settings_daily_overview_subtitle, reminderTimeLabel),
+                                subtitle = stringResource(R.string.settings_daily_overview_subtitle, timeLabel(settings.reminderTimeHour, settings.reminderTimeMinute)),
                                 checked = settings.dailyOverviewEnabled,
                                 onCheckedChange = {
                                     appSettingsRepository.setDailyOverviewEnabled(it)
@@ -1452,6 +1455,32 @@ private fun SettingsGroup(
             Column(content = content)
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderTimeDialog(title: String, hour: Int, minute: Int, onConfirm: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTimePickerState(
+        initialHour = hour,
+        initialMinute = minute,
+        is24Hour = DateFormat.is24HourFormat(LocalContext.current),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = title) },
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(state.hour, state.minute)
+                    onDismiss()
+                },
+            ) { Text(text = stringResource(R.string.action_ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable

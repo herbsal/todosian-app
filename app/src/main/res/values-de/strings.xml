@@ -945,6 +945,10 @@
     <string name="settings_alerts_about">Informiere mich über</string>
     <string name="settings_timed_reminders">Erinnerungen</string>
     <string name="settings_timed_reminders_subtitle">Zur Uhrzeit an der Aufgabe ⏰</string>
+    <string name="settings_untimed_reminders">Aufgaben ohne Uhrzeit</string>
+    <string name="settings_untimed_reminders_subtitle">Am Tag, an dem sie anstehen, um %1$s. Tippen, um die Uhrzeit zu ändern.</string>
+    <string name="notification_task_reminder_today">Steht heute an</string>
+    <string name="notification_task_reminder_day">Stand am %1$s an</string>
     <string name="settings_daily_overview">Tägliche Übersicht</string>
     <string name="settings_daily_overview_subtitle">Bald fällige Aufgaben, gegen %1$s. Tippen, um die Uhrzeit zu ändern.</string>
     <string name="settings_alert_exceptions">Ausnahmen</string>
