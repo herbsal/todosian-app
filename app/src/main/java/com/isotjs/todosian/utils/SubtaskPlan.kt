@@ -65,10 +65,8 @@ data class SubtaskStep(
     }
 
     companion object {
-        private val blockIdRegex = Regex("""\s\^[A-Za-z0-9-]+\s*$""")
-
         fun of(id: Long, text: String, meta: MarkdownParser.TasksMeta, definitions: TagDefinitions, existing: Todo? = null): SubtaskStep {
-            val blockId = blockIdRegex.find(text)?.value?.trimEnd().orEmpty()
+            val blockId = TaskText.blockIdOf(text).trimEnd()
             val split = TagText.split(text.trimEnd().removeSuffix(blockId), 0, definitions)
             val step = SubtaskStep(id, split.words, split.tags, meta, existing, blockId)
             return if (existing == null) step else step.copy(textBefore = step.text)

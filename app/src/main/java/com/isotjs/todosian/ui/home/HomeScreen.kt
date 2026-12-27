@@ -811,6 +811,7 @@ fun HomeScreen(
                     tree = item.category.tree,
                     definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY,
                     settings = settings,
+                    appSettingsRepository = appSettingsRepository,
                     affected = { SubtaskPlan.affected(item.category.tree, item.todo, it) },
                     onDismiss = { editItem = null },
                     onSave = { edit ->

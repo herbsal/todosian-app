@@ -307,6 +307,7 @@ fun DailyFocusScreen(
                     tree = sheetTask?.tree,
                     definitions = sheetTagDefinitions,
                     settings = settings,
+                    appSettingsRepository = appSettingsRepository,
                 )
                 if (editedTask != null && editedTree != null && !editedTask.todo.isDone) {
                     SubtasksButton(

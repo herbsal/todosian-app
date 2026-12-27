@@ -23,10 +23,14 @@ import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generateContentRequest
 import com.google.mlkit.genai.prompt.generationConfig
 import com.google.mlkit.genai.prompt.modelConfig
+import com.isotjs.todosian.utils.PassOn
+import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TaskMarkers
 import com.isotjs.todosian.utils.ai.AiCleanupPrompt
 import com.isotjs.todosian.utils.ai.AiStepsPrompt
+import com.isotjs.todosian.utils.ai.AiTagsPrompt
 import com.isotjs.todosian.utils.ai.AiTextGuard
+import com.isotjs.todosian.utils.ai.AiTitlePrompt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,10 +106,17 @@ sealed interface AiCleanupResult {
     ) : AiCleanupResult
 }
 
-sealed interface AiStepsResult {
-    data class Suggested(val steps: List<String>) : AiStepsResult
+/** What the model came up with, or why there is nothing. */
+sealed interface AiAnswer<out T> {
+    data class Suggested<T>(val value: T) : AiAnswer<T>
 
-    data class Failed(val reason: AiFailure) : AiStepsResult
+    data class Failed(val reason: AiFailure) : AiAnswer<Nothing>
+}
+
+/** The answer's value; [onFailed] has to leave the caller. */
+inline fun <T> AiAnswer<T>.orFail(onFailed: (AiAnswer.Failed) -> Nothing): T = when (this) {
+    is AiAnswer.Suggested -> value
+    is AiAnswer.Failed -> onFailed(this)
 }
 
 enum class AiFailure { BUSY, DAILY_LIMIT, TIMEOUT, UNSAFE, NOT_READY, LEFT_APP, OTHER }
@@ -118,9 +129,9 @@ object AiCleanup {
     private const val TAG = "AiCleanup"
     private const val SIZES_PREFS = "ai_download_sizes"
     private const val TIMEOUT_MS = 8_000L
-    private const val STEPS_TIMEOUT_MS = 20_000L
+    private const val IDEAS_TIMEOUT_MS = 20_000L
     private const val CLEANUP_TOKENS = 96
-    private const val STEPS_TOKENS = 160
+    private const val IDEAS_TOKENS = 160
     private const val MAX_SHOWN_ANSWER = 200
     private const val BUSY_RETRY_MS = 1_000L
 
@@ -380,10 +391,10 @@ object AiCleanup {
     }
 
     /**
-     * The variant that can suggest steps, with its status. Only the Prompt API can: the rewriting
-     * adapter just rephrases what is there.
+     * The variant that can suggest something new, with its status. Only the Prompt API can: the
+     * rewriting adapter just rephrases what is there.
      */
-    fun stepsModel(models: Map<AiModel, AiModelInfo> = _models.value): Pair<AiModel, AiStatus> {
+    fun ideasModel(models: Map<AiModel, AiModelInfo> = _models.value): Pair<AiModel, AiStatus> {
         val candidates = (listOfNotNull(preferred) + AiModel.FULL + AiModel.FAST).filter { it != AiModel.REWRITE }.distinct()
         fun status(model: AiModel) = models[model]?.status ?: AiStatus.Unknown
         val model = candidates.firstOrNull { status(it) == AiStatus.Available }
@@ -394,26 +405,50 @@ object AiCleanup {
         return model to status(model)
     }
 
+    /** Asks for clearer words for the whole task [text]; null when it is clear already. */
+    suspend fun suggestTitle(text: String, markers: TaskMarkers): AiAnswer<String?> {
+        val masked = AiTitlePrompt.mask(text, markers)
+        return ask(AiTitlePrompt.build(masked)) { AiTitlePrompt.textOf(it, text, masked) }
+    }
+
     /** Asks for steps to split the task [title] into, other than the [existing] ones. */
-    suspend fun suggestSteps(title: String, existing: List<String>): AiStepsResult {
-        val (model, _) = stepsModel()
-        if (check(model) != AiStatus.Available) return AiStepsResult.Failed(AiFailure.NOT_READY)
+    suspend fun suggestSteps(title: String, existing: List<String>): AiAnswer<List<String>> =
+        ask(AiStepsPrompt.build(title, existing)) { AiStepsPrompt.stepsOf(it, title, existing) }
+
+    /** Asks for tags of [definitions] for each of the tasks [texts] (words and tags), in their order. */
+    suspend fun suggestTags(texts: List<String>, definitions: TagDefinitions): AiAnswer<List<List<PassOn>>> {
+        val result = mutableListOf<List<PassOn>>()
+        for (part in texts.chunked(AiTagsPrompt.MAX_TASKS)) {
+            val groups = AiTagsPrompt.groupsFor(part, definitions)
+            if (groups.isEmpty()) {
+                part.mapTo(result) { emptyList() }
+                continue
+            }
+            when (val answer = ask(AiTagsPrompt.build(part, groups, definitions)) { AiTagsPrompt.tagsOf(it, part, groups, definitions) }) {
+                is AiAnswer.Suggested -> result += answer.value
+                is AiAnswer.Failed -> return answer
+            }
+        }
+        return AiAnswer.Suggested(result)
+    }
+
+    private suspend fun <T> ask(prompt: String, read: (String) -> T): AiAnswer<T> {
+        val (model, _) = ideasModel()
+        if (check(model) != AiStatus.Available) return AiAnswer.Failed(AiFailure.NOT_READY)
         return mutex.withLock {
             try {
-                val answer = withTimeout(STEPS_TIMEOUT_MS) {
-                    generate(client(model), AiStepsPrompt.build(title, existing), retryWhenBusy = true, maxTokens = STEPS_TOKENS)
-                }
-                AiStepsResult.Suggested(AiStepsPrompt.stepsOf(answer, title, existing))
+                val answer = withTimeout(IDEAS_TIMEOUT_MS) { generate(client(model), prompt, retryWhenBusy = true, maxTokens = IDEAS_TOKENS) }
+                AiAnswer.Suggested(read(answer))
             } catch (e: TimeoutCancellationException) {
-                AiStepsResult.Failed(AiFailure.TIMEOUT)
+                AiAnswer.Failed(AiFailure.TIMEOUT)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: GenAiException) {
-                Log.w(TAG, "Suggesting steps failed: ${e.errorCode}", e)
-                AiStepsResult.Failed(failureOf(e))
+                Log.w(TAG, "Suggesting failed: ${e.errorCode}", e)
+                AiAnswer.Failed(failureOf(e))
             } catch (e: Exception) {
-                Log.w(TAG, "Suggesting steps failed", e)
-                AiStepsResult.Failed(AiFailure.OTHER)
+                Log.w(TAG, "Suggesting failed", e)
+                AiAnswer.Failed(AiFailure.OTHER)
             }
         }
     }

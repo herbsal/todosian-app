@@ -2,6 +2,7 @@ package com.isotjs.todosian.data.settings
 
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.TaskMarkers
+import com.isotjs.todosian.utils.ai.AiPlanPart
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -75,6 +76,8 @@ data class AppSettings(
     val decisionExcludedLists: Set<String> = emptySet(),
     /** Which tags of a task go to its subtasks, see [com.isotjs.todosian.utils.SubtaskPlan.decodeChoices]. */
     val subtaskTagChoices: Set<String> = emptySet(),
+    /** What the AI is asked for when a task is split. */
+    val aiPlanParts: Set<AiPlanPart> = AiPlanPart.entries.toSet(),
     /** Tab of the home screen shown when the app opens. */
     val startTab: StartTab = StartTab.LISTS,
     /** Home screen: open tasks per list, or the list tiles. */

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.isotjs.todosian.utils.DecisionTasks
+import com.isotjs.todosian.utils.ai.AiPlanPart
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -107,6 +108,7 @@ interface AppSettingsRepository {
     fun setDecisionExcludedLists(uris: Set<String>) {}
 
     fun setSubtaskTagChoices(choices: Set<String>) {}
+    fun setAiPlanParts(parts: Set<AiPlanPart>) {}
 
     fun setHomeCollapsed(uris: Set<String>) {}
 
@@ -336,6 +338,10 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putStringSet(KEY_SUBTASK_TAG_CHOICES, choices) }
     }
 
+    override fun setAiPlanParts(parts: Set<AiPlanPart>) {
+        prefs.edit { putStringSet(KEY_AI_PLAN_PARTS, parts.mapTo(HashSet()) { it.name }) }
+    }
+
     override fun setHomeCollapsed(uris: Set<String>) {
         prefs.edit { putStringSet(KEY_HOME_COLLAPSED, uris) }
     }
@@ -429,6 +435,8 @@ class SharedPrefsAppSettingsRepository(
             showDecisions = prefs.getBoolean(KEY_SHOW_DECISIONS, true),
             decisionOverdueDays = prefs.getInt(KEY_DECISION_OVERDUE_DAYS, DecisionTasks.DEFAULT_OVERDUE_DAYS),
             somedayMonths = prefs.getInt(KEY_SOMEDAY_MONTHS, DecisionTasks.DEFAULT_SOMEDAY_MONTHS),
+            aiPlanParts = prefs.getStringSet(KEY_AI_PLAN_PARTS, null)
+                ?.let { names -> AiPlanPart.entries.filterTo(LinkedHashSet()) { it.name in names } } ?: AiPlanPart.entries.toSet(),
             subtaskTagChoices = prefs.getStringSet(KEY_SUBTASK_TAG_CHOICES, emptySet()).orEmpty().toSet(),
             decisionExcludedLists = prefs.getStringSet(KEY_DECISION_EXCLUDED_LISTS, emptySet()).orEmpty().toSet(),
             homeCollapsed = prefs.getStringSet(KEY_HOME_COLLAPSED, emptySet()).orEmpty().toSet(),
@@ -501,6 +509,7 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_SHOW_DECISIONS = "show_decisions"
         private const val KEY_DECISION_OVERDUE_DAYS = "decision_overdue_days"
         private const val KEY_SOMEDAY_MONTHS = "someday_months"
+        private const val KEY_AI_PLAN_PARTS = "ai_plan_parts"
         private const val KEY_SUBTASK_TAG_CHOICES = "subtask_tag_choices"
         private const val KEY_DECISION_EXCLUDED_LISTS = "decision_excluded_lists"
         private const val KEY_HOME_COLLAPSED = "home_collapsed"

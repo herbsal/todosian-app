@@ -112,6 +112,7 @@ import com.isotjs.todosian.ui.components.fieldValueFor
 import com.isotjs.todosian.ui.components.clearFocusOnTap
 import com.isotjs.todosian.ui.components.KeyboardFirstBackHandler
 import com.isotjs.todosian.ui.components.AddTaskSheet
+import com.isotjs.todosian.ui.components.AiTagIdeas
 import com.isotjs.todosian.ui.components.OpenSubtaskPlan
 import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
 import com.isotjs.todosian.ui.components.SubtaskTagChangeDialog
@@ -401,6 +402,7 @@ fun CategoryScreen(
             val scrollState = rememberScrollState()
             var sheetField by remember(mode) { mutableStateOf(TextFieldValue()) }
             val aiCleanup = remember(mode) { AiCleanupState<String>() }
+            val aiTags = remember(mode) { AiTagIdeasState() }
             val aiShown = aiCleanupShown(settings)
             val todoTextBringIntoView = remember { BringIntoViewRequester() }
             val recurrenceBringIntoView = remember { BringIntoViewRequester() }
@@ -437,6 +439,7 @@ fun CategoryScreen(
                                     sheetText = cleaned
                                 },
                                 markers = settings.toTaskMarkers(),
+                                onAnswered = { aiTags.ask(sheetText, uiState.tagDefinitions) },
                             )
                         }
                     },
@@ -476,6 +479,10 @@ fun CategoryScreen(
                         sheetText = restored
                     },
                 )
+                AiTagIdeas(aiTags, sheetText, uiState.tagDefinitions) { tagged ->
+                    aiCleanup.taken(sheetText)
+                    sheetText = tagged
+                }
                 if (!uiState.tagDefinitions.isEmpty) {
                     Spacer(modifier = Modifier.height(8.dp))
                     TagQuickPicker(

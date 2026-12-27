@@ -657,8 +657,8 @@
     <string name="category_discard_draft_keep">Weiter bearbeiten</string>
 
     <!-- AI cleanup (Gemini Nano) -->
-    <string name="ai_cleanup_button">Mit KI aufräumen (Gemini Nano, auf dem Gerät)</string>
-    <string name="ai_cleanup_done">Mit KI aufgeräumt</string>
+    <string name="ai_cleanup_button">Mit KI aufräumen und Tags vorschlagen (Gemini Nano, auf dem Gerät)</string>
+    <string name="ai_cleanup_done">Mit KI geändert</string>
     <string name="ai_cleanup_undo">Rückgängig</string>
     <string name="ai_cleanup_undone">Originaltext ist zurück</string>
     <string name="ai_cleanup_redo">Wiederholen</string>
@@ -680,7 +680,7 @@
     <string name="ai_cleanup_unchanged">KI hat nichts zum Aufräumen gefunden</string>
     <string name="ai_cleanup_download_cancel">Nicht jetzt</string>
     <string name="ai_cleanup_hint_title">Mit KI aufräumen</string>
-    <string name="ai_cleanup_hint_message">Entfernt Füllwörter und Wiederholungen aus der Aufgabe, mit Gemini Nano. Läuft nur auf diesem Gerät, Texte verlassen das Handy nicht. Tags, Datum und Listen bleiben, wie sie sind. KI kann Fehler machen: Rückgängig geht immer.</string>
+    <string name="ai_cleanup_hint_message">Entfernt Füllwörter und Wiederholungen aus der Aufgabe, mit Gemini Nano. Mit dem Modell „Vollständig“ schlägt die KI auch passende Tags zum Antippen vor. Läuft nur auf diesem Gerät, Texte verlassen das Handy nicht. Tags, Datum und Listen bleiben, wie sie sind. KI kann Fehler machen: Rückgängig geht immer.</string>
     <string name="ai_cleanup_hint_confirm">Verstanden</string>
     <string name="settings_section_ai">KI (Gemini Nano)</string>
     <string name="settings_section_ai_summary">Aufgabentexte aufräumen und Schritte vorschlagen, auf dem Gerät</string>
@@ -1092,10 +1092,23 @@
         <item>- Rest entsorgen</item>
         <item>- Putzen</item>
     </string-array>
-    <string name="ai_steps_button">Schritte mit KI vorschlagen</string>
-    <string name="ai_steps_again">KI nochmal fragen</string>
-    <string name="ai_steps_source">KI-Idee, auf diesem Gerät erzeugt. Sie kann falsch sein.</string>
-    <string name="ai_steps_none">Der KI ist kein neuer Schritt eingefallen</string>
-    <string name="ai_steps_failed">Die KI konnte keine Schritte vorschlagen</string>
-    <string name="ai_steps_not_ready_downloadable">Für neue Schritte braucht die App das Gemini-Nano-Modell „Vollständig“, das noch nicht auf diesem Gerät ist. „Kürzen“ kann nur umformulieren. Laden kannst du es in den KI-Einstellungen.</string>
+    <string name="ai_ideas_not_ready_downloadable">Für Vorschläge braucht die App das Gemini-Nano-Modell „Vollständig“, das noch nicht auf diesem Gerät ist. „Kürzen“ kann nur umformulieren. Laden kannst du es in den KI-Einstellungen.</string>
+    <string name="ai_plan_title">KI soll</string>
+    <string name="ai_plan_part_title">Aufgabe klarer formulieren</string>
+    <string name="ai_plan_part_steps">Schritte ergänzen</string>
+    <string name="ai_plan_part_tags">Tags setzen</string>
+    <string name="ai_plan_button">Vorschlag machen</string>
+    <string name="ai_plan_again">KI nochmal fragen</string>
+    <string name="ai_plan_none">Der KI ist nichts Neues eingefallen</string>
+    <string name="ai_plan_failed">Die KI konnte nichts vorschlagen</string>
+    <string name="ai_plan_source">KI-Ideen, auf diesem Gerät erzeugt. Sie können falsch sein. Zum Übernehmen antippen.</string>
+    <string name="ai_ideas_take_all">Alle übernehmen</string>
+    <string name="ai_plan_for_title">Aufgabe klarer formuliert</string>
+    <string name="ai_plan_for_parent">Tags für die Aufgabe</string>
+    <string name="ai_plan_for_steps">Neue Schritte</string>
+    <string name="ai_plan_for_step">Tags für „%1$s“</string>
+    <string name="ai_plan_taken">KI-Idee übernommen</string>
+    <string name="ai_plan_undone">KI-Idee zurückgenommen</string>
+    <string name="ai_tags_source">KI-Idee, zum Übernehmen antippen</string>
+    <string name="ai_tags_failed">Die KI konnte keine Tags vorschlagen</string>
 </resources>

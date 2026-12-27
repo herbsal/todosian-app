@@ -22,7 +22,12 @@ import com.isotjs.todosian.utils.SubtaskWords
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
+import com.isotjs.todosian.utils.TagText
+import com.isotjs.todosian.utils.TaskText
 import com.isotjs.todosian.utils.TaskTree
+import com.isotjs.todosian.utils.ai.AiPlan
+import com.isotjs.todosian.utils.ai.AiTagsPrompt
+import com.isotjs.todosian.utils.ai.AiTextHistory
 import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
 import java.time.LocalDate
@@ -57,8 +62,12 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     /** What steps can be suggested from; empty until it is read. */
     var sources by mutableStateOf(SubtaskSources())
 
-    /** Steps the AI suggested for the task as it was called then; null until it was asked. */
-    var aiSteps by mutableStateOf<Pair<String, List<String>>?>(null)
+    /** What the AI suggested, also what was taken since; null until it was asked. */
+    var aiPlan by mutableStateOf<AiPlan?>(null)
+
+    /** What the task and its steps were before each AI suggestion taken, for "Undo". */
+    var aiHistory by mutableStateOf(AiTextHistory<Snapshot>())
+        private set
 
     /** The words in the "next step" field. */
     var newWords by mutableStateOf("")
@@ -74,7 +83,7 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     private var addedAs = emptyMap<Long, String>()
     private var nextId = 0L
 
-    val parentTitle: String get() = TagDisplay.split(parentText, definitions, TagDisplaySettings()).title
+    val parentTitle: String get() = titleOf(parentText)
 
     val isChanged: Boolean
         get() = parentEdited || newWords.isNotBlank() || removed.isNotEmpty() || steps.any { it.existing == null || it.isChanged }
@@ -135,7 +144,7 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     }
 
     fun applyDefinitions(definitions: TagDefinitions) {
-        if (definitions != this.definitions) setParent(parentText, parentItems.firstNotNullOfOrNull { it.due }, definitions)
+        if (definitions != this.definitions) setParent(parentText, dueHandedOn(), definitions)
     }
 
     fun isOn(item: PassOn): Boolean = chosenHere[item.key] ?: SubtaskPlan.isOnAtFirst(item, choices)
@@ -167,26 +176,75 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     /** Steps to offer now; those already there are left out. */
     fun suggestions(): List<SubtaskSuggestion> = SubtaskSuggestions.find(parentTitle, sources, taken() + removed.map { it.text })
 
-    /** The AI's steps not taken yet; null when it was not asked about this task. */
-    fun openAiSteps(): List<String>? {
-        val (title, suggested) = aiSteps ?: return null
-        if (title != parentTitle) return null
+    /** The AI's suggestions that still fit; null when it was not asked about this task. */
+    fun openAiPlan(): AiPlan? {
+        val plan = aiPlan ?: return null
+        val asked = titleOf(plan.askedText)
+        if (parentTitle != asked && parentTitle != plan.clearerText?.let(::titleOf)) return null
         val taken = taken()
-        return suggested.filter { step -> taken.none { it.equals(step, ignoreCase = true) } }
+        val steps = steps.associateBy { it.id }
+        return plan.copy(
+            clearerText = plan.clearerText?.takeIf { parentTitle == asked && TaskText.keepsTags(plan.askedText, parentText) },
+            steps = plan.steps.filter { step -> taken.none { it.equals(step.words, ignoreCase = true) } },
+            parentTags = plan.parentTags.filter { AiTagsPrompt.fits(parentText, it, definitions) },
+            stepTags = plan.stepTags.mapNotNull { (id, tags) ->
+                val step = steps[id] ?: return@mapNotNull null
+                tags.filter { AiTagsPrompt.fits(step.text, it, definitions) }.takeIf { it.isNotEmpty() }?.let { id to it }
+            }.toMap(),
+        )
     }
+
+    /** Takes these suggestions of the AI: one that was tapped or all of them. */
+    fun takeFromAi(plan: AiPlan) {
+        aiHistory = aiHistory.cleaned(snapshot())
+        // First, so that a step's own tags win over those the task hands on from here.
+        plan.steps.forEach { idea -> addStep(idea.words, idea.tags.map { it.tag }) }
+        steps = steps.map { step -> plan.stepTags[step.id].orEmpty().fold(step) { acc, item -> SubtaskPlan.give(acc, item, emptyList()) } }
+        val text = plan.clearerText?.let { TaskText.withTagsSince(it, plan.askedText, parentText) } ?: parentText
+        val tagged = plan.parentTags.fold(text, TaskText::withTag)
+        if (tagged == parentText) return
+        parentEdited = true
+        setParent(tagged, dueHandedOn(), definitions)
+    }
+
+    fun undoAi() = restore(aiHistory.undo(snapshot()))
+
+    fun redoAi() = restore(aiHistory.redo(snapshot()))
+
+    private fun restore(step: Pair<Snapshot, AiTextHistory<Snapshot>>?) {
+        val (earlier, history) = step ?: return
+        aiHistory = history
+        parentText = earlier.parentText
+        parentItems = SubtaskPlan.passable(earlier.parentText, dueHandedOn(), definitions)
+        steps = if (earlier.definitions == definitions) earlier.steps else earlier.steps.map { it.splitBy(definitions) }
+        removed = earlier.removed
+    }
+
+    private fun snapshot() = Snapshot(parentText, steps, removed, definitions)
+
+    private fun dueHandedOn(): String? = parentItems.firstNotNullOfOrNull { it.due }
+
+    private fun titleOf(text: String): String = TagDisplay.split(text, definitions, TagDisplaySettings()).title
+
+    /** The task and its steps at one moment. */
+    data class Snapshot(
+        val parentText: String,
+        val steps: List<SubtaskStep>,
+        val removed: List<Todo>,
+        val definitions: TagDefinitions,
+    )
 
     /** The steps as they read now and as they were added: tags and dates recognized in them leave their words. */
     private fun taken(): List<String> = steps.flatMap { listOfNotNull(it.words, addedAs[it.id]) }
 
-    fun addSteps(texts: List<String>) {
+    fun addSteps(texts: List<String>) = texts.forEach { addStep(it) }
+
+    private fun addStep(text: String, tags: List<String> = emptyList()) {
         val created = if (settings.enableTasksPluginSupport) LocalDate.now().toString() else null
-        val on = parentItems.filter(::isOn)
-        steps = steps + texts.map { text ->
-            val id = nextId++
-            addedAs = addedAs + (id to text)
-            val written = SubtaskStep.of(id, text, MarkdownParser.TasksMeta(createdDate = created), definitions)
-            on.fold(recognized(written)) { acc, item -> SubtaskPlan.give(acc, item, parentItems) }
-        }
+        val id = nextId++
+        addedAs = addedAs + (id to text)
+        val written = SubtaskStep.of(id, TagText.join(text, tags), MarkdownParser.TasksMeta(createdDate = created), definitions)
+        steps = steps + parentItems.filter(::isOn).fold(recognized(written)) { acc, item -> SubtaskPlan.give(acc, item, parentItems) }
     }
 
     fun update(id: Long, change: (SubtaskStep) -> SubtaskStep) {

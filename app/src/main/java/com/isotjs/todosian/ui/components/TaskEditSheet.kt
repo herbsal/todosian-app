@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettings
+import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.RelatedMoves
@@ -64,6 +67,7 @@ internal fun TaskEditSheet(
     tree: TaskTree?,
     definitions: TagDefinitions,
     settings: AppSettings,
+    appSettingsRepository: AppSettingsRepository,
     /** The open subtasks a change of tags is about. */
     affected: (ParentTagChange) -> List<Todo>,
     onDismiss: () -> Unit,
@@ -118,6 +122,7 @@ internal fun TaskEditSheet(
                 tree = tree,
                 definitions = definitions,
                 settings = settings,
+                appSettingsRepository = appSettingsRepository,
             )
             Spacer(modifier = Modifier.height(16.dp))
             Row(
@@ -152,21 +157,56 @@ internal fun TaskEditFields(
     tree: TaskTree?,
     definitions: TagDefinitions,
     settings: AppSettings,
+    appSettingsRepository: AppSettingsRepository,
 ) {
     val scope = rememberCoroutineScope()
     val textIntoView = remember { BringIntoViewRequester() }
     val metaIntoView = remember { BringIntoViewRequester() }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { onTextChange(TaskTextField.oneLine(it)) },
-        maxLines = TaskTextField.MAX_LINES,
-        keyboardOptions = TaskTextField.keyboardOptions,
-        label = { Text(text = stringResource(R.string.category_edit_todo_hint)) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .bringIntoViewRequester(textIntoView)
-            .onFocusEvent { if (it.isFocused) scope.launch { textIntoView.bringIntoView() } },
-    )
+    // The AI answers later: by then the text may be another one.
+    val currentText by rememberUpdatedState(text)
+    val changeText by rememberUpdatedState(onTextChange)
+    val aiCleanup = rememberAiCleanupState<String>()
+    val aiTags = remember { AiTagIdeasState() }
+    val aiShown = aiCleanupShown(settings)
+    FieldWithEdgeButtons(
+        buttons = {
+            if (aiShown) {
+                AiCleanupButton(
+                    state = aiCleanup,
+                    settings = settings,
+                    appSettingsRepository = appSettingsRepository,
+                    currentText = { currentText },
+                    snapshot = { currentText },
+                    onCleaned = { changeText(it) },
+                    markers = settings.toTaskMarkers(),
+                    onAnswered = { cleaned -> aiTags.ask(cleaned ?: currentText, definitions) },
+                )
+            }
+        },
+    ) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { onTextChange(TaskTextField.oneLine(it)) },
+            maxLines = TaskTextField.MAX_LINES,
+            keyboardOptions = TaskTextField.keyboardOptions,
+            label = { Text(text = stringResource(R.string.category_edit_todo_hint)) },
+            trailingIcon = if (aiShown) {
+                { EdgeFieldTrailingSpace() }
+            } else {
+                null
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (aiShown) Modifier.heightIn(min = EdgeFieldMinHeight) else Modifier)
+                .bringIntoViewRequester(textIntoView)
+                .onFocusEvent { if (it.isFocused) scope.launch { textIntoView.bringIntoView() } },
+        )
+    }
+    AiCleanupNotice(state = aiCleanup, currentText = text, snapshot = text, onRestore = onTextChange)
+    AiTagIdeas(aiTags, text, definitions) { tagged ->
+        aiCleanup.taken(text)
+        onTextChange(tagged)
+    }
     if (!definitions.isEmpty) {
         Spacer(modifier = Modifier.height(8.dp))
         TagQuickPicker(definitions = definitions, text = text, onTextChange = onTextChange)

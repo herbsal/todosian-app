@@ -134,10 +134,10 @@ object AiTextGuard {
     /**
      * The model's [answer] with the protected parts put back, or why it can't be trusted:
      * a placeholder missing, doubled or new, a line break inside, nothing but placeholders left,
-     * or clearly longer than the text it got. Placeholders at the end of the text and the
+     * or longer than the text it got by more than [moreLetters]. Placeholders at the end of the text and the
      * [omitted] ones go back to the end, in their order, wherever the model put them.
      */
-    fun check(answer: String, masked: Masked, omitted: Set<Int> = emptySet()): Restored {
+    fun check(answer: String, masked: Masked, omitted: Set<Int> = emptySet(), moreLetters: Int = LENGTH_SLACK): Restored {
         var cleaned = answer.trim()
         while (cleaned.length >= 2 && cleaned.first() in quotes && cleaned.last() in quotes) {
             cleaned = cleaned.substring(1, cleaned.length - 1).trim()
@@ -147,7 +147,7 @@ object AiTextGuard {
         val seen = masked.textWithout(omitted)
         // A task is no sentence: a full stop the model added goes.
         if (cleaned.endsWith('.') && !cleaned.endsWith("..") && !seen.endsWith('.')) cleaned = cleaned.dropLast(1).trimEnd()
-        if (cleaned.length > seen.length + LENGTH_SLACK) return Restored.Rejected(Rejection.TOO_LONG)
+        if (cleaned.length > seen.length + moreLetters) return Restored.Rejected(Rejection.TOO_LONG)
 
         val found = placeholder.findAll(cleaned).map { it.groupValues[1].toIntOrNull() ?: -1 }.toList()
         val expected = masked.tokens.indices.filter { it !in omitted }.map { it + 1 }
