@@ -28,6 +28,7 @@ import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.utils.TagText
+import com.isotjs.todosian.utils.TaskTree
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +60,8 @@ object TaskReminderScheduler {
     const val EXTRA_DAY_ONLY = "day_only"
     const val EXTRA_DISPLAY_TEXT = "display_text"
     const val EXTRA_TASK_ID = "task_id"
+    const val EXTRA_PARENT_TEXT = "parent_text"
+    const val EXTRA_STEPS = "steps"
 
     private const val TAG = "TaskReminderScheduler"
     private const val STATE_PREFS = "task_reminder_state"
@@ -175,7 +178,8 @@ object TaskReminderScheduler {
                 // Notes come from the note index; only changed ones were read.
                 val readLines = synced.takeIf { it.isKnown }?.lines
                 val lines = readLines.orEmpty()
-                val allOpen = MarkdownParser.parse(lines, markers).filter { !it.isDone }
+                val tree = TaskTree(MarkdownParser.parse(lines, markers))
+                val allOpen = tree.todos.filter { !it.isDone }
                 watched += SeenNote(
                     key = fileKey,
                     open = readLines?.let { allOpen.map { todo -> SeenTask(todo.text, lines.getOrElse(todo.lineIndex) { todo.text }) } },
@@ -210,7 +214,11 @@ object TaskReminderScheduler {
                 } else {
                     emptyList()
                 }
-                (direct + fromProfile + onTheDay).map { it.copy(displayText = display(it.text)) }
+                val shown = (direct + fromProfile + onTheDay).map { candidate ->
+                    val parent = tree.at(candidate.lineIndex)?.let(tree::parentOf)
+                    candidate.copy(displayText = display(candidate.text), parentText = parent?.let { display(it.text) })
+                }
+                DayReminderPlanner.merge(shown) { line -> tree.at(line)?.let(tree::ancestorsOf).orEmpty().map { it.lineIndex } }
             }
             // Every note is looked at, also a quiet one, so allowing it later tells nothing old.
             runCatching {
@@ -273,10 +281,12 @@ object TaskReminderScheduler {
             fromProfile = fromProfile,
         )
 
-    /** Whether [todo], a task without a time, was already announced on its own for its day. */
-    internal fun wasRemindedOnItsDay(context: Context, fileKey: String, todo: Todo, settings: AppSettings): Boolean {
+    /** Whether [todo], a task without a time, was already announced for its day, alone or with a task above it in [tree]. */
+    internal fun wasRemindedOnItsDay(context: Context, fileKey: String, todo: Todo, tree: TaskTree, settings: AppSettings): Boolean {
         val candidate = dayCandidate(fileKey, todo, settings, emptyList()) ?: return false
-        return TaskReminderPlanner.keyOf(candidate) in readNotified(statePrefs(context))
+        val notified = readNotified(statePrefs(context))
+        return (listOf(candidate) + tree.ancestorsOf(todo).mapNotNull { dayCandidate(fileKey, it, settings, emptyList()) })
+            .any { it.reminder == candidate.reminder && TaskReminderPlanner.keyOf(it) in notified }
     }
 
     private fun carryOverAlertRules(vaultSettings: VaultSettings, folders: List<Uri>, renames: Map<String, String>) {
@@ -367,6 +377,8 @@ object TaskReminderScheduler {
             putExtra(EXTRA_DAY_ONLY, candidate.dayOnly)
             putExtra(EXTRA_DISPLAY_TEXT, candidate.displayText)
             putExtra(EXTRA_TASK_ID, candidate.taskId)
+            putExtra(EXTRA_PARENT_TEXT, candidate.parentText)
+            putExtra(EXTRA_STEPS, candidate.steps.toTypedArray())
         }
         return PendingIntent.getBroadcast(
             context,

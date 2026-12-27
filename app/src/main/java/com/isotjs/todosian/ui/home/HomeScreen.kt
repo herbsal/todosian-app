@@ -112,6 +112,7 @@ import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.ui.preview.NotePreviewRequest
 import com.isotjs.todosian.ui.preview.NotePreviewSheet
 import com.isotjs.todosian.utils.ObsidianLinks
+import com.isotjs.todosian.utils.SubtaskPlan
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.Badge
@@ -130,6 +131,8 @@ import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.CategorySort
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.ui.components.ChangelogBottomSheet
+import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
+import com.isotjs.todosian.ui.components.SubtaskPlanState
 import com.isotjs.todosian.ui.components.TodosianDimens
 import com.isotjs.todosian.ui.components.TodosianEmptyState
 import com.isotjs.todosian.ui.components.TodosianLoadingIndicator
@@ -148,8 +151,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.annotation.StringRes
+import com.isotjs.todosian.utils.DecisionTasks
+import com.isotjs.todosian.utils.toMeta
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -249,6 +253,8 @@ fun HomeScreen(
     val selectedVault by vaultSettings.selected.collectAsState()
     val shownVault = selectedVault?.takeIf { selected -> vaults.any { it.uri == selected } }
     // Another vault has other tasks: a new round.
+    /** The task of the "Decide" tab that is being split into subtasks. */
+    var splitItem by remember { mutableStateOf<Pair<DecisionItem, SubtaskPlanState>?>(null) }
     var decisionRound by rememberSaveable(shownVault?.toString()) { mutableStateOf(DecisionRound()) }
     // The chips show the views of the shown vault; with all vaults, views of the same name are one chip.
     val shownViews = remember(savedViews, shownVault) { SavedViews.forVault(savedViews, shownVault?.toString()) }
@@ -756,6 +762,39 @@ fun HomeScreen(
             return@Column
         }
         if (shownTab == HomeTab.DECIDE && !uiState.isLoading) {
+            splitItem?.let { (item, plan) ->
+                val definitions = tagDefinitionsByList[item.category.uri]
+                LaunchedEffect(definitions) { definitions?.let(plan::applyDefinitions) }
+                SubtaskOverviewDialog(
+                    state = plan,
+                    settings = settings,
+                    appSettingsRepository = appSettingsRepository,
+                    askFirstDay = true,
+                    focusNewStep = true,
+                    onDismiss = { splitItem = null },
+                    onDone = { firstDay ->
+                        splitItem = null
+                        if (plan.isChanged || firstDay != null) {
+                            val edit = plan.edit(firstDay)
+                            val planned = SubtaskPlan.hasPlannedStep(edit.steps)
+                            // Without a day the task still waits, so it comes again in the next round.
+                            decisionRound = if (planned) {
+                                decisionRound.copy(decided = decisionRound.decided + 1)
+                            } else {
+                                decisionRound.copy(skipped = decisionRound.skipped + item.key)
+                            }
+                            // Under way now: no longer "someday", nor waiting for the day it was to come back.
+                            val awake = if (!planned || !DecisionTasks.isSomeday(item.todo)) edit else {
+                                edit.copy(
+                                    parentText = DecisionTasks.withoutSomeday(item.todo.text),
+                                    parentMeta = item.todo.toMeta().copy(scheduledDate = null),
+                                )
+                            }
+                            viewModel.split(item.category.uri, item.todo, awake)
+                        }
+                    },
+                )
+            }
             DecisionTab(
                 items = tasksToDecide,
                 round = decisionRound,
@@ -764,6 +803,10 @@ fun HomeScreen(
                 tagDefinitionsOf = { tagDefinitionsByList[it.uri] },
                 tagDisplay = tagDisplay,
                 onDecide = { item, decision -> viewModel.decide(item.category.uri, item.todo, decision) },
+                onSplit = { item ->
+                    val definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY
+                    splitItem = item to SubtaskPlanState(settings).apply { load(item.todo, item.category.tree, definitions) }
+                },
                 onOpenList = { onOpenCategory(it.uri) },
                 onShowNote = { preview = NotePreviewRequest(it.category.uri, it.todo) },
                 modifier = Modifier

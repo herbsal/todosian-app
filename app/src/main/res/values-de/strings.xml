@@ -53,7 +53,6 @@
     <string name="category_completed">Erledigt</string>
     <string name="category_add_todo_title">Aufgabe hinzufügen</string>
     <string name="category_add_todo_hint">Was ist zu tun?</string>
-    <string name="category_add_subtask_title">Unteraufgabe hinzufügen</string>
     <string name="category_add_subtask_hint">Text der Unteraufgabe</string>
     <string name="category_edit_todo_title">Aufgabe bearbeiten</string>
     <string name="category_edit_todo_hint">Text der Aufgabe</string>
@@ -234,8 +233,8 @@
     <string name="settings_marker_example_done">z. B. erledigt: 2026-05-20</string>
     <string name="settings_marker_example_recurrence">z. B. wiederholen: every week</string>
 
-    <string name="settings_enable_subtasks">Unteraufgaben aktivieren</string>
-    <string name="settings_enable_subtasks_subtitle">Unteraufgaben zu Aufgaben hinzufügen können.</string>
+    <string name="settings_enable_subtasks">Knopf für Unteraufgaben</string>
+    <string name="settings_enable_subtasks_subtitle">In den Listen bei jeder Aufgabe einen Knopf für neue Unteraufgaben zeigen.</string>
     <string name="settings_notification_permission_denied">Benachrichtigungen sind ausgeschaltet, deshalb können keine Erinnerungen erscheinen.</string>
 
     <string name="settings_reminder_time">Uhrzeit der Fälligkeits-Erinnerung</string>
@@ -457,9 +456,6 @@
     <string name="category_recognized_reminder">📅 %1$s ⏰ %2$s</string>
     <string name="category_recognized_due">📅 %1$s</string>
     <string name="category_recognized_ignore">Datum als Text behalten</string>
-    <string name="category_first_step_add">+ Erster Schritt</string>
-    <string name="category_first_step">Erster Schritt (optional)</string>
-    <string name="category_first_step_hint">z. B. heute 18 Uhr Unterlagen raussuchen</string>
     <string name="settings_new_task_alerts">Neue Aufgaben</string>
     <string name="settings_new_task_alerts_subtitle">Wenn sie von außen dazukommen, z. B. über Syncthing</string>
     <string name="notification_new_task_channel_name">Neue Aufgaben</string>
@@ -986,5 +982,61 @@
     <plurals name="alert_exceptions_count">
         <item quantity="one">%d Ausnahme</item>
         <item quantity="other">%d Ausnahmen</item>
+    </plurals>
+
+    <!-- Aufgabe in Unteraufgaben aufteilen -->
+    <string name="subtask_plan_title">Aufteilen</string>
+    <string name="subtask_plan_done">Fertig</string>
+    <string name="subtask_plan_overview">Übersicht</string>
+    <string name="subtask_plan_open">+ Unteraufgaben</string>
+    <string name="subtask_plan_pass_on">An alle Schritte weitergeben:</string>
+    <string name="subtask_plan_steps">Schritte</string>
+    <string name="subtask_plan_next_step">Nächster Schritt</string>
+    <string name="subtask_plan_add_step">Schritt hinzufügen</string>
+    <string name="subtask_plan_open_step">Schritt bearbeiten</string>
+    <string name="subtask_plan_first_day">Wann den ersten Schritt?</string>
+    <string name="subtask_plan_no_day">Ohne</string>
+    <string name="subtask_plan_no_day_hint">Hat kein Schritt einen Tag, fragt die App später wieder nach dieser Aufgabe.</string>
+    <string name="subtask_plan_from_above">Von oben übernommen</string>
+    <string name="subtask_plan_own">Nur dieser Schritt</string>
+    <string name="subtask_plan_for_all">Für alle Schritte übernehmen</string>
+    <string name="subtask_plan_remove_step">Schritt löschen</string>
+    <string name="subtask_plan_remove_title">Schritt löschen?</string>
+    <string name="subtask_plan_remove_text">„%1$s“ wird aus der Notiz entfernt, sobald du auf „Fertig“ tippst.</string>
+    <string name="subtask_plan_discard_message">Deine Änderungen an den Schritten gehen verloren.</string>
+    <string name="subtask_plan_more">und %1$d weitere</string>
+    <string name="subtask_change_title">Auch bei den Schritten ändern?</string>
+    <string name="subtask_change_replaced">%1$s: %2$s → %3$s</string>
+    <string name="subtask_change_added">%1$s: %2$s ist neu.</string>
+    <string name="subtask_change_removed">%1$s: %2$s wurde entfernt.</string>
+    <string name="subtask_change_only_task">Nur Hauptaufgabe</string>
+    <string name="decision_split">Zu groß? Aufteilen</string>
+    <plurals name="subtask_plan_open_count">
+        <item quantity="one">%1$d Unteraufgabe</item>
+        <item quantity="other">%1$d Unteraufgaben</item>
+    </plurals>
+    <plurals name="subtask_plan_split_words">
+        <item quantity="one">In %1$d Unteraufgabe aufteilen</item>
+        <item quantity="other">In %1$d Unteraufgaben aufteilen</item>
+    </plurals>
+    <plurals name="subtask_plan_missing">
+        <item quantity="one">%1$s · fehlt bei %2$d Schritt</item>
+        <item quantity="other">%1$s · fehlt bei %2$d Schritten</item>
+    </plurals>
+    <plurals name="subtask_plan_finished">
+        <item quantity="one">%1$d Schritt ist schon erledigt</item>
+        <item quantity="other">%1$d Schritte sind schon erledigt</item>
+    </plurals>
+    <plurals name="subtask_plan_remove_text_with_subtasks">
+        <item quantity="one">„%1$s“ und %2$d Unteraufgabe davon werden aus der Notiz entfernt, sobald du auf „Fertig“ tippst.</item>
+        <item quantity="other">„%1$s“ und %2$d Unteraufgaben davon werden aus der Notiz entfernt, sobald du auf „Fertig“ tippst.</item>
+    </plurals>
+    <plurals name="subtask_change_affected">
+        <item quantity="one">Betrifft %1$d Schritt:</item>
+        <item quantity="other">Betrifft %1$d Schritte:</item>
+    </plurals>
+    <plurals name="subtask_change_all">
+        <item quantity="one">Beim Schritt auch ändern</item>
+        <item quantity="other">Bei allen %1$d ändern</item>
     </plurals>
 </resources>

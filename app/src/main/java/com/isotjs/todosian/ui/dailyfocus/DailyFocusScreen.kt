@@ -5,7 +5,6 @@ import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.ui.components.DateCheckHints
 import com.isotjs.todosian.utils.TagDisplaySettings
-import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +76,10 @@ import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.DailyFocusRange
 import com.isotjs.todosian.ui.components.FilterEmptyText
+import com.isotjs.todosian.ui.components.OpenSubtaskPlan
+import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
+import com.isotjs.todosian.ui.components.SubtaskTagChangeDialog
+import com.isotjs.todosian.ui.components.SubtasksButton
 import com.isotjs.todosian.ui.components.TaskFilterBar
 import com.isotjs.todosian.ui.components.rememberFilterBar
 import com.isotjs.todosian.ui.components.rememberSavedViews
@@ -97,6 +100,9 @@ import com.isotjs.todosian.ui.preview.NotePreviewRequest
 import com.isotjs.todosian.ui.preview.NotePreviewSheet
 import com.isotjs.todosian.ui.preview.ShowInNoteButton
 import com.isotjs.todosian.utils.MarkdownParser
+import com.isotjs.todosian.utils.ParentTagChange
+import com.isotjs.todosian.utils.SubtaskPlan
+import com.isotjs.todosian.utils.TagDisplay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets
@@ -216,6 +222,59 @@ fun DailyFocusScreen(
         sheetMoves = RelatedMoves()
     }
 
+    var subtaskPlan by remember { mutableStateOf<OpenSubtaskPlan?>(null) }
+    var askTagChange by remember { mutableStateOf<ParentTagChange?>(null) }
+
+    fun closeSheet() {
+        scope.launch {
+            todoSheetState.hide()
+            dismissSheet()
+        }
+    }
+
+    fun saveEdit(task: DailyFocusTask, tagChange: ParentTagChange?) {
+        viewModel.editTodo(
+            task = task,
+            newText = sheetText,
+            meta = if (settings.enableTasksPluginSupport) sheetMeta else null,
+            moves = sheetMoves,
+            tagChange = tagChange,
+        )
+        closeSheet()
+    }
+
+    val editedTask = sheetTask
+    val editedTree = editedTask?.tree
+    if (editedTask != null) {
+        subtaskPlan?.let { plan ->
+            LaunchedEffect(sheetTagDefinitions) { plan.state.applyDefinitions(sheetTagDefinitions) }
+            SubtaskOverviewDialog(
+                state = plan.state,
+                settings = settings,
+                appSettingsRepository = appSettingsRepository,
+                onDismiss = { subtaskPlan = null },
+                onDone = {
+                    viewModel.editSubtasks(editedTask, plan.edit(settings.enableTasksPluginSupport))
+                    subtaskPlan = null
+                    closeSheet()
+                },
+            )
+        }
+        val change = askTagChange
+        if (change != null && editedTree != null) {
+            SubtaskTagChangeDialog(
+                title = TagDisplay.split(sheetText, sheetTagDefinitions, TagDisplaySettings()).title,
+                change = change,
+                affected = SubtaskPlan.affected(editedTree, editedTask.todo, change),
+                onAnswer = { follow ->
+                    askTagChange = null
+                    saveEdit(editedTask, change.takeIf { follow })
+                },
+                onDismiss = { askTagChange = null },
+            )
+        }
+    }
+
     if (sheetMode != null) {
         ModalBottomSheet(
             onDismissRequest = { dismissSheet() },
@@ -294,6 +353,17 @@ fun DailyFocusScreen(
                         onMovesChange = { sheetMoves = it },
                     )
                 }
+                if (editedTask != null && editedTree != null && !editedTask.todo.isDone) {
+                    SubtasksButton(
+                        count = editedTree.openSubtasksOf(editedTask.todo).size,
+                        enabled = sheetText.isNotBlank(),
+                        onClick = {
+                            subtaskPlan = OpenSubtaskPlan.forDraft(
+                                settings, editedTask.todo, editedTree, sheetTagDefinitions, viewModel.linesOf(editedTask), sheetText, sheetMeta, sheetMoves,
+                            )
+                        },
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
@@ -301,29 +371,26 @@ fun DailyFocusScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     TextButton(
-                        onClick = {
-                            scope.launch {
-                                todoSheetState.hide()
-                                dismissSheet()
-                            }
-                        },
+                        onClick = { closeSheet() },
                     ) {
                         Text(text = stringResource(R.string.action_cancel))
                     }
                     TextButton(
                         onClick = {
                             val task = sheetTask
-                            if (task != null) {
-                                viewModel.editTodo(
-                                    task = task,
-                                    newText = sheetText,
-                                    meta = if (settings.enableTasksPluginSupport) sheetMeta else null,
-                                    moves = sheetMoves,
-                                )
+                            // Its subtasks may be meant to follow, e.g. to another person.
+                            val change = if (task == null || editedTree == null) null else {
+                                SubtaskPlan.tagChange(
+                                    task.todo.text,
+                                    sheetText,
+                                    sheetTagDefinitions,
+                                    SubtaskPlan.decodeChoices(settings.subtaskTagChoices),
+                                )?.takeIf { SubtaskPlan.affected(editedTree, task.todo, it).isNotEmpty() }
                             }
-                            scope.launch {
-                                todoSheetState.hide()
-                                dismissSheet()
+                            when {
+                                change != null -> askTagChange = change
+                                task != null -> saveEdit(task, null)
+                                else -> closeSheet()
                             }
                         },
                         enabled = sheetText.trim().isNotEmpty(),

@@ -63,6 +63,10 @@ object TagDisplay {
         }
     }
 
+    /** A tag of a task as a chip shows it, e.g. "⏱ 5 Min"; without [group] and [term] just the [tag]. */
+    fun labelOf(tag: String, group: TagGroup?, term: TagTerm?): String =
+        if (group != null && term != null) "${iconFor(group)} ${term.label}" else "$OTHER_ICON ${tag.removePrefix("#")}"
+
     /**
      * One line for places without badges, such as notifications: the title as in the app, then
      * the badges as plain text, e.g. "Altglas wegbringen · ⏱ 5 Min · 🔋 Niedrig".

@@ -150,7 +150,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val body = when {
+        val day = when {
             !target.dayOnly -> appContext.getString(
                 R.string.notification_task_reminder_body,
                 target.reminder.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)),
@@ -162,10 +162,16 @@ class TaskReminderReceiver : BroadcastReceiver() {
             )
         }
 
+        val body = target.parentText?.takeIf { it.isNotBlank() }?.let { "↳ $it · $day" } ?: day
+        // Collapsed there is one line for the steps, opened each has its own.
+        val shortBody = if (target.steps.isEmpty()) body else "$body: ${target.steps.joinToString()}"
+        val longBody = (listOf(body) + target.steps.map { "• $it" }).joinToString("\n")
+
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle((target.displayText ?: target.text).ifBlank { appContext.getString(R.string.notification_task_reminder_untitled) })
-            .setContentText(body)
+            .setContentText(shortBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(longBody))
             .setContentIntent(openTask)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -218,6 +224,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
             putString(TaskReminderScheduler.EXTRA_TASK_ID, target.taskId)
             // The title with tags as symbols, for the "Later" dialog and the actions.
             putString(TaskReminderScheduler.EXTRA_DISPLAY_TEXT, target.displayText)
+            putString(TaskReminderScheduler.EXTRA_PARENT_TEXT, target.parentText)
+            putStringArray(TaskReminderScheduler.EXTRA_STEPS, target.steps.toTypedArray())
         }
 
     private fun laterChoiceIntent(context: Context, target: Target): PendingIntent {
@@ -280,6 +288,10 @@ class TaskReminderReceiver : BroadcastReceiver() {
         /** The task with tags as symbols, only for showing it. */
         val displayText: String? = null,
         val taskId: String? = null,
+        /** The task this one is a subtask of. */
+        val parentText: String? = null,
+        /** Subtasks for the same day, told along. */
+        val steps: List<String> = emptyList(),
     ) {
         /**
          * Line of this reminder's todo: by its id when it has one, else by text (and ⏰ unless the
@@ -304,6 +316,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     dayOnly = intent.getBooleanExtra(TaskReminderScheduler.EXTRA_DAY_ONLY, false),
                     displayText = intent.getStringExtra(TaskReminderScheduler.EXTRA_DISPLAY_TEXT),
                     taskId = intent.getStringExtra(TaskReminderScheduler.EXTRA_TASK_ID),
+                    parentText = intent.getStringExtra(TaskReminderScheduler.EXTRA_PARENT_TEXT),
+                    steps = intent.getStringArrayExtra(TaskReminderScheduler.EXTRA_STEPS)?.toList().orEmpty(),
                 )
             }
         }

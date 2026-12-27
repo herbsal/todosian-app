@@ -22,6 +22,10 @@ data class ReminderCandidate(
     val taskId: String? = null,
     /** The task has a date but no time; it reminds on that day at the time from the settings. */
     val dayOnly: Boolean = false,
+    /** For a subtask, the task it belongs to, as the notification shows it. */
+    val parentText: String? = null,
+    /** Subtasks for the same day that this reminder tells along, as the notification shows them. */
+    val steps: List<String> = emptyList(),
 )
 
 data class PlannedReminder(
@@ -58,6 +62,22 @@ object DayReminderPlanner {
             taskId = taskId,
             dayOnly = true,
         )
+    }
+
+    /**
+     * A task and its subtasks for the same day, all without a time, remind once: the subtasks move
+     * into the reminder of the task furthest up. [ancestorsOf] gives the lines above a task's line,
+     * nearest first; the [candidates] are those of one note.
+     */
+    fun merge(candidates: List<ReminderCandidate>, ancestorsOf: (lineIndex: Int) -> List<Int>): List<ReminderCandidate> {
+        val dayOnly = candidates.filter { it.dayOnly }.associateBy { it.lineIndex }
+        val hostOf = dayOnly.values.mapNotNull { candidate ->
+            ancestorsOf(candidate.lineIndex).lastOrNull { dayOnly[it]?.reminder == candidate.reminder }?.let { candidate.lineIndex to it }
+        }.toMap()
+        if (hostOf.isEmpty()) return candidates
+        val stepsOf = hostOf.keys.sorted().groupBy(hostOf::getValue) { line -> dayOnly.getValue(line).let { it.displayText ?: it.text } }
+        return candidates.filterNot { it.dayOnly && it.lineIndex in hostOf }
+            .map { if (it.dayOnly) it.copy(steps = stepsOf[it.lineIndex].orEmpty()) else it }
     }
 }
 
@@ -142,7 +162,8 @@ object TaskReminderPlanner {
     /** What an alarm carries; an alarm whose signature did not change is left as it is. */
     fun signatureOf(planned: PlannedReminder): String =
         "${planned.triggerAt}$SEPARATOR${planned.candidate.lineIndex}$SEPARATOR${planned.candidate.fromProfile}$SEPARATOR" +
-            "${planned.candidate.displayText}$SEPARATOR${planned.candidate.text}"
+            "${planned.candidate.displayText}$SEPARATOR${planned.candidate.text}$SEPARATOR" +
+            "${planned.candidate.parentText}$SEPARATOR${planned.candidate.steps.joinToString("\n")}"
 
     /**
      * [previouslyPlanned] are the keys that already had an alarm. A task without a time only

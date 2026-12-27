@@ -1,9 +1,11 @@
 package com.isotjs.todosian.ui.components
 
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Icon
@@ -24,10 +26,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -51,9 +56,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.FileRepository
@@ -62,7 +67,9 @@ import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.NewTodoFilePosition
 import com.isotjs.todosian.utils.MarkdownParser
-import com.isotjs.todosian.utils.NaturalDates
+import com.isotjs.todosian.utils.SubtaskEdit
+import com.isotjs.todosian.utils.SubtaskPlan
+import com.isotjs.todosian.utils.SubtaskWords
 import com.isotjs.todosian.utils.TagChipEdit
 import com.isotjs.todosian.utils.TagChips
 import com.isotjs.todosian.utils.TagDefinitions
@@ -126,7 +133,12 @@ fun AddTaskSheet(
     var meta by remember {
         mutableStateOf(if (tasksPlugin) MarkdownParser.TasksMeta(createdDate = LocalDate.now().toString()) else MarkdownParser.TasksMeta())
     }
-    var firstStep by remember { mutableStateOf<String?>(null) }
+    // Subtasks to save with the task; made when they are first opened or found in the words.
+    var subtasks by remember { mutableStateOf<SubtaskPlanState?>(null) }
+    var showSubtasks by remember { mutableStateOf(false) }
+    // Both wait for the next composition, when the words just changed have been read again.
+    var openSubtasks by remember { mutableStateOf(false) }
+    var pendingSteps by remember { mutableStateOf(emptyList<String>()) }
     var ignoreDate by remember { mutableStateOf(false) }
     var ignoreList by remember { mutableStateOf(false) }
     var ignoredTags by remember { mutableStateOf(emptySet<String>()) }
@@ -147,7 +159,7 @@ fun AddTaskSheet(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { value ->
-            if (value == SheetValue.Hidden && draft.text.isNotBlank() && !closing) {
+            if (value == SheetValue.Hidden && (draft.text.isNotBlank() || subtasks?.steps?.isNotEmpty() == true) && !closing) {
                 // Only noted here: the question comes once the sheet is back up (see AskWhenSheetIsUp).
                 if (!askDiscard) discardRequested = true
                 false
@@ -254,27 +266,29 @@ fun AddTaskSheet(
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
 
+    /** The task as it would be saved now. */
+    fun built(): Pair<String, MarkdownParser.TasksMeta> = TaskInputRecognizer.build(
+        recognition = recognition,
+        meta = meta,
+        removeWords = settings.tagRecognitionRemoveWords,
+        tasksPlugin = tasksPlugin,
+        markers = markers,
+    )
+
+    /** The subtasks, with the tags and the date the task has now. */
+    fun currentSubtasks(): SubtaskPlanState {
+        val plan = subtasks ?: SubtaskPlanState(settings).also { subtasks = it }
+        val (taskText, taskMeta) = built()
+        plan.setParent(taskText, taskMeta.dueDate, definitions)
+        return plan
+    }
+
     fun save() {
         if (text.isBlank() || saving) return
         saving = true
+        val (taskText, taskMeta) = built()
+        val steps = if (subtasks == null) emptyList() else currentSubtasks().edit().steps
         scope.launch {
-            val (taskText, taskMeta) = TaskInputRecognizer.build(
-                recognition = recognition,
-                meta = meta,
-                removeWords = settings.tagRecognitionRemoveWords,
-                tasksPlugin = tasksPlugin,
-                markers = markers,
-            )
-            val step = firstStep?.trim()?.takeIf { it.isNotEmpty() }
-            val (stepText, stepMeta) = step?.let { raw ->
-                applyRecognizedDate(
-                    NaturalDates.find(raw, LocalDateTime.now()),
-                    raw,
-                    MarkdownParser.TasksMeta(createdDate = taskMeta.createdDate),
-                    tasksPlugin,
-                    markers,
-                )
-            } ?: (null to null)
             val pendingPath = pendingQuickPath
             val targetUri: Uri? = target?.uri
                 ?: if (pendingPath != null && currentVault != null) {
@@ -292,17 +306,10 @@ fun AddTaskSheet(
                     addAtStart = settings.newTodoFilePosition == NewTodoFilePosition.TOP,
                     markers = markers,
                 )
-                if (stepText == null || added == lines) return@updateLines added
-                val parentIndex = added.indices.firstOrNull { it >= lines.size || added[it] != lines[it] }
-                    ?: return@updateLines added
-                MarkdownParser.addSubTodo(
-                    lines = added,
-                    parentLineIndex = parentIndex,
-                    text = stepText,
-                    meta = if (tasksPlugin) stepMeta else null,
-                    enableTasksPlugin = tasksPlugin,
-                    markers = markers,
-                ) ?: added
+                if (steps.isEmpty() || added == lines) return@updateLines added
+                val line = added.indices.firstOrNull { it >= lines.size || added[it] != lines[it] } ?: return@updateLines added
+                val task = MarkdownParser.parse(added, markers).firstOrNull { it.lineIndex == line } ?: return@updateLines added
+                SubtaskPlan.write(added, task, SubtaskEdit(steps = steps), tasksPlugin, markers) ?: added
             }.getOrNull() != null
             saving = false
             if (written) {
@@ -313,6 +320,29 @@ fun AddTaskSheet(
                 onFailed()
             }
         }
+    }
+
+    LaunchedEffect(pendingSteps, openSubtasks) {
+        if (pendingSteps.isEmpty() && !openSubtasks) return@LaunchedEffect
+        val plan = currentSubtasks()
+        if (pendingSteps.isNotEmpty()) plan.addSteps(pendingSteps)
+        pendingSteps = emptyList()
+        if (openSubtasks) showSubtasks = true
+        openSubtasks = false
+    }
+    val openPlan = subtasks
+    if (showSubtasks && openPlan != null) {
+        LaunchedEffect(definitions) { openPlan.applyDefinitions(definitions) }
+        SubtaskOverviewDialog(
+            state = openPlan,
+            settings = settings,
+            appSettingsRepository = appSettingsRepository,
+            onDismiss = { showSubtasks = false },
+            onDone = { showSubtasks = false },
+            // Nothing is written yet: the subtasks wait in the sheet for the task to be saved.
+            askDiscard = false,
+            focusNewStep = openPlan.steps.isEmpty(),
+        )
     }
 
     AskWhenSheetIsUp(sheetState, discardRequested) {
@@ -546,29 +576,62 @@ fun AddTaskSheet(
                         useEmojisInUi = settings.tasksPluginUseEmojisInUi,
                     )
                 }
-                // U1: an optional small first step, saved as a subtask with its own ⏰.
-                val step = firstStep
-                if (step == null) {
-                    TextButton(onClick = { firstStep = "" }) {
-                        Text(text = stringResource(R.string.category_first_step_add))
-                    }
-                } else {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = step,
-                        onValueChange = { firstStep = TaskTextField.oneLine(it) },
-                        maxLines = TaskTextField.MAX_LINES,
-                        keyboardOptions = TaskTextField.keyboardOptions,
-                        label = { Text(text = stringResource(R.string.category_first_step)) },
-                        placeholder = { Text(text = stringResource(R.string.category_first_step_hint)) },
-                        modifier = Modifier.fillMaxWidth(),
+            }
+
+            // "Plan the party: invite guests, order drinks": a tap makes the parts subtasks.
+            val spoken = remember(draft.words) { SubtaskWords.find(draft.words) }
+            if (spoken != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                AssistChip(
+                    onClick = {
+                        draft.replaceWords(spoken.title)
+                        // Taken over with the task's tags right after, see [currentSubtasks].
+                        pendingSteps = spoken.steps
+                    },
+                    label = { Text(text = pluralStringResource(R.plurals.subtask_plan_split_words, spoken.steps.size, spoken.steps.size)) },
+                    leadingIcon = {
+                        Icon(Icons.AutoMirrored.Filled.CallSplit, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
+                    },
+                )
+            }
+            val steps = subtasks?.steps.orEmpty()
+            if (steps.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClickLabel = stringResource(R.string.subtask_plan_overview)) {
+                            openSubtasks = true
+                        }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Text(
+                        text = pluralStringResource(R.plurals.subtask_plan_open_count, steps.size, steps.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                    val stepMatch = remember(step) { NaturalDates.find(step, LocalDateTime.now()) }
-                    if (stepMatch != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        RecognizedDateChip(match = stepMatch, onIgnore = null)
+                    steps.take(STEPS_SHOWN).forEach { step ->
+                        Text(text = "↳ ${step.words}", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (steps.size > STEPS_SHOWN) {
+                        val more = steps.size - STEPS_SHOWN
+                        Text(
+                            text = stringResource(R.string.subtask_plan_more, more),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
+            }
+            if (steps.isEmpty()) {
+                SubtasksButton(
+                    count = 0,
+                    enabled = text.isNotBlank(),
+                    onClick = {
+                        settleAllTags()
+                        openSubtasks = true
+                    },
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -588,6 +651,9 @@ fun AddTaskSheet(
         }
     }
 }
+
+/** How many subtasks the sheet names; the overview shows all of them. */
+private const val STEPS_SHOWN = 4
 
 /** How far the small quick-capture sheet is pulled up to show all options. */
 private val PULL_UP_DISTANCE = 40.dp

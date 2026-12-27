@@ -2,7 +2,10 @@ package com.isotjs.todosian.ui.category
 
 import com.isotjs.todosian.utils.toMeta
 import com.isotjs.todosian.utils.TaskCompletion
+import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.RelatedMoves
+import com.isotjs.todosian.utils.SubtaskEdit
+import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.DateChecks
 import com.isotjs.todosian.utils.CompletionOptions
 import android.net.Uri
@@ -199,58 +202,10 @@ class CategoryViewModel(
         }
     }
 
-    /** Adds a todo; a non-blank [firstStep] becomes its first subtask (a small step to start with). */
-    fun addTodo(
-        text: String,
-        meta: MarkdownParser.TasksMeta?,
-        enableTasksPluginSupport: Boolean,
-        addAtStart: Boolean = false,
-        firstStep: String? = null,
-        firstStepMeta: MarkdownParser.TasksMeta? = null,
-    ) {
-        editLines { lines, markers ->
-            val added = MarkdownParser.addTodo(
-                lines = lines,
-                text = text,
-                meta = meta,
-                enableTasksPlugin = enableTasksPluginSupport,
-                addAtStart = addAtStart,
-                markers = markers,
-            )
-            if (firstStep.isNullOrBlank() || added == lines) return@editLines added
-            val parentIndex = added.indices.firstOrNull { it >= lines.size || added[it] != lines[it] }
-                ?: return@editLines added
-            MarkdownParser.addSubTodo(
-                lines = added,
-                parentLineIndex = parentIndex,
-                text = firstStep,
-                meta = firstStepMeta,
-                enableTasksPlugin = enableTasksPluginSupport,
-                markers = markers,
-            ) ?: added
-        }
-    }
-
-    fun addSubTodo(
-        parent: Todo,
-        text: String,
-        meta: MarkdownParser.TasksMeta?,
-        enableTasksPluginSupport: Boolean,
-        /** The task moves to the day of its new subtask. */
-        moveParent: Boolean = false,
-    ) {
-        editTodoLine(parent) { lines, index, markers ->
-            val day = meta?.takeIf { moveParent }?.let(DateChecks::dayOf)
-            MarkdownParser.addSubTodo(
-                lines = if (day == null) lines else lines.mapIndexed { i, line ->
-                    if (i == index) MarkdownParser.withMeta(line, markers) { DateChecks.movedTo(it, day) } else line
-                },
-                parentLineIndex = index,
-                text = text,
-                meta = meta,
-                enableTasksPlugin = enableTasksPluginSupport,
-                markers = markers,
-            )
+    /** Writes the subtasks of [parent] from the overview, all in one go. */
+    fun editSubtasks(parent: Todo, edit: SubtaskEdit, enableTasksPluginSupport: Boolean) {
+        editLines(undo = UndoKind.EDIT to (edit.parentText ?: parent.text)) { lines, markers ->
+            SubtaskPlan.write(lines, parent, edit, enableTasksPluginSupport, markers)
         }
     }
 
@@ -260,8 +215,11 @@ class CategoryViewModel(
         meta: MarkdownParser.TasksMeta?,
         enableTasksPluginSupport: Boolean,
         moves: RelatedMoves = RelatedMoves(),
+        /** Set when the open subtasks follow the task's new tags. */
+        tagChange: ParentTagChange? = null,
     ) {
-        editTodoLine(todo, undo = UndoKind.EDIT to newText) { lines, index, markers ->
+        editTodoLine(todo, undo = UndoKind.EDIT to newText) { current, index, markers ->
+            val lines = if (tagChange == null) current else SubtaskPlan.applyTagChange(current, index, tagChange, markers)
             if (enableTasksPluginSupport) {
                 MarkdownParser.editTodo(
                     lines = if (meta == null) lines else DateChecks.applyMoves(lines, index, todo.toMeta(), meta, moves, markers),

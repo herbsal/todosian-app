@@ -28,6 +28,7 @@ import com.isotjs.todosian.utils.AlertLevel
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
+import com.isotjs.todosian.utils.TaskTree
 import com.isotjs.todosian.utils.TaskMarkers
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -178,10 +179,10 @@ object DueReminderNotifier {
             val rules = VaultSettings.get(context).alertRules(uri)
             return notes.filter { rules.levelOf(it.entry.relativePath) != AlertLevel.NONE }
                 .flatMap { synced ->
-                    parseDueTodos(synced, today, markers) { todo ->
+                    parseDueTodos(synced, today, markers) { todo, tree ->
                         // Today's tasks that already had their own reminder are not told twice.
                         !(settings.timedRemindersEnabled && settings.untimedRemindersEnabled &&
-                            TaskReminderScheduler.wasRemindedOnItsDay(context, synced.entry.ref.toString(), todo, settings))
+                            TaskReminderScheduler.wasRemindedOnItsDay(context, synced.entry.ref.toString(), todo, tree, settings))
                     }
                 }
                 .map { it.copy(displayText = TagDisplay.plainText(it.text, definitions, tagDisplay)) }
@@ -202,13 +203,14 @@ object DueReminderNotifier {
         synced: SyncedNote,
         today: LocalDate,
         markers: TaskMarkers,
-        tellToday: (Todo) -> Boolean,
+        tellToday: (Todo, TaskTree) -> Boolean,
     ): List<DueTodo> {
         val file = synced.entry
-        return MarkdownParser.parse(synced.lines, markers)
+        val tree = TaskTree(MarkdownParser.parse(synced.lines, markers))
+        return tree.todos
             .asSequence()
             .filter { !it.isDone }
-            .filter { it.dueDate != today.toString() || tellToday(it) }
+            .filter { it.dueDate != today.toString() || tellToday(it, tree) }
             .mapNotNull { todo -> mapDueTodo(todo, file, today) }
             .toList()
     }

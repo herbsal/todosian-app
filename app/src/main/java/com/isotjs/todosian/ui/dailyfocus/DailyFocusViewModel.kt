@@ -3,7 +3,10 @@ package com.isotjs.todosian.ui.dailyfocus
 import com.isotjs.todosian.utils.toMeta
 import com.isotjs.todosian.utils.TaskTree
 import com.isotjs.todosian.utils.TaskCompletion
+import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.RelatedMoves
+import com.isotjs.todosian.utils.SubtaskEdit
+import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.DateChecks
 import com.isotjs.todosian.utils.CompletionOptions
 import com.isotjs.todosian.utils.DailyFocusFilter
@@ -173,8 +176,11 @@ class DailyFocusViewModel(
         newText: String,
         meta: MarkdownParser.TasksMeta?,
         moves: RelatedMoves = RelatedMoves(),
+        /** Set when the open subtasks follow the task's new tags. */
+        tagChange: ParentTagChange? = null,
     ) {
-        editTaskLine(task, UndoKind.EDIT to newText) { lines, index, markers ->
+        editTaskLine(task, UndoKind.EDIT to newText) { current, index, markers ->
+            val lines = if (tagChange == null) current else SubtaskPlan.applyTagChange(current, index, tagChange, markers)
             if (enableTasksPluginSupport) {
                 MarkdownParser.editTodo(
                     lines = if (meta == null) lines else DateChecks.applyMoves(lines, index, task.todo.toMeta(), meta, moves, markers),
@@ -189,6 +195,15 @@ class DailyFocusViewModel(
             }
         }
     }
+
+    /** Writes the subtasks of [task] from the overview, all in one go. */
+    fun editSubtasks(task: DailyFocusTask, edit: SubtaskEdit) {
+        editTaskLine(task, UndoKind.EDIT to (edit.parentText ?: task.todo.text)) { lines, _, markers ->
+            SubtaskPlan.write(lines, task.todo, edit, enableTasksPluginSupport, markers)
+        }
+    }
+
+    fun linesOf(task: DailyFocusTask): List<String> = currentLinesFor(task)
 
     fun deleteTodo(task: DailyFocusTask) {
         editTaskLine(task, UndoKind.DELETE to task.todo.text) { lines, index, _ ->

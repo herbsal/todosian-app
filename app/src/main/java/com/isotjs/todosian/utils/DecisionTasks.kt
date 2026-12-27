@@ -40,9 +40,19 @@ object DecisionTasks {
 
     fun isSomeday(todo: Todo): Boolean = somedayRegex.containsMatchIn(todo.text)
 
-    /** Null when the open task [todo] needs no decision on [today]. [parentOpen]: it is a subtask of an open task. */
-    fun reasonFor(todo: Todo, today: LocalDate, overdueDays: Int, parentOpen: Boolean = todo.indentLevel > 0): DecisionReason? {
-        if (todo.isDone) return null
+    /**
+     * Null when the open task [todo] needs no decision on [today]. [parentOpen]: it is a subtask of an
+     * open task. [stepPlanned]: one of its open subtasks has a day, so the task is under way; that
+     * subtask is asked about itself once it is overdue.
+     */
+    fun reasonFor(
+        todo: Todo,
+        today: LocalDate,
+        overdueDays: Int,
+        parentOpen: Boolean = todo.indentLevel > 0,
+        stepPlanned: Boolean = false,
+    ): DecisionReason? {
+        if (todo.isDone || stepPlanned) return null
         val day = CalendarAgenda.dateOf(todo)
         // Put off: nothing to decide until the day it comes back.
         if (isSomeday(todo)) return if (day != null && day <= today) DecisionReason.SOMEDAY_BACK else null
@@ -53,6 +63,10 @@ object DecisionTasks {
         val created = TodoDates.parseDate(todo.createdDate) ?: return DecisionReason.UNDATED
         return if (created <= today.minusDays(UNDATED_GRACE_DAYS)) DecisionReason.UNDATED else null
     }
+
+    /** An open subtask of [todo] at any depth has a day and is not put off. */
+    fun hasPlannedStep(todo: Todo, tree: TaskTree): Boolean =
+        tree.openSubtasksOf(todo).any { CalendarAgenda.dateOf(it) != null && !isSomeday(it) }
 
     /** Dated tasks first, the oldest on top; then the undated ones, those of unknown age last. */
     fun <T> sorted(items: List<T>, todoOf: (T) -> Todo): List<T> = items.sortedWith(
@@ -78,9 +92,7 @@ object DecisionTasks {
         tasksPlugin: Boolean,
         markers: TaskMarkers = TaskMarkers.Default,
     ): List<String>? {
-        val todo = MarkdownParser.parse(lines, markers)
-            .filter { it.copy(id = expected.id, lineIndex = expected.lineIndex, taskId = expected.taskId, parentLine = expected.parentLine) == expected }
-            .minByOrNull { kotlin.math.abs(it.lineIndex - expected.lineIndex) } ?: return null
+        val todo = SubtaskPlan.find(MarkdownParser.parse(lines, markers), expected) ?: return null
         return when (decision) {
             is TaskDecision.Done -> TaskCompletion.toggle(lines, todo.lineIndex, tasksPlugin, decision.options, now.toLocalDate(), markers)
             TaskDecision.Delete -> MarkdownParser.tryDeleteTodoWithSubtasks(lines, todo.lineIndex)
@@ -119,7 +131,8 @@ object DecisionTasks {
         )
     }
 
-    private fun withoutSomeday(text: String): String =
+    /** [text] without "someday", as when the task is planned after all. */
+    fun withoutSomeday(text: String): String =
         somedayRegex.replace(text, "").trim().ifEmpty { text }
 
     private fun withSomeday(text: String): String {

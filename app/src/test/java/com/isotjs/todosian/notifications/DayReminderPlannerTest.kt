@@ -70,4 +70,25 @@ class DayReminderPlannerTest {
         val shown = mapOf(key to day.atTime(7, 0))
         assertTrue(plan(day.atTime(7, 30), notified = shown, repeat = ReminderRepeat.HOURLY).isEmpty())
     }
+
+    private fun at(line: Int, text: String, date: LocalDate = day) =
+        DayReminderPlanner.candidate("file", text, line, null, date, seven, hasOwnReminder = false)!!
+
+    @Test
+    fun taskAndItsSubtasksOfTheDayRemindOnce() {
+        val ancestors = mapOf(1 to listOf(0), 2 to listOf(1, 0), 3 to listOf(0))
+        val merged = DayReminderPlanner.merge(
+            listOf(at(0, "Party"), at(1, "Invite"), at(2, "Write cards"), at(3, "Clean up", day.plusDays(1))),
+        ) { ancestors[it].orEmpty() }
+        assertEquals(listOf("Party", "Clean up"), merged.map { it.text })
+        assertEquals(listOf("Invite", "Write cards"), merged.first().steps)
+        assertTrue(merged.last().steps.isEmpty())
+    }
+
+    @Test
+    fun aSubtaskWithATimeKeepsItsOwnReminder() {
+        val timed = ReminderCandidate("file", "Invite", day.atTime(7, 0), 1)
+        val candidates = listOf(at(0, "Party"), timed)
+        assertEquals(candidates, DayReminderPlanner.merge(candidates) { if (it == 1) listOf(0) else emptyList() })
+    }
 }

@@ -12,8 +12,6 @@ import com.isotjs.todosian.ui.components.DateCheckHints
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListScope
 import com.isotjs.todosian.utils.TagDisplaySettings
-import java.time.LocalDateTime
-import com.isotjs.todosian.utils.NaturalDates
 import android.net.Uri
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -90,7 +88,6 @@ import com.isotjs.todosian.ui.preview.ShowInNoteButton
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettingsRepository
-import com.isotjs.todosian.data.settings.NewTodoFilePosition
 import com.isotjs.todosian.data.settings.TodoGrouping
 import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.ui.components.FilterEmptyText
@@ -107,34 +104,25 @@ import com.isotjs.todosian.ui.components.TagQuickPicker
 import com.isotjs.todosian.ui.components.AiCleanupButton
 import com.isotjs.todosian.ui.components.AiCleanupNotice
 import com.isotjs.todosian.ui.components.AiCleanupState
-import com.isotjs.todosian.ui.components.RecognitionToggle
 import com.isotjs.todosian.ui.components.EdgeFieldMinHeight
 import com.isotjs.todosian.ui.components.EdgeFieldTrailingSpace
 import com.isotjs.todosian.ui.components.FieldWithEdgeButtons
 import com.isotjs.todosian.ui.components.aiCleanupShown
-import com.isotjs.todosian.ui.components.keepsRecognized
-import com.isotjs.todosian.ui.components.RecognizedDateChip
-import com.isotjs.todosian.ui.components.RecognizedTagChips
 import com.isotjs.todosian.ui.components.fieldValueFor
-import com.isotjs.todosian.ui.components.tagsSetIn
-import com.isotjs.todosian.ui.components.TagSettleEffect
 import com.isotjs.todosian.ui.components.clearFocusOnTap
 import com.isotjs.todosian.ui.components.KeyboardFirstBackHandler
 import com.isotjs.todosian.ui.components.AddTaskSheet
+import com.isotjs.todosian.ui.components.OpenSubtaskPlan
+import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
+import com.isotjs.todosian.ui.components.SubtaskTagChangeDialog
+import com.isotjs.todosian.ui.components.SubtasksButton
 import com.isotjs.todosian.data.model.Category
 import androidx.compose.runtime.produceState
-import com.isotjs.todosian.ui.components.endsTypedWord
 import com.isotjs.todosian.ui.components.oneLineValue
-import com.isotjs.todosian.ui.components.settleTags
-import com.isotjs.todosian.utils.TagChipEdit
-import com.isotjs.todosian.utils.TagChips
-import com.isotjs.todosian.utils.TagText
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.SheetValue
-import com.isotjs.todosian.ui.components.TaskInputRecognizer
-import com.isotjs.todosian.ui.components.applyRecognizedDate
 import com.isotjs.todosian.ui.components.TaskTextField
 import com.isotjs.todosian.ui.components.TasksMetaEditor
 import com.isotjs.todosian.ui.components.TodoRow
@@ -149,13 +137,14 @@ import com.isotjs.todosian.ui.components.TodosianPullToRefreshBox
 import com.isotjs.todosian.ui.components.TodosianSectionHeader
 import com.isotjs.todosian.ui.components.todosianFabShape
 import com.isotjs.todosian.utils.MarkdownParser
+import com.isotjs.todosian.utils.ParentTagChange
+import com.isotjs.todosian.utils.SubtaskPlan
+import com.isotjs.todosian.utils.TagDisplay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import java.time.LocalDate
-import com.isotjs.todosian.ui.components.TaskRecognition
-import com.isotjs.todosian.ui.components.protectedWords
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -230,11 +219,9 @@ fun CategoryScreen(
     )
     val moveSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var sheetMode by remember { mutableStateOf<TodoSheetMode?>(null) }
+    var sheetMode by remember { mutableStateOf<TodoSheetMode.Edit?>(null) }
     var sheetText by remember { mutableStateOf("") }
     var sheetMeta by remember { mutableStateOf(MarkdownParser.TasksMeta()) }
-    var sheetParentTodo by remember { mutableStateOf<Todo?>(null) }
-    var sheetFirstStep by remember { mutableStateOf<String?>(null) }
     var sheetMoves by remember { mutableStateOf(RelatedMoves()) }
     val completer = rememberTaskCompleter()
     var deleteTodoTarget by remember { mutableStateOf<Todo?>(null) }
@@ -269,19 +256,14 @@ fun CategoryScreen(
         openEdit(todo)
     }
     // What the sheet held when it opened, to tell whether the draft has changed since.
-    val sheetOpened = remember(sheetMode) { Triple(sheetText, sheetMeta, sheetFirstStep) }
-    val changed = sheetMode != null && (
-        Triple(sheetText, sheetMeta, sheetFirstStep) != sheetOpened ||
-            ((sheetMode == TodoSheetMode.Add || sheetMode == TodoSheetMode.AddSubtask) && sheetText.isNotBlank())
-        )
+    val sheetOpened = remember(sheetMode) { sheetText to sheetMeta }
+    val changed = sheetMode != null && (sheetText to sheetMeta) != sheetOpened
     SideEffect { draftChanged = changed }
     val closeSheet: () -> Unit = {
         closingSheet = false
         sheetMode = null
         sheetText = ""
         sheetMeta = MarkdownParser.TasksMeta()
-        sheetParentTodo = null
-        sheetFirstStep = null
         sheetMoves = RelatedMoves()
     }
     AskWhenSheetIsUp(todoSheetState, discardRequested) {
@@ -354,92 +336,72 @@ fun CategoryScreen(
         )
     }
 
-    if (sheetMode != null) {
-        ModalBottomSheet(
-            onDismissRequest = {
-                sheetMode = null
-                sheetText = ""
-                sheetMeta = MarkdownParser.TasksMeta()
-                sheetParentTodo = null
-                sheetFirstStep = null
-                sheetMoves = RelatedMoves()
+    val sheetTree = remember(uiState.activeTodos, uiState.completedTodos) { TaskTree(uiState.activeTodos + uiState.completedTodos) }
+    var subtaskPlan by remember { mutableStateOf<OpenSubtaskPlan?>(null) }
+    subtaskPlan?.let { plan ->
+        LaunchedEffect(uiState.tagDefinitions) { plan.state.applyDefinitions(uiState.tagDefinitions) }
+        SubtaskOverviewDialog(
+            state = plan.state,
+            settings = settings,
+            appSettingsRepository = appSettingsRepository,
+            focusNewStep = plan.addStep,
+            onDismiss = { subtaskPlan = null },
+            onDone = {
+                viewModel.editSubtasks(plan.task, plan.edit(settings.enableTasksPluginSupport), settings.enableTasksPluginSupport)
+                subtaskPlan = null
+                if (sheetMode != null) {
+                    scope.launch {
+                        closingSheet = true
+                        todoSheetState.hide()
+                        closeSheet()
+                    }
+                }
             },
+        )
+    }
+
+    fun saveEdit(todo: Todo, tagChange: ParentTagChange?) {
+        viewModel.editTodo(
+            todo = todo,
+            newText = sheetText,
+            meta = if (settings.enableTasksPluginSupport) sheetMeta else null,
+            enableTasksPluginSupport = settings.enableTasksPluginSupport,
+            moves = sheetMoves,
+            tagChange = tagChange,
+        )
+        scope.launch {
+            closingSheet = true
+            todoSheetState.hide()
+            closeSheet()
+        }
+    }
+    var askTagChange by remember { mutableStateOf<ParentTagChange?>(null) }
+    askTagChange?.let { change ->
+        val todo = sheetMode?.todo ?: return@let
+        SubtaskTagChangeDialog(
+            title = TagDisplay.split(sheetText, uiState.tagDefinitions, TagDisplaySettings()).title,
+            change = change,
+            affected = SubtaskPlan.affected(sheetTree, todo, change),
+            onAnswer = { follow ->
+                askTagChange = null
+                saveEdit(todo, change.takeIf { follow })
+            },
+            onDismiss = { askTagChange = null },
+        )
+    }
+
+    sheetMode?.let { mode ->
+        ModalBottomSheet(
+            onDismissRequest = closeSheet,
             sheetState = todoSheetState,
         ) {
             KeyboardFirstBackHandler()
             val scrollState = rememberScrollState()
-            var ignoreDateInText by remember(sheetMode) { mutableStateOf(false) }
-            var ignoredTags by remember(sheetMode) { mutableStateOf(emptySet<String>()) }
-            // Words that finished tag words were turned into, to bring them back when a tag is removed.
-            var replacedWords by remember(sheetMode) { mutableStateOf(emptyMap<String, String>()) }
-            var sheetField by remember(sheetMode) { mutableStateOf(TextFieldValue()) }
-            var wordTyped by remember(sheetMode) { mutableStateOf(false) }
-            var fieldFocused by remember(sheetMode) { mutableStateOf(false) }
-            val aiCleanup = remember(sheetMode) { AiCleanupState<String>() }
+            var sheetField by remember(mode) { mutableStateOf(TextFieldValue()) }
+            val aiCleanup = remember(mode) { AiCleanupState<String>() }
             val aiShown = aiCleanupShown(settings)
-            val isNewTask = sheetMode == TodoSheetMode.Add || sheetMode == TodoSheetMode.AddSubtask
-            // C2 and tag recognition: "morgen 17 Uhr", "5 Minuten", "Michael" in a new task's words.
-            val recognition = remember(sheetText, isNewTask, ignoreDateInText, ignoredTags, settings.tagRecognition, uiState.tagDefinitions) {
-                TaskInputRecognizer.recognize(
-                    text = sheetText,
-                    definitions = uiState.tagDefinitions,
-                    recognizeTagsAndLists = isNewTask && settings.tagRecognition,
-                    ignoreDate = !isNewTask || ignoreDateInText,
-                    ignoredTags = ignoredTags,
-                )
-            }
-            val applyDate: (String, MarkdownParser.TasksMeta) -> Pair<String, MarkdownParser.TasksMeta> = { text, meta ->
-                if (!isNewTask) {
-                    text to meta
-                } else {
-                    TaskInputRecognizer.build(
-                        recognition = if (text == sheetText) recognition else TaskInputRecognizer.recognize(
-                            text = text,
-                            definitions = uiState.tagDefinitions,
-                            recognizeTagsAndLists = settings.tagRecognition,
-                            ignoreDate = ignoreDateInText,
-                            ignoredTags = ignoredTags,
-                        ),
-                        meta = meta,
-                        removeWords = settings.tagRecognitionRemoveWords,
-                        tasksPlugin = settings.enableTasksPluginSupport,
-                        markers = settings.toTaskMarkers(),
-                    )
-                }
-            }
-            // A tag chip was changed or removed.
-            val applyChip: (TagChipEdit) -> Unit = { edit ->
-                wordTyped = false
-                ignoredTags = edit.ignored
-                replacedWords = edit.replaced
-                sheetText = edit.text
-            }
-            // Turns all tag words of a new task into tags, also the last and the dictated ones.
-            val settleAllTags: () -> Unit = {
-                if (isNewTask && settings.tagRecognition) {
-                    settleTags(fieldValueFor(sheetField, sheetText), uiState.tagDefinitions, ignoredTags, settings.tagRecognitionRemoveWords, all = true)
-                        ?.let { (value, replaced) ->
-                            replacedWords = replacedWords + replaced
-                            sheetField = value
-                            sheetText = value.text
-                        }
-                }
-            }
             val todoTextBringIntoView = remember { BringIntoViewRequester() }
             val recurrenceBringIntoView = remember { BringIntoViewRequester() }
-            val titleRes = when (sheetMode) {
-                TodoSheetMode.Add -> R.string.category_add_todo_title
-                is TodoSheetMode.Edit -> R.string.category_edit_todo_title
-                TodoSheetMode.AddSubtask -> R.string.category_add_subtask_title
-                null -> R.string.category_add_todo_title
-            }
-
-            val hintRes = when (sheetMode) {
-                TodoSheetMode.Add -> R.string.category_add_todo_hint
-                is TodoSheetMode.Edit -> R.string.category_edit_todo_hint
-                TodoSheetMode.AddSubtask -> R.string.category_add_subtask_hint
-                null -> R.string.category_add_todo_hint
-            }
 
             Column(
                 modifier = Modifier
@@ -452,37 +414,16 @@ fun CategoryScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(titleRes),
+                        text = stringResource(R.string.category_edit_todo_title),
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    (sheetMode as? TodoSheetMode.Edit)?.let { edit ->
-                        ShowInNoteButton(onClick = { previewTodo = edit.todo })
-                    }
+                    ShowInNoteButton(onClick = { previewTodo = mode.todo })
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                // Tag recognition always for a new task, as in quick capture: it also switches
-                // the list words. The AI cleanup also when editing an existing task.
-                val hasEdgeButtons = isNewTask || aiShown
                 FieldWithEdgeButtons(
                     buttons = {
-                        if (isNewTask) {
-                            RecognitionToggle(
-                                enabled = settings.tagRecognition,
-                                onToggle = { appSettingsRepository.setTagRecognition(!settings.tagRecognition) },
-                            )
-                        }
                         if (aiShown) {
-                            val recognizeWords: (String, LocalDateTime) -> TaskRecognition = { words, now ->
-                                TaskInputRecognizer.recognize(
-                                    text = words,
-                                    definitions = uiState.tagDefinitions,
-                                    recognizeTagsAndLists = isNewTask && settings.tagRecognition,
-                                    ignoreDate = !isNewTask || ignoreDateInText,
-                                    ignoredTags = ignoredTags,
-                                    now = now,
-                                )
-                            }
                             AiCleanupButton(
                                 state = aiCleanup,
                                 settings = settings,
@@ -494,9 +435,6 @@ fun CategoryScreen(
                                     sheetText = cleaned
                                 },
                                 markers = settings.toTaskMarkers(),
-                                prepare = settleAllTags,
-                                protect = { words -> protectedWords(words, recognizeWords) },
-                                verify = { original, cleaned -> keepsRecognized(original, cleaned, recognizeWords) },
                             )
                         }
                     },
@@ -505,30 +443,25 @@ fun CategoryScreen(
                     value = fieldValueFor(sheetField, sheetText),
                     onValueChange = { typed ->
                         val value = oneLineValue(typed)
-                        if (value.text != sheetText) wordTyped = endsTypedWord(sheetText, value)
                         sheetField = value
                         sheetText = value.text
                     },
                     maxLines = TaskTextField.MAX_LINES,
                     keyboardOptions = TaskTextField.keyboardOptions,
-                    label = { Text(text = stringResource(hintRes)) },
-                    trailingIcon = if (hasEdgeButtons) {
+                    label = { Text(text = stringResource(R.string.category_edit_todo_hint)) },
+                    trailingIcon = if (aiShown) {
                         { EdgeFieldTrailingSpace() }
                     } else {
                         null
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (hasEdgeButtons) Modifier.heightIn(min = EdgeFieldMinHeight) else Modifier)
+                        .then(if (aiShown) Modifier.heightIn(min = EdgeFieldMinHeight) else Modifier)
                         .bringIntoViewRequester(todoTextBringIntoView)
                         .onFocusEvent { focusState ->
                             if (focusState.isFocused) {
                                 scope.launch { todoTextBringIntoView.bringIntoView() }
-                            } else if (fieldFocused) {
-                                // Leaving the field: the last tag words (also dictated ones) become tags.
-                                settleAllTags()
                             }
-                            fieldFocused = focusState.isFocused
                         },
                 )
                 }
@@ -537,120 +470,25 @@ fun CategoryScreen(
                     currentText = sheetText,
                     snapshot = sheetText,
                     onRestore = { restored ->
-                        // The tag words that came back stay words for now.
-                        wordTyped = false
                         sheetField = TextFieldValue(restored, TextRange(restored.length))
                         sheetText = restored
                     },
                 )
-                // Finished tag words typed on the keyboard turn into the tag: "5 Minuten " → "#5min ".
-                TagSettleEffect(
-                    value = fieldValueFor(sheetField, sheetText),
-                    wordTyped = wordTyped,
-                    enabled = isNewTask && settings.tagRecognition,
-                    definitions = uiState.tagDefinitions,
-                    ignoredTags = ignoredTags,
-                    removeWords = settings.tagRecognitionRemoveWords,
-                    onSettled = { value, replaced ->
-                        replacedWords = replacedWords + replaced
-                        wordTyped = false
-                        sheetField = value
-                        sheetText = value.text
-                    },
-                )
-
-                // C2: "morgen 17 Uhr ..." becomes ⏰ / 📅 on save; the chip shows it and can turn it off.
-                val dateMatch = recognition.date
-                if (dateMatch != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    RecognizedDateChip(
-                        match = dateMatch,
-                        onIgnore = { ignoreDateInText = true },
-                        // The picked date goes to the date rows below; its words leave the text.
-                        onPick = if (!settings.enableTasksPluginSupport) null else {
-                            { day, time ->
-                                sheetText = dateMatch.text
-                                sheetMeta = sheetMeta.copy(
-                                    dueDate = day.toString(),
-                                    reminder = time?.let { MarkdownParser.formatReminder(day.atTime(it)) } ?: sheetMeta.reminder,
-                                )
-                            }
-                        },
-                    )
-                }
-                // The task's tags with their symbol: those set in the text and those still in words.
-                val tagsSet = if (isNewTask) tagsSetIn(sheetText, uiState.tagDefinitions) else emptyList()
-                if (recognition.tags.isNotEmpty() || tagsSet.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    RecognizedTagChips(
-                        hits = recognition.tags,
-                        onRemove = { hit -> ignoredTags = ignoredTags + hit.term.primaryTag },
-                        set = tagsSet,
-                        onRemoveSet = { _, term ->
-                            applyChip(TagChips.remove(sheetText, term, uiState.tagDefinitions, replacedWords, ignoredTags))
-                        },
-                        onSwap = { hit, new ->
-                            val phrase = recognition.baseText.substring(hit.start, hit.end)
-                            applyChip(TagChips.swap(sheetText, hit.group, hit.term, new, uiState.tagDefinitions, replacedWords, ignoredTags, phrase))
-                        },
-                        onSwapSet = { group, old, new ->
-                            applyChip(TagChips.swap(sheetText, group, old, new, uiState.tagDefinitions, replacedWords, ignoredTags))
-                        },
-                    )
-                }
-
-                // U1: an optional small first step, saved as a subtask with its own ⏰.
-                if (sheetMode == TodoSheetMode.Add) {
-                    val firstStep = sheetFirstStep
-                    if (firstStep == null) {
-                        TextButton(onClick = { sheetFirstStep = "" }) {
-                            Text(text = stringResource(R.string.category_first_step_add))
-                        }
-                    } else {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = firstStep,
-                            onValueChange = { sheetFirstStep = TaskTextField.oneLine(it) },
-                            maxLines = TaskTextField.MAX_LINES,
-                            keyboardOptions = TaskTextField.keyboardOptions,
-                            label = { Text(text = stringResource(R.string.category_first_step)) },
-                            placeholder = { Text(text = stringResource(R.string.category_first_step_hint)) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        val stepMatch = remember(firstStep) { NaturalDates.find(firstStep, LocalDateTime.now()) }
-                        if (stepMatch != null) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            RecognizedDateChip(match = stepMatch, onIgnore = null)
-                        }
-                    }
-                }
-
                 if (!uiState.tagDefinitions.isEmpty) {
                     Spacer(modifier = Modifier.height(8.dp))
                     TagQuickPicker(
                         definitions = uiState.tagDefinitions,
                         text = sheetText,
                         onTextChange = { sheetText = it },
-                        recognized = recognition.tags,
-                        onOverride = { hit -> ignoredTags = ignoredTags + hit.term.primaryTag },
                     )
                 }
 
                 if (settings.enableTasksPluginSupport) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    // A date recognized in the words shows in the date rows right away. Changing a row
-                    // takes it over: its words leave the text and the rows hold the date from then on.
-                    val recognizedDate = recognition.date
-                    val shownMeta = if (recognizedDate == null) sheetMeta else {
-                        applyRecognizedDate(recognizedDate, sheetText, sheetMeta, tasksPlugin = true, markers = settings.toTaskMarkers()).second
-                    }
                     TasksMetaEditor(
-                        mode = sheetMode,
-                        meta = shownMeta,
-                        onMetaChange = { changed ->
-                            if (recognizedDate != null) sheetText = recognizedDate.text
-                            sheetMeta = changed
-                        },
+                        mode = mode,
+                        meta = sheetMeta,
+                        onMetaChange = { sheetMeta = it },
                         useEmojisInUi = settings.tasksPluginUseEmojisInUi,
                         modifier = Modifier
                             .bringIntoViewRequester(recurrenceBringIntoView)
@@ -660,22 +498,26 @@ fun CategoryScreen(
                                 }
                             },
                     )
-                    if (sheetMode != TodoSheetMode.Add) {
-                        val sheetTree = remember(uiState.activeTodos, uiState.completedTodos) { TaskTree(uiState.activeTodos + uiState.completedTodos) }
-                        val edited = (sheetMode as? TodoSheetMode.Edit)?.todo
-                        DateCheckHints(
-                            meta = shownMeta,
-                            onMetaChange = { changed ->
-                                if (recognizedDate != null) sheetText = recognizedDate.text
-                                sheetMeta = changed
-                            },
-                            todo = edited,
-                            tree = sheetTree,
-                            parent = if (edited != null) sheetTree.parentOf(edited) else sheetParentTodo,
-                            moves = sheetMoves,
-                            onMovesChange = { sheetMoves = it },
-                        )
-                    }
+                    DateCheckHints(
+                        meta = sheetMeta,
+                        onMetaChange = { sheetMeta = it },
+                        todo = mode.todo,
+                        tree = sheetTree,
+                        parent = sheetTree.parentOf(mode.todo),
+                        moves = sheetMoves,
+                        onMovesChange = { sheetMoves = it },
+                    )
+                }
+                if (!mode.todo.isDone) {
+                    SubtasksButton(
+                        count = sheetTree.openSubtasksOf(mode.todo).size,
+                        enabled = sheetText.isNotBlank(),
+                        onClick = {
+                            subtaskPlan = OpenSubtaskPlan.forDraft(
+                                settings, mode.todo, sheetTree, uiState.tagDefinitions, uiState.lines, sheetText, sheetMeta, sheetMoves,
+                            )
+                        },
+                    )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
@@ -695,58 +537,14 @@ fun CategoryScreen(
                     }
                     TextButton(
                         onClick = {
-                            when (val mode = sheetMode) {
-                                TodoSheetMode.Add -> {
-                                    val (text, meta) = applyDate(sheetText, sheetMeta)
-                                    val step = sheetFirstStep?.trim()?.takeIf { it.isNotEmpty() }
-                                    val (stepText, stepMeta) = step?.let { raw ->
-                                        applyRecognizedDate(
-                                            NaturalDates.find(raw, LocalDateTime.now()),
-                                            raw,
-                                            MarkdownParser.TasksMeta(createdDate = meta.createdDate),
-                                            settings.enableTasksPluginSupport,
-                                            settings.toTaskMarkers(),
-                                        )
-                                    } ?: (null to null)
-                                    viewModel.addTodo(
-                                        text = text,
-                                        meta = if (settings.enableTasksPluginSupport) meta else null,
-                                        enableTasksPluginSupport = settings.enableTasksPluginSupport,
-                                        addAtStart = settings.newTodoFilePosition == NewTodoFilePosition.TOP,
-                                        firstStep = stepText,
-                                        firstStepMeta = if (settings.enableTasksPluginSupport) stepMeta else null,
-                                    )
-                                }
-
-                                is TodoSheetMode.Edit -> viewModel.editTodo(
-                                    todo = mode.todo,
-                                    newText = sheetText,
-                                    meta = if (settings.enableTasksPluginSupport) sheetMeta else null,
-                                    enableTasksPluginSupport = settings.enableTasksPluginSupport,
-                                    moves = sheetMoves,
-                                )
-
-                                TodoSheetMode.AddSubtask -> {
-                                    val parent = sheetParentTodo
-                                    if (parent != null) {
-                                        val (text, meta) = applyDate(sheetText, sheetMeta)
-                                        viewModel.addSubTodo(
-                                            parent = parent,
-                                            text = text,
-                                            meta = if (settings.enableTasksPluginSupport) meta else null,
-                                            enableTasksPluginSupport = settings.enableTasksPluginSupport,
-                                            moveParent = sheetMoves.moveParent,
-                                        )
-                                    }
-                                }
-
-                                null -> Unit
-                            }
-                            scope.launch {
-                                closingSheet = true
-                                todoSheetState.hide()
-                                closeSheet()
-                            }
+                            // Its subtasks may be meant to follow, e.g. to another person.
+                            val change = SubtaskPlan.tagChange(
+                                mode.todo.text,
+                                sheetText,
+                                uiState.tagDefinitions,
+                                SubtaskPlan.decodeChoices(settings.subtaskTagChoices),
+                            )?.takeIf { SubtaskPlan.affected(sheetTree, mode.todo, it).isNotEmpty() }
+                            if (change != null) askTagChange = change else saveEdit(mode.todo, null)
                         },
                         enabled = sheetText.trim().isNotEmpty(),
                     ) {
@@ -1033,14 +831,7 @@ fun CategoryScreen(
                             onEdit = { openEdit(todo) },
                             onShowNote = { previewTodo = todo },
                             onAddSubtask = {
-                                sheetMode = TodoSheetMode.AddSubtask
-                                sheetParentTodo = todo
-                                sheetText = ""
-                                sheetMeta = if (settings.enableTasksPluginSupport) {
-                                    MarkdownParser.TasksMeta(createdDate = LocalDate.now().toString())
-                                } else {
-                                    MarkdownParser.TasksMeta()
-                                }
+                                subtaskPlan = OpenSubtaskPlan.forTask(settings, todo, sheetTree, uiState.tagDefinitions)
                             },
                             onRequestDelete = {
                                 deleteTodoTarget = todo

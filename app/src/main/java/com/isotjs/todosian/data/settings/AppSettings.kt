@@ -73,6 +73,8 @@ data class AppSettings(
     val somedayMonths: Int = DecisionTasks.DEFAULT_SOMEDAY_MONTHS,
     /** Lists (note URIs) that are never asked about there. */
     val decisionExcludedLists: Set<String> = emptySet(),
+    /** Which tags of a task go to its subtasks, see [com.isotjs.todosian.utils.SubtaskPlan.decodeChoices]. */
+    val subtaskTagChoices: Set<String> = emptySet(),
     /** Tab of the home screen shown when the app opens. */
     val startTab: StartTab = StartTab.LISTS,
     /** Home screen: open tasks per list, or the list tiles. */
