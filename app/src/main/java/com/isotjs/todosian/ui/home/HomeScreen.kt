@@ -550,6 +550,13 @@ fun HomeScreen(
             todo = request.todo,
             markers = settings.toTaskMarkers(),
             onDismiss = { preview = null },
+            // Not over an unsaved draft: it is about the note as it is now.
+            onPlaced = if (editFamily?.second?.isChanged == true) null else {
+                {
+                    editFamily = null
+                    viewModel.refresh(showLoading = false)
+                }
+            },
             onObsidianMissing = {
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }
             },

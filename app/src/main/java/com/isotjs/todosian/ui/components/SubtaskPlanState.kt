@@ -38,7 +38,7 @@ import java.time.LocalDate
  * Nothing reaches the note before [edit] is saved.
  */
 @Stable
-internal class SubtaskPlanState(private var settings: AppSettings) {
+internal class SubtaskPlanState(private var settings: AppSettings) : DragOrder {
     var definitions by mutableStateOf(TagDefinitions.EMPTY)
         private set
     var parentText by mutableStateOf("")
@@ -262,12 +262,12 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     fun canMove(id: Long, down: Boolean): Boolean = order.passedBy(id, down).isNotEmpty()
 
     /** The ids of the steps that [id] passes when it moves by one place. */
-    fun passedBy(id: Long, down: Boolean): List<Long> = order.passedBy(id, down).map { it.id }
+    override fun passedBy(id: Long, down: Boolean): List<Long> = order.passedBy(id, down).map { it.id }
 
     /** [id] and the steps that move with it. */
-    fun blockOf(id: Long): Set<Long> = order.blockOf(id).mapTo(HashSet()) { it.id }
+    override fun blockOf(id: Long): Set<Long> = order.blockOf(id).mapTo(HashSet()) { it.id }
 
-    fun move(id: Long, down: Boolean) {
+    override fun move(id: Long, down: Boolean) {
         steps = order.move(id, down)
     }
 

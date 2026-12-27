@@ -113,6 +113,8 @@ import com.isotjs.todosian.ui.components.AddTaskSheet
 import com.isotjs.todosian.ui.components.AiTagIdeas
 import com.isotjs.todosian.ui.components.AiTagIdeasState
 import com.isotjs.todosian.ui.components.OpenSubtaskPlan
+import com.isotjs.todosian.ui.components.PlaceTaskDialog
+import com.isotjs.todosian.ui.components.PlacedTask
 import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
 import com.isotjs.todosian.ui.components.SubtaskTagChangeDialog
 import com.isotjs.todosian.ui.components.SubtasksButton
@@ -228,6 +230,7 @@ fun CategoryScreen(
     var deleteTodoHasSubtasks by remember { mutableStateOf(false) }
     var moveTodoTarget by remember { mutableStateOf<Todo?>(null) }
     var showCopyOption by remember { mutableStateOf(false) }
+    var placeTask by remember { mutableStateOf<PlacedTask?>(null) }
     val sheetTree = remember(uiState.activeTodos, uiState.completedTodos) { TaskTree(uiState.activeTodos + uiState.completedTodos) }
     var subtaskPlan by remember { mutableStateOf<OpenSubtaskPlan?>(null) }
     fun openEdit(todo: Todo) {
@@ -663,12 +666,11 @@ fun CategoryScreen(
                             lists = targets.map { it.category },
                             startFrom = uiState.moveFrom,
                             onChoose = { list ->
-                                val todo = moveTodoTarget
-                                if (todo != null) {
-                                    if (showCopyOption) viewModel.copyTodo(todo, list.uri) else viewModel.moveTodo(todo, list.uri)
+                                val line = moveTodoTarget?.lineIndex
+                                val text = line?.let(uiState.lines::getOrNull)
+                                if (text != null) {
+                                    placeTask = PlacedTask(categoryUri, list.uri, line, text, showCopyOption, list.displayName)
                                 }
-                                moveTodoTarget = null
-                                showCopyOption = false
                             },
                             modifier = Modifier.heightIn(max = 440.dp),
                         )
@@ -676,6 +678,21 @@ fun CategoryScreen(
                 }
             }
         }
+    }
+
+    // Above the choice of the list, which "Back" returns to.
+    placeTask?.let { task ->
+        PlaceTaskDialog(
+            task = task,
+            onDismiss = { placeTask = null },
+            onPlaced = {
+                placeTask = null
+                moveTodoTarget = null
+                showCopyOption = false
+                viewModel.refreshFromDisk(showLoading = false)
+                if (task.copy) scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.category_copy_success)) }
+            },
+        )
     }
 
     var showPreview by remember { mutableStateOf(false) }
@@ -687,6 +704,14 @@ fun CategoryScreen(
             onDismiss = {
                 showPreview = false
                 previewTodo = null
+            },
+            // Not over an unsaved draft: it is about the note as it is now.
+            onPlaced = if (changed || subtaskPlan?.isChanged == true) null else {
+                {
+                    closeSheet()
+                    subtaskPlan = null
+                    viewModel.refreshFromDisk(showLoading = false)
+                }
             },
             onObsidianMissing = {
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.preview_obsidian_missing)) }

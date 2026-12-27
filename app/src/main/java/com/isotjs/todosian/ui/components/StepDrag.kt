@@ -38,12 +38,23 @@ import androidx.compose.ui.zIndex
 import com.isotjs.todosian.R
 import kotlin.math.abs
 
-/** A step held by its handle: it follows the finger and changes places with the steps it passes. */
+/** Rows whose order [StepDrag] changes. */
+internal interface DragOrder {
+    /** [id] and the rows that move with it. */
+    fun blockOf(id: Long): Set<Long>
+
+    /** The rows that [id] passes when it moves by one place; empty when it can't. */
+    fun passedBy(id: Long, down: Boolean): List<Long>
+
+    fun move(id: Long, down: Boolean)
+}
+
+/** A row held by its handle: it follows the finger and changes places with the rows it passes. */
 @Stable
-internal class StepDrag(private val state: SubtaskPlanState) {
+internal class StepDrag(private val state: DragOrder) {
     private var held by mutableStateOf<Long?>(null)
 
-    /** The held step and its own subtasks. */
+    /** The held row and those that move with it. */
     var block by mutableStateOf(emptySet<Long>())
         private set
 
