@@ -37,15 +37,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material3.SheetState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -156,17 +163,34 @@ fun AddTaskSheet(
     val aiShown = aiCleanupShown(settings)
 
     // Changes are not dropped by a swipe, a tap beside the sheet or Back: first ask.
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { value ->
-            if (value == SheetValue.Hidden && (draft.text.isNotBlank() || subtasks?.steps?.isNotEmpty() == true) && !closing) {
-                // Only noted here: the question comes once the sheet is back up (see AskWhenSheetIsUp).
-                if (!askDiscard) discardRequested = true
-                false
-            } else {
-                true
-            }
-        },
+    val confirmClose by rememberUpdatedState { value: SheetValue ->
+        if (value == SheetValue.Hidden && (draft.text.isNotBlank() || subtasks?.steps?.isNotEmpty() == true) && !closing) {
+            // Only noted here: the question comes once the sheet is back up (see AskWhenSheetIsUp).
+            if (!askDiscard) discardRequested = true
+            false
+        } else {
+            true
+        }
+    }
+    // Quick capture is small, smaller than the keyboard: slid in on its own, it stopped and was then
+    // pushed up a second time by the keyboard. So it starts up already, hidden, and shows once the
+    // keyboard starts to come: then it rides up on the keyboard in one move. The full form is tall
+    // enough that the keyboard hardly moves it, it slides in as usual.
+    val density = LocalDensity.current
+    val sheetState = remember {
+        SheetState(
+            skipPartiallyExpanded = true,
+            positionalThreshold = { with(density) { SHEET_POSITIONAL_THRESHOLD.toPx() } },
+            velocityThreshold = { with(density) { SHEET_VELOCITY_THRESHOLD.toPx() } },
+            initialValue = if (quickCapture) SheetValue.Expanded else SheetValue.Hidden,
+            confirmValueChange = { confirmClose(it) },
+        )
+    }
+    var revealed by remember { mutableStateOf(!quickCapture) }
+    val sheetAlpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(REVEAL_FADE_MS),
+        label = "sheetReveal",
     )
 
     var expanded by remember { mutableStateOf(!quickCapture) }
@@ -389,6 +413,7 @@ fun AddTaskSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.graphicsLayer { alpha = sheetAlpha },
         // Small quick capture: pulling the handle up shows all options.
         dragHandle = {
             Box(modifier = if (expanded) Modifier else Modifier.pullUp(pullDistance, expand)) {
@@ -397,6 +422,14 @@ fun AddTaskSheet(
         },
     ) {
         KeyboardFirstBackHandler()
+        if (!revealed) {
+            val ime = WindowInsets.ime
+            LaunchedEffect(Unit) {
+                // Without a soft keyboard (e.g. a hardware one) it shows after a moment anyway.
+                withTimeoutOrNull(REVEAL_WAIT_MS) { snapshotFlow { ime.getBottom(density) > 0 }.first { it } }
+                revealed = true
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -673,6 +706,16 @@ fun AddTaskSheet(
 
 /** How many subtasks the sheet names; the overview shows all of them. */
 private const val STEPS_SHOWN = 4
+
+/** How long quick capture waits, hidden, for the keyboard to start coming before it shows anyway. */
+private const val REVEAL_WAIT_MS = 500L
+
+/** Quick capture fades in while it rides up on the keyboard. */
+private const val REVEAL_FADE_MS = 120
+
+/** As Material's sheet: how far and how fast a drag must go to close the sheet. */
+private val SHEET_POSITIONAL_THRESHOLD = 56.dp
+private val SHEET_VELOCITY_THRESHOLD = 125.dp
 
 /** How far the small quick-capture sheet is pulled up to show all options. */
 private val PULL_UP_DISTANCE = 40.dp
