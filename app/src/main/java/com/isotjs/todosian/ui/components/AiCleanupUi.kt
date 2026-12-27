@@ -193,10 +193,11 @@ fun <T : Any> AiCleanupButton(
     }
 
     val description = stringResource(R.string.ai_cleanup_button)
+    val hasText = currentText().isNotBlank()
     EdgeIconButton(
         onClick = ::tap,
         selected = false,
-        enabled = !state.running,
+        enabled = hasText && !state.running,
         description = description,
     ) {
         if (state.running || status is AiStatus.Downloading) {
@@ -205,7 +206,7 @@ fun <T : Any> AiCleanupButton(
             BadgedSparkle(
                 badge = "AI",
                 filled = status == AiStatus.Available,
-                tint = MaterialTheme.colorScheme.tertiary,
+                tint = MaterialTheme.colorScheme.tertiary.copy(alpha = edgeIconAlpha(hasText)),
             )
         }
     }

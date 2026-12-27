@@ -95,12 +95,15 @@ internal fun SubtasksButton(count: Int, enabled: Boolean, onClick: () -> Unit) {
             Icon(
                 Icons.AutoMirrored.Filled.CallSplit,
                 contentDescription = null,
-                tint = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f),
+                tint = LocalContentColor.current.copy(alpha = edgeIconAlpha(enabled)),
                 modifier = Modifier.size(20.dp),
             )
         }
     }
 }
+
+/** Greys out the symbol of a button that has nothing to work on yet. */
+internal fun edgeIconAlpha(enabled: Boolean): Float = if (enabled) 1f else 0.38f
 
 /** A small round button on a text field's edge; [selected] fills it (e.g. recognition on). */
 @Composable
