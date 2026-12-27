@@ -47,6 +47,9 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     /** What steps can be suggested from; empty until it is read. */
     var sources by mutableStateOf(SubtaskSources())
 
+    /** Steps the AI suggested for the task as it was called then; null until it was asked. */
+    var aiSteps by mutableStateOf<Pair<String, List<String>>?>(null)
+
     /** The words in the "next step" field. */
     var newWords by mutableStateOf("")
 
@@ -57,6 +60,7 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
 
     // Steps whose words changed since tag words and dates were last looked for in them.
     private var unsettled = emptySet<Long>()
+    private var addedAs = emptyMap<Long, String>()
     private var nextId = 0L
 
     val parentTitle: String get() = TagDisplay.split(parentText, definitions, TagDisplaySettings()).title
@@ -131,13 +135,26 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     }
 
     /** Steps to offer now; those already there are left out. */
-    fun suggestions(): List<SubtaskSuggestion> = SubtaskSuggestions.find(parentTitle, sources, steps.map { it.words } + removed.map { it.text })
+    fun suggestions(): List<SubtaskSuggestion> = SubtaskSuggestions.find(parentTitle, sources, taken() + removed.map { it.text })
+
+    /** The AI's steps not taken yet; null when it was not asked about this task. */
+    fun openAiSteps(): List<String>? {
+        val (title, suggested) = aiSteps ?: return null
+        if (title != parentTitle) return null
+        val taken = taken()
+        return suggested.filter { step -> taken.none { it.equals(step, ignoreCase = true) } }
+    }
+
+    /** The steps as they read now and as they were added: tags and dates recognized in them leave their words. */
+    private fun taken(): List<String> = steps.flatMap { listOfNotNull(it.words, addedAs[it.id]) }
 
     fun addSteps(texts: List<String>) {
         val created = if (settings.enableTasksPluginSupport) LocalDate.now().toString() else null
         val on = parentItems.filter(::isOn)
         steps = steps + texts.map { text ->
-            val written = SubtaskStep.of(nextId++, text, MarkdownParser.TasksMeta(createdDate = created), definitions)
+            val id = nextId++
+            addedAs = addedAs + (id to text)
+            val written = SubtaskStep.of(id, text, MarkdownParser.TasksMeta(createdDate = created), definitions)
             on.fold(recognized(written)) { acc, item -> SubtaskPlan.give(acc, item, parentItems) }
         }
     }

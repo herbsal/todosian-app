@@ -683,9 +683,9 @@
     <string name="ai_cleanup_hint_message">Entfernt Füllwörter und Wiederholungen aus der Aufgabe, mit Gemini Nano. Läuft nur auf diesem Gerät, Texte verlassen das Handy nicht. Tags, Datum und Listen bleiben, wie sie sind. KI kann Fehler machen: Rückgängig geht immer.</string>
     <string name="ai_cleanup_hint_confirm">Verstanden</string>
     <string name="settings_section_ai">KI (Gemini Nano)</string>
-    <string name="settings_section_ai_summary">Aufgabentexte auf dem Gerät aufräumen</string>
-    <string name="settings_ai_cleanup">KI-Aufräumen anzeigen</string>
-    <string name="settings_ai_cleanup_subtitle">Ein ✨ mit „AI“ neben dem Textfeld entfernt Füllwörter und Wiederholungen</string>
+    <string name="settings_section_ai_summary">Aufgabentexte aufräumen und Schritte vorschlagen, auf dem Gerät</string>
+    <string name="settings_ai_cleanup">KI-Knöpfe anzeigen</string>
+    <string name="settings_ai_cleanup_subtitle">Ein ✨ mit „AI“ neben dem Textfeld entfernt Füllwörter und Wiederholungen. Bei Unteraufgaben schlägt die KI Schritte vor.</string>
     <string name="settings_ai_status_unknown">Wird geprüft…</string>
     <string name="settings_ai_status_downloading">Modell wird geladen…</string>
     <string name="settings_ai_status_downloading_bytes">Modell wird geladen… %1$s</string>
@@ -1091,4 +1091,10 @@
         <item>- Rest entsorgen</item>
         <item>- Putzen</item>
     </string-array>
+    <string name="ai_steps_button">Schritte mit KI vorschlagen</string>
+    <string name="ai_steps_again">KI nochmal fragen</string>
+    <string name="ai_steps_source">KI-Idee, auf diesem Gerät erzeugt. Sie kann falsch sein.</string>
+    <string name="ai_steps_none">Der KI ist kein neuer Schritt eingefallen</string>
+    <string name="ai_steps_failed">Die KI konnte keine Schritte vorschlagen</string>
+    <string name="ai_steps_not_ready_downloadable">Für neue Schritte braucht die App das Gemini-Nano-Modell „Vollständig“, das noch nicht auf diesem Gerät ist. „Kürzen“ kann nur umformulieren. Laden kannst du es in den KI-Einstellungen.</string>
 </resources>

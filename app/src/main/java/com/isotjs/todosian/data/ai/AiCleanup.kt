@@ -25,6 +25,7 @@ import com.google.mlkit.genai.prompt.generationConfig
 import com.google.mlkit.genai.prompt.modelConfig
 import com.isotjs.todosian.utils.TaskMarkers
 import com.isotjs.todosian.utils.ai.AiCleanupPrompt
+import com.isotjs.todosian.utils.ai.AiStepsPrompt
 import com.isotjs.todosian.utils.ai.AiTextGuard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -101,6 +102,12 @@ sealed interface AiCleanupResult {
     ) : AiCleanupResult
 }
 
+sealed interface AiStepsResult {
+    data class Suggested(val steps: List<String>) : AiStepsResult
+
+    data class Failed(val reason: AiFailure) : AiStepsResult
+}
+
 enum class AiFailure { BUSY, DAILY_LIMIT, TIMEOUT, UNSAFE, NOT_READY, LEFT_APP, OTHER }
 
 /**
@@ -111,6 +118,9 @@ object AiCleanup {
     private const val TAG = "AiCleanup"
     private const val SIZES_PREFS = "ai_download_sizes"
     private const val TIMEOUT_MS = 8_000L
+    private const val STEPS_TIMEOUT_MS = 20_000L
+    private const val CLEANUP_TOKENS = 96
+    private const val STEPS_TOKENS = 160
     private const val MAX_SHOWN_ANSWER = 200
     private const val BUSY_RETRY_MS = 1_000L
 
@@ -369,21 +379,60 @@ object AiCleanup {
         }
     }
 
-    private suspend fun generate(client: GenerativeModel, prompt: String, retryWhenBusy: Boolean): String {
+    /**
+     * The variant that can suggest steps, with its status. Only the Prompt API can: the rewriting
+     * adapter just rephrases what is there.
+     */
+    fun stepsModel(models: Map<AiModel, AiModelInfo> = _models.value): Pair<AiModel, AiStatus> {
+        val candidates = (listOfNotNull(preferred) + AiModel.FULL + AiModel.FAST).filter { it != AiModel.REWRITE }.distinct()
+        fun status(model: AiModel) = models[model]?.status ?: AiStatus.Unknown
+        val model = candidates.firstOrNull { status(it) == AiStatus.Available }
+            ?: candidates.firstOrNull { status(it) is AiStatus.Downloading }
+            ?: candidates.firstOrNull { status(it) == AiStatus.Downloadable }
+            ?: candidates.firstOrNull { status(it) == AiStatus.Preparing }
+            ?: candidates.first()
+        return model to status(model)
+    }
+
+    /** Asks for steps to split the task [title] into, other than the [existing] ones. */
+    suspend fun suggestSteps(title: String, existing: List<String>): AiStepsResult {
+        val (model, _) = stepsModel()
+        if (check(model) != AiStatus.Available) return AiStepsResult.Failed(AiFailure.NOT_READY)
+        return mutex.withLock {
+            try {
+                val answer = withTimeout(STEPS_TIMEOUT_MS) {
+                    generate(client(model), AiStepsPrompt.build(title, existing), retryWhenBusy = true, maxTokens = STEPS_TOKENS)
+                }
+                AiStepsResult.Suggested(AiStepsPrompt.stepsOf(answer, title, existing))
+            } catch (e: TimeoutCancellationException) {
+                AiStepsResult.Failed(AiFailure.TIMEOUT)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: GenAiException) {
+                Log.w(TAG, "Suggesting steps failed: ${e.errorCode}", e)
+                AiStepsResult.Failed(failureOf(e))
+            } catch (e: Exception) {
+                Log.w(TAG, "Suggesting steps failed", e)
+                AiStepsResult.Failed(AiFailure.OTHER)
+            }
+        }
+    }
+
+    private suspend fun generate(client: GenerativeModel, prompt: String, retryWhenBusy: Boolean, maxTokens: Int = CLEANUP_TOKENS): String {
         return try {
             val response = client.generateContent(
                 generateContentRequest(TextPart(prompt)) {
                     temperature = 0.1f
                     topK = 1
                     candidateCount = 1
-                    maxOutputTokens = 96
+                    maxOutputTokens = maxTokens
                 },
             )
             response.candidates.firstOrNull()?.text.orEmpty()
         } catch (e: GenAiException) {
             if (retryWhenBusy && e.errorCode == GenAiException.ErrorCode.BUSY) {
                 delay(BUSY_RETRY_MS)
-                generate(client, prompt, retryWhenBusy = false)
+                generate(client, prompt, retryWhenBusy = false, maxTokens = maxTokens)
             } else {
                 throw e
             }
