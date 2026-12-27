@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.core.content.edit
 import com.isotjs.todosian.data.settings.isInExcludedFolder
 import com.isotjs.todosian.data.settings.normalizeFolderPath
+import com.isotjs.todosian.utils.AlertRules
 import com.isotjs.todosian.utils.QuickListPattern
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +48,11 @@ class VaultSettings private constructor(context: Context) {
 
     /** Changes whenever a vault setting changes that affects which notes are read. */
     val version: StateFlow<Int> = _version.asStateFlow()
+
+    private val _alertVersion = MutableStateFlow(0)
+
+    /** Changes whenever a list or folder may announce more or less; the notes read stay the same. */
+    val alertVersion: StateFlow<Int> = _alertVersion.asStateFlow()
 
     init {
         migrateGlobalSettings()
@@ -132,6 +138,18 @@ class VaultSettings private constructor(context: Context) {
         if (name.isBlank()) remove(KEY_OBSIDIAN + folder) else putString(KEY_OBSIDIAN + folder, name.trim())
     }
 
+    /** Which lists and folders of this vault stay quiet on this device. */
+    fun alertRules(folder: Uri): AlertRules = AlertRules.decode(prefs.getStringSet(KEY_ALERTS + folder, emptySet()).orEmpty())
+
+    @Synchronized
+    fun changeAlertRules(folder: Uri, change: (AlertRules) -> AlertRules) {
+        val old = alertRules(folder)
+        val new = change(old)
+        if (new == old) return
+        prefs.edit { if (new.levels.isEmpty()) remove(KEY_ALERTS + folder) else putStringSet(KEY_ALERTS + folder, new.encode()) }
+        _alertVersion.value++
+    }
+
     fun scope(folder: Uri): VaultScope {
         val excluded = excludedFolders(folder) + if (hideTemplates(folder)) templateFolders(folder) else emptySet()
         return VaultScope(includeSubfolders(folder), excluded)
@@ -167,7 +185,7 @@ class VaultSettings private constructor(context: Context) {
     }
 
     private fun forgetSettings(folder: Uri) = change {
-        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST)
+        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST, KEY_ALERTS)
             .forEach { remove(it + folder) }
     }
 
@@ -218,6 +236,7 @@ class VaultSettings private constructor(context: Context) {
         private const val KEY_COLOR = "color|"
         private const val KEY_OBSIDIAN = "obsidian|"
         private const val KEY_QUICK_LIST = "quick_list|"
+        private const val KEY_ALERTS = "alerts|"
         private const val KEY_SUBFOLDERS = "subfolders|"
         private const val KEY_EXCLUDED = "excluded|"
         private const val KEY_HIDE_TEMPLATES = "hide_templates|"
@@ -232,6 +251,28 @@ class VaultSettings private constructor(context: Context) {
         fun get(context: Context): VaultSettings =
             instance ?: synchronized(this) { instance ?: VaultSettings(context).also { instance = it } }
     }
+}
+
+/** Whether the note [noteUri] was reached through the vault [folder]. */
+internal fun isNoteOf(folder: Uri, noteUri: String): Boolean {
+    if (noteUri.startsWith("$folder/document/")) return true
+    // The same folder may be escaped in another way than the app does it.
+    return runCatching {
+        val note = Uri.parse(noteUri)
+        note.authority == folder.authority &&
+            DocumentsContract.getTreeDocumentId(note) == DocumentsContract.getTreeDocumentId(folder)
+    }.getOrDefault(false)
+}
+
+/** The path of the note [noteUri] inside [folder], without `.md`, from the ids alone (no query). */
+internal fun notePathIn(folder: Uri, noteUri: String): String? = runCatching {
+    notePathFromIds(DocumentsContract.getTreeDocumentId(folder), DocumentsContract.getDocumentId(Uri.parse(noteUri)))
+}.getOrNull()
+
+internal fun notePathFromIds(treeId: String, documentId: String): String? {
+    if (!documentId.startsWith(treeId)) return null
+    val path = documentId.removePrefix(treeId).trimStart('/')
+    return path.takeIf { it.endsWith(".md", ignoreCase = true) }?.dropLast(3)
 }
 
 /** The last part of a folder's path, from its tree id alone (no query): `primary:Notes/Family` → `Family`. */

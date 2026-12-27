@@ -39,7 +39,13 @@ data class AppSettings(
     val conflictMode: ConflictMode = ConflictMode.SUGGEST,
     /** Which tasks get a stable `🆔` when the app writes their line anyway. */
     val taskIdMode: TaskIdMode = TaskIdMode.REMINDERS,
-    /** Main switch for reminders from reminder profiles; ⏰ in a line always rings. */
+    /** Tell about tasks that others add to the notes. */
+    val newTaskAlertsEnabled: Boolean = true,
+    /** Main switch for reminders at a time, from ⏰ in a line and from reminder profiles. */
+    val timedRemindersEnabled: Boolean = true,
+    /** The daily message about tasks that are due soon. */
+    val dailyOverviewEnabled: Boolean = true,
+    /** Switch for reminders from reminder profiles, on top of [timedRemindersEnabled]. */
     val profileRemindersEnabled: Boolean = true,
     /** Encoded [com.isotjs.todosian.utils.TagDisplaySettings]; empty = defaults. */
     val tagDisplay: String = "",

@@ -9,12 +9,17 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
 import com.isotjs.todosian.data.PreferencesManager
+import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.data.findReminderProfiles
 import com.isotjs.todosian.data.findTagNote
+import com.isotjs.todosian.data.isNoteOf
+import com.isotjs.todosian.data.notePathIn
 import com.isotjs.todosian.data.settings.DeletedNoteReminders
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
+import com.isotjs.todosian.utils.AlertLevel
 import com.isotjs.todosian.utils.MarkdownParser
+import com.isotjs.todosian.utils.SeenNote
 import com.isotjs.todosian.utils.SeenTask
 import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
@@ -140,46 +145,47 @@ object TaskReminderScheduler {
         val settings = SharedPrefsAppSettingsRepository(context).settings.first()
         val markers = settings.toTaskMarkers()
         val folders = (listOfNotNull(preferences.getFolderUri()) + preferences.getExtraFolderUris()).distinct()
-        val alertFiles = preferences.getNewTaskAlertFiles()
+        val vaultSettings = VaultSettings.get(context)
         val tagDisplay = TagDisplaySettings.decode(settings.tagDisplay)
 
         val sync = VaultSync.get(context)
         sync.retainFolders(folders)
-        val candidates = folders.flatMap { folder ->
-            val notes = runCatching { sync.notes(folder) }
-                .getOrElse { emptyList() }
+        val looks = folders.associateWith { folder -> runCatching { sync.notes(folder) }.getOrElse { emptyList() } }
+        // "Already shown", "already seen" and a list's own alert level stay with a renamed note.
+        val renames = sync.takeRenames()
+        val deletions = sync.takeDeletions()
+        NewTaskAlerts.carryOver(context, renames)
+        carryOverAlertRules(vaultSettings, folders, renames)
+        val news = mutableListOf<NewTaskNews>()
+        val candidates = looks.flatMap { (folder, notes) ->
+            val rules = vaultSettings.alertRules(folder)
+            val watched = mutableListOf<SeenNote>()
             val profile = if (settings.profileRemindersEnabled) loadProfile(context, preferences, folder) else null
             val personScope = preferences.getPersonScope(folder)
             // Always read: notifications show the tags as symbols, as in the app.
             val definitions = loadTagDefinitions(context, folder)
             val display = { text: String -> TagDisplay.plainText(text, definitions, tagDisplay) }
-            notes.flatMap { synced ->
+            val fromNotes = notes.flatMap { synced ->
                 val file = synced.entry
+                val fileKey = file.ref.toString()
                 // Notes come from the note index; only changed ones were read.
                 val readLines = synced.takeIf { it.isKnown }?.lines
                 val lines = readLines.orEmpty()
+                val allOpen = MarkdownParser.parse(lines, markers).filter { !it.isDone }
+                watched += SeenNote(
+                    key = fileKey,
+                    open = readLines?.let { allOpen.map { todo -> SeenTask(todo.text, lines.getOrElse(todo.lineIndex) { todo.text }) } },
+                )
+                if (!settings.timedRemindersEnabled || rules.levelOf(file.relativePath) == AlertLevel.NONE) return@flatMap emptyList()
                 // Only tasks of the people chosen on this device remind, also those with ⏰.
-                val open = MarkdownParser.parse(lines, markers)
-                    .filter { !it.isDone }
-                    .filter { todo -> personScope?.allows(todo.text, definitions) ?: true }
-                if (readLines != null && file.ref.toString() in alertFiles) {
-                    runCatching {
-                        NewTaskAlerts.check(
-                            context = context,
-                            fileKey = file.ref.toString(),
-                            listName = file.relativePath.substringAfterLast('/').removeSuffix(".md"),
-                            open = open.map { todo -> SeenTask(todo.text, lines.getOrElse(todo.lineIndex) { todo.text }) },
-                            display = display,
-                        )
-                    }.onFailure { Log.w(TAG, "Checking for new tasks failed", it) }
-                }
+                val open = allOpen.filter { todo -> personScope?.allows(todo.text, definitions) ?: true }
                 val direct = open.mapNotNull { todo ->
                     val reminder = MarkdownParser.parseReminder(todo.reminder) ?: return@mapNotNull null
-                    ReminderCandidate(file.ref.toString(), todo.text, reminder, todo.lineIndex, taskId = todo.taskId)
+                    ReminderCandidate(fileKey, todo.text, reminder, todo.lineIndex, taskId = todo.taskId)
                 }
                 val fromProfile = profile?.let {
                     ProfileReminderPlanner.candidates(
-                        fileKey = file.ref.toString(),
+                        fileKey = fileKey,
                         todos = open.map { todo ->
                             ProfileTodo(
                                 text = todo.text,
@@ -197,13 +203,24 @@ object TaskReminderScheduler {
                 }.orEmpty()
                 (direct + fromProfile).map { it.copy(displayText = display(it.text)) }
             }
+            // Every note is looked at, also a quiet one, so allowing it later tells nothing old.
+            runCatching {
+                val paths = notes.associate { it.entry.ref.toString() to it.entry.relativePath }
+                NewTaskAlerts.look(context, folder, vaultSettings.scope(folder), watched).forEach { (fileKey, tasks) ->
+                    val path = paths.getValue(fileKey)
+                    val mine = tasks.filter { personScope?.allows(it.text, definitions) ?: true }
+                    if (settings.newTaskAlertsEnabled && mine.isNotEmpty() && rules.levelOf(path) == AlertLevel.ALL) {
+                        news += NewTaskNews(fileKey, path.substringAfterLast('/'), mine.map { it.text to display(it.text) })
+                    }
+                }
+            }.onFailure { Log.w(TAG, "Checking for new tasks failed", it) }
+            fromNotes
         }
 
-        NewTaskAlerts.keepOnly(context, alertFiles)
+        NewTaskAlerts.retainFolders(context, folders)
+        NewTaskAlerts.announce(context, news)
         val prefs = statePrefs(context)
-        // "Already shown" stays with a task whose note was renamed or whose text was fixed.
-        val renames = sync.takeRenames()
-        val deletions = sync.takeDeletions()
+        // "Already shown" also stays with a task whose text was fixed.
         val notified = TaskReminderPlanner.carryOverNotified(readNotified(prefs), candidates, renames)
         val plan = TaskReminderPlanner.plan(candidates, LocalDateTime.now(), notified, settings.reminderRepeat)
 
@@ -233,6 +250,15 @@ object TaskReminderScheduler {
             putStringSet(KEY_NOTIFIED, encode(notified))
         }
         Log.d(TAG, "Planned ${plan.size} reminder(s), set ${changed.size}, cancelled ${cancelled.size}")
+    }
+
+    private fun carryOverAlertRules(vaultSettings: VaultSettings, folders: List<Uri>, renames: Map<String, String>) {
+        renames.forEach { (old, new) ->
+            val folder = folders.firstOrNull { isNoteOf(it, old) && isNoteOf(it, new) } ?: return@forEach
+            val oldPath = notePathIn(folder, old) ?: return@forEach
+            val newPath = notePathIn(folder, new) ?: return@forEach
+            vaultSettings.changeAlertRules(folder) { it.renamed(oldPath, newPath) }
+        }
     }
 
     /** The reminder profile chosen on this device for [folder], or null. */

@@ -56,4 +56,12 @@ class VaultSettingsTest {
         assertEquals("Notes", folderNameFromTreeId("1234-ABCD:Notes"))
         assertEquals("primary", folderNameFromTreeId("primary:"))
     }
+
+    @Test
+    fun notePathComesFromTheIds() {
+        assertEquals("Home/Shopping", notePathFromIds("primary:Notes", "primary:Notes/Home/Shopping.md"))
+        assertEquals("Inbox", notePathFromIds("primary:", "primary:Inbox.md"))
+        assertNull(notePathFromIds("primary:Notes", "primary:Other/Inbox.md"))
+        assertNull(notePathFromIds("primary:Notes", "primary:Notes/Picture.png"))
+    }
 }

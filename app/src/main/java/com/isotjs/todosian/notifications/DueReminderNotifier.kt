@@ -19,9 +19,11 @@ import com.isotjs.todosian.R
 import com.isotjs.todosian.data.MarkdownEntry
 import com.isotjs.todosian.data.PreferencesManager
 import com.isotjs.todosian.data.SyncedNote
+import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.VaultSync
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
+import com.isotjs.todosian.utils.AlertLevel
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
@@ -51,7 +53,7 @@ object DueReminderNotifier {
         val appContext = context.applicationContext
 
         val settings = SharedPrefsAppSettingsRepository(appContext).settings.first()
-        if (!settings.enableTasksPluginSupport) return false
+        if (!settings.enableTasksPluginSupport || !settings.dailyOverviewEnabled) return false
 
         if (!canPostNotifications(appContext)) return false
 
@@ -172,7 +174,9 @@ object DueReminderNotifier {
         fun todosIn(uri: Uri, notes: List<SyncedNote>): List<DueTodo> {
             if (notes.isEmpty()) return emptyList()
             val definitions = TaskReminderScheduler.loadTagDefinitions(context, uri)
-            return notes.flatMap { synced -> parseDueTodos(synced, today, markers) }
+            val rules = VaultSettings.get(context).alertRules(uri)
+            return notes.filter { rules.levelOf(it.entry.relativePath) != AlertLevel.NONE }
+                .flatMap { synced -> parseDueTodos(synced, today, markers) }
                 .map { it.copy(displayText = TagDisplay.plainText(it.text, definitions, tagDisplay)) }
         }
         // An extra folder that went missing must not hide the reminders of the others.
