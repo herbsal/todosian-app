@@ -5,6 +5,7 @@ import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.ListRow
 import com.isotjs.todosian.utils.ListBlocks
 import com.isotjs.todosian.utils.DateChecks
+import com.isotjs.todosian.ui.components.AskWhenSheetIsUp
 import com.isotjs.todosian.ui.components.subtaskBadge
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.ui.components.DateCheckHints
@@ -212,13 +213,15 @@ fun CategoryScreen(
     val scope = rememberCoroutineScope()
     // A draft with changes is not dropped by a swipe, a tap beside the sheet or Back: first ask.
     var askDiscardDraft by remember { mutableStateOf(false) }
+    var discardRequested by remember { mutableStateOf(false) }
     var draftChanged by remember { mutableStateOf(false) }
     var closingSheet by remember { mutableStateOf(false) }
     val todoSheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden && draftChanged && !closingSheet) {
-                askDiscardDraft = true
+                // Only noted here: the question comes once the sheet is back up (see AskWhenSheetIsUp).
+                if (!askDiscardDraft) discardRequested = true
                 false
             } else {
                 true
@@ -280,6 +283,10 @@ fun CategoryScreen(
         sheetParentTodo = null
         sheetFirstStep = null
         sheetMoves = RelatedMoves()
+    }
+    AskWhenSheetIsUp(todoSheetState, discardRequested) {
+        discardRequested = false
+        askDiscardDraft = true
     }
     if (askDiscardDraft) {
         AlertDialog(
