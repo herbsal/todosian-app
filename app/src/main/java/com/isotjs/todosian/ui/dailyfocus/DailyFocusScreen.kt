@@ -247,11 +247,19 @@ fun DailyFocusScreen(
                 appSettingsRepository = appSettingsRepository,
                 fileRepository = fileRepository,
                 noteUri = editedTask.categoryUri,
-                onDismiss = { subtaskPlan = null },
-                onDone = {
-                    viewModel.editSubtasks(editedTask, plan.edit(settings.enableTasksPluginSupport))
+                title = if (plan.isEdit) R.string.category_edit_todo_title else R.string.subtask_plan_title,
+                initialStep = plan.openStep,
+                onShowNote = { preview = NotePreviewRequest(editedTask.categoryUri, it) },
+                onDismiss = {
                     subtaskPlan = null
-                    closeSheet()
+                    if (sheetMode == null) dismissSheet()
+                },
+                onDone = {
+                    if (plan.isChanged) {
+                        viewModel.editSubtasks(editedTask.copy(todo = plan.task), plan.edit(settings.enableTasksPluginSupport))
+                    }
+                    subtaskPlan = null
+                    if (sheetMode == null) dismissSheet() else closeSheet()
                 },
             )
         }
@@ -466,6 +474,13 @@ fun DailyFocusScreen(
                 }
         }
         fun openEditor(task: DailyFocusTask) {
+            // With others above or below it, all of them are edited together.
+            val definitions = tagDefinitionsByCategory[task.categoryUri] ?: TagDefinitions.EMPTY
+            task.tree?.let { OpenSubtaskPlan.forEdit(settings, task.todo, it, definitions) }?.let {
+                sheetTask = task
+                subtaskPlan = it
+                return
+            }
             sheetMode = TodoSheetMode.Edit(task.todo)
             sheetText = task.todo.text
             sheetMeta = MarkdownParser.TasksMeta(

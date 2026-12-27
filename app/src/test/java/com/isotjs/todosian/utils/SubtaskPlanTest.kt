@@ -119,7 +119,7 @@ class SubtaskPlanTest {
         val b = existing(lines, 4)
         val edit = SubtaskEdit(
             parentText = "Big party",
-            steps = listOf(b, existing(lines, 1).copy(words = "A new")),
+            steps = listOf(existing(lines, 1).copy(words = "A new"), b),
         )
         assertFalse(b.isChanged)
         assertEquals(

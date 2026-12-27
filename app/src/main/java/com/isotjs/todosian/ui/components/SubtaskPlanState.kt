@@ -13,6 +13,7 @@ import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.PassOn
 import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.SubtaskEdit
+import com.isotjs.todosian.utils.SubtaskOrder
 import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.SubtaskSources
 import com.isotjs.todosian.utils.SubtaskStep
@@ -86,7 +87,10 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     val parentTitle: String get() = titleOf(parentText)
 
     val isChanged: Boolean
-        get() = parentEdited || newWords.isNotBlank() || removed.isNotEmpty() || steps.any { it.existing == null || it.isChanged }
+        get() = parentEdited || newWords.isNotBlank() || removed.isNotEmpty() ||
+            steps.any { it.existing == null || it.isChanged } || SubtaskOrder.isChanged(steps)
+
+    private val order: SubtaskOrder get() = SubtaskOrder(steps, tree, parent?.lineIndex)
 
     /**
      * Starts with the open subtasks of [parent]. [lines] is the note as it will be with the changes
@@ -240,11 +244,60 @@ internal class SubtaskPlanState(private var settings: AppSettings) {
     fun addSteps(texts: List<String>) = texts.forEach { addStep(it) }
 
     private fun addStep(text: String, tags: List<String> = emptyList()) {
+        steps = steps + newStep(text, tags)
+    }
+
+    /** Adds an empty step after [id] to be written in its details; returns its id. */
+    fun addStepAfter(id: Long): Long {
+        val step = newStep("")
+        steps = order.insertAfter(id, step)
+        return step.id
+    }
+
+    /** New steps left without words are none. */
+    fun dropEmpty() {
+        if (steps.any { it.existing == null && it.words.isBlank() }) steps = steps.filter { it.existing != null || it.words.isNotBlank() }
+    }
+
+    fun canMove(id: Long, down: Boolean): Boolean = order.passedBy(id, down).isNotEmpty()
+
+    /** The ids of the steps that [id] passes when it moves by one place. */
+    fun passedBy(id: Long, down: Boolean): List<Long> = order.passedBy(id, down).map { it.id }
+
+    /** [id] and the steps that move with it. */
+    fun blockOf(id: Long): Set<Long> = order.blockOf(id).mapTo(HashSet()) { it.id }
+
+    fun move(id: Long, down: Boolean) {
+        steps = order.move(id, down)
+    }
+
+    private fun aboveStep(step: SubtaskStep): SubtaskStep? {
+        val line = step.existing?.parentLine ?: return null
+        return steps.firstOrNull { it.existing?.lineIndex == line }
+    }
+
+    /** The task right above [step] as it reads now. */
+    fun aboveOf(step: SubtaskStep): Todo? =
+        aboveStep(step)?.let { above -> above.existing?.edited(above.text, above.meta) } ?: currentParent
+
+    /** Moves the task right above [step] to its day. */
+    fun moveAboveOf(step: SubtaskStep) {
+        val day = DateChecks.dayOf(step.meta) ?: return
+        val above = aboveStep(step)
+        if (above != null) {
+            update(above.id) { it.copy(meta = DateChecks.movedTo(it.meta, day)) }
+        } else {
+            parentEdited = true
+            setDraft(parentText, DateChecks.movedTo(parentMeta, day), definitions)
+        }
+    }
+
+    private fun newStep(text: String, tags: List<String> = emptyList()): SubtaskStep {
         val created = if (settings.enableTasksPluginSupport) LocalDate.now().toString() else null
         val id = nextId++
-        addedAs = addedAs + (id to text)
+        if (text.isNotBlank()) addedAs = addedAs + (id to text)
         val written = SubtaskStep.of(id, TagText.join(text, tags), MarkdownParser.TasksMeta(createdDate = created), definitions)
-        steps = steps + parentItems.filter(::isOn).fold(recognized(written)) { acc, item -> SubtaskPlan.give(acc, item, parentItems) }
+        return parentItems.filter(::isOn).fold(recognized(written)) { acc, item -> SubtaskPlan.give(acc, item, parentItems) }
     }
 
     fun update(id: Long, change: (SubtaskStep) -> SubtaskStep) {
@@ -331,10 +384,16 @@ internal class OpenSubtaskPlan private constructor(
     val state: SubtaskPlanState,
     /** Opened to add a subtask: the cursor goes to the empty row. */
     val addStep: Boolean,
+    /** Opened to edit a task that has others above or below it. */
+    val isEdit: Boolean,
+    /** The step to show right away. */
+    val openStep: Long?,
     private val draftText: String?,
     private val draftMeta: MarkdownParser.TasksMeta?,
     private val moveParent: Boolean,
 ) {
+    val isChanged: Boolean get() = state.isChanged || draftText != null
+
     /** What to write: the steps, and the task itself when the edit sheet changed it. */
     fun edit(tasksPlugin: Boolean): SubtaskEdit {
         val edit = state.edit()
@@ -346,7 +405,18 @@ internal class OpenSubtaskPlan private constructor(
 
     companion object {
         fun forTask(settings: AppSettings, todo: Todo, tree: TaskTree, definitions: TagDefinitions): OpenSubtaskPlan =
-            OpenSubtaskPlan(todo, SubtaskPlanState(settings).apply { load(todo, tree, definitions) }, true, null, null, false)
+            OpenSubtaskPlan(todo, SubtaskPlanState(settings).apply { load(todo, tree, definitions) }, true, false, null, null, null, false)
+
+        /**
+         * To edit [todo] together with the tasks above and below it, opened at [todo]; null when there
+         * are none that are open.
+         */
+        fun forEdit(settings: AppSettings, todo: Todo, tree: TaskTree, definitions: TagDefinitions): OpenSubtaskPlan? {
+            val top = tree.openFamilyOf(todo) ?: return null
+            val state = SubtaskPlanState(settings).apply { load(top, tree, definitions) }
+            val step = state.steps.firstOrNull { it.existing?.lineIndex == todo.lineIndex }
+            return OpenSubtaskPlan(top, state, false, true, step?.id, null, null, false)
+        }
 
         /** From the edit sheet: its [text], [meta] and [moves] are saved together with the subtasks. */
         fun forDraft(
@@ -367,7 +437,7 @@ internal class OpenSubtaskPlan private constructor(
                 setDraft(text, meta, definitions)
             }
             val changed = text != todo.text || meta != todo.toMeta().copy(id = meta.id)
-            return OpenSubtaskPlan(todo, state, false, text.takeIf { changed }, meta.takeIf { changed }, moves.moveParent)
+            return OpenSubtaskPlan(todo, state, false, false, null, text.takeIf { changed }, meta.takeIf { changed }, moves.moveParent)
         }
     }
 }

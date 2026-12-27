@@ -350,10 +350,11 @@ object MarkdownParser {
         val parentLine = lines[parentLineIndex]
         val match = todoRegex.matchEntire(parentLine) ?: return null
         val parentIndentPrefix = match.groupValues[1]
-        val parentIndentLevel = indentLevel(parentIndentPrefix)
 
-        val indentUnit = inferIndentUnit(parentIndentPrefix)
-        val newIndentPrefix = parentIndentPrefix + indentUnit
+        val tree = TaskTree(parse(lines, markers))
+        val parent = tree.at(parentLineIndex) ?: return null
+        val newIndentPrefix = tree.childrenOf(parent).lastOrNull()?.let { indentPrefixOf(lines[it.lineIndex]) }
+            ?: (parentIndentPrefix + inferIndentUnit(parentIndentPrefix))
 
         val newLine = buildTodoLine(
             text = cleaned,
@@ -363,19 +364,22 @@ object MarkdownParser {
             markers = markers,
         )
 
-        var insertIndex = parentLineIndex + 1
-        while (insertIndex < lines.size) {
-            val nextLine = lines[insertIndex]
-            val nextMatch = todoRegex.matchEntire(nextLine) ?: break
-            val nextIndent = nextMatch.groupValues[1]
-            if (indentLevel(nextIndent) > parentIndentLevel) {
-                insertIndex++
-            } else {
-                break
-            }
-        }
+        return lines.toMutableList().apply { add(blockEnd(lines, tree, parent), newLine) }
+    }
 
-        return lines.toMutableList().apply { add(insertIndex, newLine) }
+    fun indentPrefixOf(line: String): String = line.takeWhile { it == ' ' || it == '\t' }
+
+    /** The line after [todo], its subtasks and the notes indented below them. */
+    fun blockEnd(lines: List<String>, tree: TaskTree, todo: Todo): Int {
+        var end = (tree.subtasksOf(todo).lastOrNull() ?: todo).lineIndex + 1
+        var next = end
+        while (next < lines.size) {
+            val line = lines[next++]
+            if (line.isBlank()) continue
+            if (todoRegex.matches(line) || indentOf(line) <= todo.indentLevel) break
+            end = next
+        }
+        return end
     }
 
     /** Removes the task and its subtasks; notes between them stay. */

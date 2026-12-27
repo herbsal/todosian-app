@@ -79,7 +79,7 @@ data class SubtaskEdit(
     /** The task's own text and fields when they were changed too; null leaves its line alone. */
     val parentText: String? = null,
     val parentMeta: MarkdownParser.TasksMeta? = null,
-    /** The open subtasks as they should be, new ones at the end. */
+    /** The open subtasks as they should be, in their order. */
     val steps: List<SubtaskStep> = emptyList(),
     /** Subtasks to delete, each with its own subtasks. */
     val removed: List<Todo> = emptyList(),
@@ -198,11 +198,17 @@ object SubtaskPlan {
         fun claim(expected: Todo): Todo? = find(below, expected)?.also { below.remove(it) }
 
         var result = lines
+        val ids = arrayOfNulls<Long>(lines.size)
         // Lines keep their number while texts change.
         for (step in edit.steps) {
             val existing = step.existing?.takeIf { step.isChanged } ?: continue
             val line = (claim(existing) ?: return null).lineIndex
+            ids[line] = step.id
             result = edited(result, line, step.text, step.meta, tasksPlugin, markers)
+        }
+        for (step in edit.steps) {
+            val existing = step.existing?.takeIf { !step.isChanged } ?: continue
+            claim(existing)?.let { ids[it.lineIndex] = step.id }
         }
         val gone = HashSet<Int>()
         for (todo in edit.removed) {
@@ -219,7 +225,10 @@ object SubtaskPlan {
         }
         // All of them are below the task, so its own line stays where it is.
         result = result.filterIndexed { index, _ -> index !in gone }
+        val idsLeft = ids.filterIndexedTo(mutableListOf()) { index, _ -> index !in gone }
         edit.steps.filter { it.existing == null && it.words.isNotBlank() }.forEach { step ->
+            val before = TaskTree(MarkdownParser.parse(result, markers))
+            idsLeft.add(MarkdownParser.blockEnd(result, before, before.at(task.lineIndex) ?: return null), step.id)
             result = MarkdownParser.addSubTodo(
                 lines = result,
                 parentLineIndex = task.lineIndex,
@@ -229,7 +238,8 @@ object SubtaskPlan {
                 markers = markers,
             ) ?: return null
         }
-        return result
+        if (!SubtaskOrder.isChanged(edit.steps)) return result
+        return SubtaskOrder.write(result, task.lineIndex, idsLeft, edit.steps.map { it.id }, markers)
     }
 
     /**

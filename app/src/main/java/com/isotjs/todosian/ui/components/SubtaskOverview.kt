@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -28,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -39,6 +39,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -82,10 +85,12 @@ import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
+import com.isotjs.todosian.ui.preview.ShowInNoteButton
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.PassOn
+import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.SubtaskStep
 import com.isotjs.todosian.utils.SubtaskTemplate
@@ -119,8 +124,12 @@ internal fun SubtaskOverviewDialog(
     focusNewStep: Boolean = false,
     /** Where the task itself is edited when it is not in a note yet; null opens it from here. */
     onEditParent: (() -> Unit)? = null,
+    title: Int = R.string.subtask_plan_title,
+    /** The step to show first, instead of the overview. */
+    initialStep: Long? = null,
+    onShowNote: ((Todo) -> Unit)? = null,
 ) {
-    var openStep by remember { mutableStateOf<Long?>(null) }
+    var openStep by remember { mutableStateOf(initialStep) }
     var showDiscard by remember { mutableStateOf(false) }
     var firstDay by remember { mutableStateOf<LocalDate?>(null) }
     var templates by remember { mutableStateOf<TemplatesRequest?>(null) }
@@ -134,20 +143,22 @@ internal fun SubtaskOverviewDialog(
         if (askDiscard && state.isChanged) showDiscard = true else onDismiss()
     }
 
+    fun closeStep() {
+        state.settle()
+        state.dropEmpty()
+        openStep = null
+    }
+
     fun done() {
         state.addNewWords()
         state.settle()
+        state.dropEmpty()
         onDone(firstDay)
     }
 
     Dialog(
         onDismissRequest = {
-            if (openStep != null) {
-                state.settle()
-                openStep = null
-            } else {
-                close()
-            }
+            if (openStep != null) closeStep() else close()
         },
         // The keyboard makes the screen shorter instead of pushing its top bar out of view.
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -159,15 +170,15 @@ internal fun SubtaskOverviewDialog(
                 initialIndex = index,
                 settings = settings,
                 appSettingsRepository = appSettingsRepository,
-                onBack = {
-                    state.settle()
-                    openStep = null
-                },
+                onBack = ::closeStep,
                 onDone = ::done,
+                onShowNote = onShowNote,
             )
         } else {
             Overview(
                 state = state,
+                title = title,
+                onShowNote = onShowNote,
                 onRemember = appSettingsRepository::setSubtaskTagChoices,
                 onEditParent = onEditParent ?: { editParent = true },
                 onOpen = { openStep = it.id },
@@ -237,6 +248,8 @@ private class TemplatesRequest(val template: SubtaskTemplate?)
 @Composable
 private fun Overview(
     state: SubtaskPlanState,
+    title: Int,
+    onShowNote: ((Todo) -> Unit)?,
     onRemember: (Set<String>) -> Unit,
     onEditParent: () -> Unit,
     onOpen: (SubtaskStep) -> Unit,
@@ -249,14 +262,20 @@ private fun Overview(
     onSaveTemplate: () -> Unit,
     ai: @Composable () -> Unit,
 ) {
+    val scroll = rememberScrollState()
+    val drag = remember(state) { StepDrag(state) }
+    drag.ScrollAtTheEdges(scroll)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = stringResource(R.string.subtask_plan_title)) },
+                title = { Text(text = stringResource(title)) },
                 navigationIcon = {
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_cancel)) }
                 },
-                actions = { TextButton(onClick = onDone) { Text(text = stringResource(R.string.subtask_plan_done)) } },
+                actions = {
+                    state.currentParent?.let { parent -> if (onShowNote != null) ShowInNoteButton(onClick = { onShowNote(parent) }) }
+                    TextButton(onClick = onDone) { Text(text = stringResource(R.string.subtask_plan_done)) }
+                },
             )
         },
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -266,7 +285,8 @@ private fun Overview(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .onGloballyPositioned { drag.viewport = it }
+                .verticalScroll(scroll)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             ParentCard(state, onRemember, onEditParent)
@@ -287,13 +307,19 @@ private fun Overview(
                 }
                 val level = state.steps.mapNotNull { it.existing?.indentLevel }.minOrNull() ?: 0
                 state.steps.forEach { step ->
-                    StepRow(
-                        step = step,
-                        state = state,
-                        depth = (step.existing?.indentLevel ?: level) - level,
-                        onClick = { onOpen(step) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    // Keeps the row, and with it the finger's hold on it, while it changes places.
+                    key(step.id) {
+                        Column(modifier = Modifier.draggedStep(drag, step.id)) {
+                            StepRow(
+                                step = step,
+                                state = state,
+                                depth = (step.existing?.indentLevel ?: level) - level,
+                                drag = drag,
+                                onClick = { onOpen(step) },
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
                 }
                 NewStepField(state, focusNewStep)
             }
@@ -363,15 +389,19 @@ private fun passOnLabel(item: PassOn, today: LocalDate): String =
         ?: TagDisplay.labelOf(item.tag, item.group, item.term)
 
 @Composable
-private fun StepRow(step: SubtaskStep, state: SubtaskPlanState, depth: Int, onClick: () -> Unit) {
+private fun StepRow(step: SubtaskStep, state: SubtaskPlanState, depth: Int, drag: StepDrag, onClick: () -> Unit) {
+    val up = state.canMove(step.id, down = false)
+    val down = state.canMove(step.id, down = true)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClickLabel = stringResource(R.string.subtask_plan_open_step), onClick = onClick)
-            .padding(start = 20.dp * depth, top = 12.dp, bottom = 12.dp),
+            .moveActions(up, down) { state.move(step.id, it) }
+            .padding(start = 20.dp * depth),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        if (up || down) DragHandle(drag, step.id)
+        Column(modifier = Modifier.weight(1f).padding(vertical = 12.dp)) {
             Text(
                 text = step.words.ifBlank { stringResource(R.string.notification_task_reminder_untitled) },
                 style = MaterialTheme.typography.bodyLarge,
@@ -581,6 +611,7 @@ private fun StepDetails(
     appSettingsRepository: AppSettingsRepository,
     onBack: () -> Unit,
     onDone: () -> Unit,
+    onShowNote: ((Todo) -> Unit)?,
 ) {
     val pager = rememberPagerState(initialPage = initialIndex) { state.steps.size }
     val scope = rememberCoroutineScope()
@@ -622,16 +653,33 @@ private fun StepDetails(
             fun go(page: Int) {
                 scope.launch { pager.animateScrollToPage(page) }
             }
-            Row(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)) {
-                state.steps.getOrNull(pager.currentPage - 1)?.let { previous ->
-                    TextButton(onClick = { go(pager.currentPage - 1) }, modifier = Modifier.weight(1f, fill = false)) {
-                        Text(text = "‹ ${previous.words}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    state.steps.getOrNull(pager.currentPage - 1)?.let { previous ->
+                        TextButton(onClick = { go(pager.currentPage - 1) }) {
+                            Text(text = "‹ ${previous.words}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
-                Spacer(modifier = Modifier.weight(0.1f))
-                state.steps.getOrNull(pager.currentPage + 1)?.let { next ->
-                    TextButton(onClick = { go(pager.currentPage + 1) }, modifier = Modifier.weight(1f, fill = false)) {
-                        Text(text = "${next.words} ›", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FilledTonalButton(
+                    enabled = current?.words?.isNotBlank() == true,
+                    onClick = {
+                        val step = current ?: return@FilledTonalButton
+                        val added = state.addStepAfter(step.id)
+                        go(state.steps.indexOfFirst { it.id == added })
+                    },
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(text = stringResource(R.string.subtask_plan_new_step), modifier = Modifier.padding(start = 8.dp))
+                }
+                Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.weight(1f)) {
+                    state.steps.getOrNull(pager.currentPage + 1)?.let { next ->
+                        TextButton(onClick = { go(pager.currentPage + 1) }) {
+                            Text(text = "${next.words} ›", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -646,7 +694,7 @@ private fun StepDetails(
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier.weight(1f),
             ) { page ->
-                state.steps.getOrNull(page)?.let { step -> StepPage(step, state, settings, appSettingsRepository) }
+                state.steps.getOrNull(page)?.let { step -> StepPage(step, state, settings, appSettingsRepository, isShown = pager.settledPage == page, onShowNote) }
             }
         }
     }
@@ -688,8 +736,20 @@ private fun PageDots(count: Int, current: Int) {
 }
 
 @Composable
-private fun StepPage(step: SubtaskStep, state: SubtaskPlanState, settings: AppSettings, appSettingsRepository: AppSettingsRepository) {
+private fun StepPage(
+    step: SubtaskStep,
+    state: SubtaskPlanState,
+    settings: AppSettings,
+    appSettingsRepository: AppSettingsRepository,
+    isShown: Boolean,
+    onShowNote: ((Todo) -> Unit)?,
+) {
     val aiCleanup = remember { AiCleanupState<String>() }
+    val focusRequester = remember { FocusRequester() }
+    // A new step is there to be written.
+    LaunchedEffect(isShown) {
+        if (isShown && step.existing == null && step.words.isBlank()) runCatching { focusRequester.requestFocus() }
+    }
     var focused by remember { mutableStateOf(false) }
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -711,6 +771,7 @@ private fun StepPage(step: SubtaskStep, state: SubtaskPlanState, settings: AppSe
                 )
             },
             buttons = {
+                step.existing?.let { todo -> if (onShowNote != null) ShowInNoteButton(onClick = { onShowNote(todo) }) }
                 if (aiShown) {
                     AiCleanupButton(
                         state = aiCleanup,
@@ -734,6 +795,7 @@ private fun StepPage(step: SubtaskStep, state: SubtaskPlanState, settings: AppSe
                 label = { Text(text = stringResource(R.string.category_add_subtask_hint)) },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(focusRequester)
                     .onFocusEvent {
                         if (focused && !it.isFocused) state.settle()
                         focused = it.isFocused
@@ -761,6 +823,15 @@ private fun StepPage(step: SubtaskStep, state: SubtaskPlanState, settings: AppSe
                 meta = step.meta,
                 onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },
                 useEmojisInUi = settings.tasksPluginUseEmojisInUi,
+            )
+            DateCheckHints(
+                meta = step.meta,
+                onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },
+                todo = null,
+                tree = null,
+                parent = state.aboveOf(step),
+                moves = RelatedMoves(),
+                onMovesChange = { state.moveAboveOf(step) },
             )
         }
     }
