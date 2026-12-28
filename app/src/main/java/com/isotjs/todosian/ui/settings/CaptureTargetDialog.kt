@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,7 +80,6 @@ import com.isotjs.todosian.utils.CaptureTarget
 import com.isotjs.todosian.utils.QuickListPattern
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** One line on where new tasks of the vault [folder] go today. */
 @Composable
@@ -341,7 +341,7 @@ private fun PreviewCard(target: CaptureTarget, today: LocalDate) {
     val nextMonth = today.withDayOfMonth(1).plusMonths(1)
     val now = target.pathOn(today) ?: return
     val next = target.pathOn(nextMonth)?.takeIf { it != now }
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val from = remember(nextMonth, locale) {
         nextMonth.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMM"), locale))
     }
