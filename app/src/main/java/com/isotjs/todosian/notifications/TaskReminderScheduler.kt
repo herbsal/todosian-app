@@ -20,6 +20,7 @@ import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.DeletedNoteReminders
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
 import com.isotjs.todosian.utils.AlertLevel
+import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.SeenNote
 import com.isotjs.todosian.utils.SeenTask
@@ -162,7 +163,7 @@ object TaskReminderScheduler {
         val renames = sync.takeRenames()
         val deletions = sync.takeDeletions()
         NewTaskAlerts.carryOver(context, renames)
-        carryOverAlertRules(vaultSettings, folders, renames)
+        carryOverListRules(vaultSettings, folders, renames)
         val news = mutableListOf<NewTaskNews>()
         val candidates = looks.flatMap { (folder, notes) ->
             val rules = vaultSettings.alertRules(folder)
@@ -289,12 +290,12 @@ object TaskReminderScheduler {
             .any { it.reminder == candidate.reminder && TaskReminderPlanner.keyOf(it) in notified }
     }
 
-    private fun carryOverAlertRules(vaultSettings: VaultSettings, folders: List<Uri>, renames: Map<String, String>) {
+    private fun carryOverListRules(vaultSettings: VaultSettings, folders: List<Uri>, renames: Map<String, String>) {
         renames.forEach { (old, new) ->
             val folder = folders.firstOrNull { isNoteOf(it, old) && isNoteOf(it, new) } ?: return@forEach
             val oldPath = notePathIn(folder, old) ?: return@forEach
             val newPath = notePathIn(folder, new) ?: return@forEach
-            vaultSettings.changeAlertRules(folder) { it.renamed(oldPath, newPath) }
+            ListRuleKind.entries.forEach { kind -> vaultSettings.changeListRules(kind, folder) { it.renamed(oldPath, newPath) } }
         }
     }
 

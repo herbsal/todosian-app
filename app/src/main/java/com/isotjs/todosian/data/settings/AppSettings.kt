@@ -72,8 +72,6 @@ data class AppSettings(
     val decisionOverdueDays: Int = DecisionTasks.DEFAULT_OVERDUE_DAYS,
     /** Months until a task put off to "someday" comes back; 0 = never. */
     val somedayMonths: Int = DecisionTasks.DEFAULT_SOMEDAY_MONTHS,
-    /** Lists (note URIs) that are never asked about there. */
-    val decisionExcludedLists: Set<String> = emptySet(),
     /** Which tags of a task go to its subtasks, see [com.isotjs.todosian.utils.SubtaskPlan.decodeChoices]. */
     val subtaskTagChoices: Set<String> = emptySet(),
     /** What the AI is asked for when a task is split. */

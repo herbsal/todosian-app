@@ -897,12 +897,10 @@
     </plurals>
     <string name="settings_someday_text">Gilt für neue Entscheidungen. Daten, die schon in deinen Notizen stehen, bleiben.</string>
     <string name="settings_decision_lists">Beteiligte Listen</string>
-    <string name="settings_decision_lists_hint">Schalte Listen wie Pack- oder Einkaufslisten ab. Neue Listen sind von selbst dabei.</string>
+    <string name="settings_decision_lists_hint">Tippe rechts, um zu wechseln. Was auf „Nicht fragen“ steht, lässt der Tab „Entscheiden“ aus, zum Beispiel Pack- oder Einkaufslisten. Sonst bleibt es überall sichtbar. Gilt nur auf diesem Gerät.</string>
+    <string name="decision_lists_ask">Fragen</string>
+    <string name="decision_lists_skip">Nicht fragen</string>
     <string name="settings_decision_lists_all">Alle Listen</string>
-    <plurals name="settings_decision_lists_off">
-        <item quantity="one">%1$d Liste abgeschaltet</item>
-        <item quantity="other">%1$d Listen abgeschaltet</item>
-    </plurals>
     <string name="settings_tasks_plugin_off_title">Tasks-Plugin-Unterstützung ausschalten?</string>
     <string name="settings_tasks_plugin_off_text">Solange sie aus ist:\n\n• Daten, Erinnerungszeiten, Priorität und Wiederholung sind ausgeblendet und lassen sich in der App nicht setzen.\n• Der Tab „Entscheiden“ fehlt.\n• Die tägliche Erinnerung an bald fällige Aufgaben entfällt.\n• Beim Abhaken einer wiederkehrenden Aufgabe entsteht keine nächste.\n\nWas schon in deinen Notizen steht, bleibt erhalten.</string>
     <string name="settings_tasks_plugin_off_keep">Anlassen</string>

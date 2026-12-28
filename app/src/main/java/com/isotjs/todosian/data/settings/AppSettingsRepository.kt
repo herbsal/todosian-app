@@ -105,8 +105,6 @@ interface AppSettingsRepository {
 
     fun setSomedayMonths(months: Int) {}
 
-    fun setDecisionExcludedLists(uris: Set<String>) {}
-
     fun setSubtaskTagChoices(choices: Set<String>) {}
     fun setAiPlanParts(parts: Set<AiPlanPart>) {}
 
@@ -330,10 +328,6 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putInt(KEY_SOMEDAY_MONTHS, months) }
     }
 
-    override fun setDecisionExcludedLists(uris: Set<String>) {
-        prefs.edit { putStringSet(KEY_DECISION_EXCLUDED_LISTS, uris) }
-    }
-
     override fun setSubtaskTagChoices(choices: Set<String>) {
         prefs.edit { putStringSet(KEY_SUBTASK_TAG_CHOICES, choices) }
     }
@@ -438,7 +432,6 @@ class SharedPrefsAppSettingsRepository(
             aiPlanParts = prefs.getStringSet(KEY_AI_PLAN_PARTS, null)
                 ?.let { names -> AiPlanPart.entries.filterTo(LinkedHashSet()) { it.name in names } } ?: AiPlanPart.entries.toSet(),
             subtaskTagChoices = prefs.getStringSet(KEY_SUBTASK_TAG_CHOICES, emptySet()).orEmpty().toSet(),
-            decisionExcludedLists = prefs.getStringSet(KEY_DECISION_EXCLUDED_LISTS, emptySet()).orEmpty().toSet(),
             homeCollapsed = prefs.getStringSet(KEY_HOME_COLLAPSED, emptySet()).orEmpty().toSet(),
         )
     }
@@ -511,7 +504,6 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_SOMEDAY_MONTHS = "someday_months"
         private const val KEY_AI_PLAN_PARTS = "ai_plan_parts"
         private const val KEY_SUBTASK_TAG_CHOICES = "subtask_tag_choices"
-        private const val KEY_DECISION_EXCLUDED_LISTS = "decision_excluded_lists"
         private const val KEY_HOME_COLLAPSED = "home_collapsed"
         private const val KEY_TODO_SORT_GROUP = "todo_sort_group"
     }

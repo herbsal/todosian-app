@@ -65,8 +65,23 @@ class AlertRulesTest {
 
     @Test
     fun tapGoesRoundTheLevels() {
-        assertEquals(AlertLevel.REMINDERS, AlertLevel.ALL.next())
-        assertEquals(AlertLevel.ALL, AlertLevel.NONE.next())
+        assertEquals(AlertLevel.REMINDERS, ListRuleKind.ALERTS.next(AlertLevel.ALL))
+        assertEquals(AlertLevel.ALL, ListRuleKind.ALERTS.next(AlertLevel.NONE))
+    }
+
+    @Test
+    fun decisionsAreOnlyAskedAboutOrNot() {
+        assertEquals(AlertLevel.NONE, ListRuleKind.DECISIONS.next(AlertLevel.ALL))
+        assertEquals(AlertLevel.ALL, ListRuleKind.DECISIONS.next(AlertLevel.NONE))
+    }
+
+    @Test
+    fun listsSwitchedOffBeforeStayOffAndTheirNeighboursOn() {
+        val rules = AlertRules.without(listOf("Home/Shopping", "Inbox"))
+        assertEquals(AlertLevel.NONE, rules.levelOf("Home/Shopping"))
+        assertEquals(AlertLevel.NONE, rules.levelOf("Inbox"))
+        assertEquals(AlertLevel.ALL, rules.levelOf("Home/Repairs"))
+        assertEquals(none, AlertRules.without(emptyList()))
     }
 
     private val paths = listOf("Inbox", "Home/Shopping", "Home/Deep/Plan", "Garden/Plants")

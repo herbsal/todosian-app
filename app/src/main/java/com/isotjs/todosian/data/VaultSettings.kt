@@ -11,6 +11,7 @@ import com.isotjs.todosian.data.settings.normalizeFolderPath
 import com.isotjs.todosian.utils.AlertRules
 import com.isotjs.todosian.utils.HiddenNotes
 import com.isotjs.todosian.utils.HiddenRules
+import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.utils.QuickListPattern
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,10 +56,10 @@ class VaultSettings private constructor(context: Context) {
     /** Changes whenever a vault setting changes that affects which notes are read. */
     val version: StateFlow<Int> = _version.asStateFlow()
 
-    private val _alertVersion = MutableStateFlow(0)
+    private val _rulesVersion = MutableStateFlow(0)
 
-    /** Changes whenever a list or folder may announce more or less; the notes read stay the same. */
-    val alertVersion: StateFlow<Int> = _alertVersion.asStateFlow()
+    /** Changes whenever the [listRules] of a vault change; the notes read stay the same. */
+    val rulesVersion: StateFlow<Int> = _rulesVersion.asStateFlow()
 
     init {
         migrateGlobalSettings()
@@ -185,15 +186,25 @@ class VaultSettings private constructor(context: Context) {
     }
 
     /** Which lists and folders of this vault stay quiet on this device. */
-    fun alertRules(folder: Uri): AlertRules = AlertRules.decode(prefs.getStringSet(KEY_ALERTS + folder, emptySet()).orEmpty())
+    fun alertRules(folder: Uri): AlertRules = listRules(ListRuleKind.ALERTS, folder)
+
+    fun changeAlertRules(folder: Uri, change: (AlertRules) -> AlertRules) = changeListRules(ListRuleKind.ALERTS, folder, change)
+
+    /** The levels of lists and folders of this vault for [kind], on this device. */
+    fun listRules(kind: ListRuleKind, folder: Uri): AlertRules = AlertRules.decode(stored(rulesKey(kind) + folder))
 
     @Synchronized
-    fun changeAlertRules(folder: Uri, change: (AlertRules) -> AlertRules) {
-        val old = alertRules(folder)
+    fun changeListRules(kind: ListRuleKind, folder: Uri, change: (AlertRules) -> AlertRules) {
+        val old = listRules(kind, folder)
         val new = change(old)
         if (new == old) return
-        prefs.edit { if (new.levels.isEmpty()) remove(KEY_ALERTS + folder) else putStringSet(KEY_ALERTS + folder, new.encode()) }
-        _alertVersion.value++
+        prefs.edit { store(rulesKey(kind) + folder, new.encode()) }
+        _rulesVersion.value++
+    }
+
+    private fun rulesKey(kind: ListRuleKind): String = when (kind) {
+        ListRuleKind.ALERTS -> KEY_ALERTS
+        ListRuleKind.DECISIONS -> KEY_DECISIONS
     }
 
     fun scope(folder: Uri): VaultScope {
@@ -231,7 +242,7 @@ class VaultSettings private constructor(context: Context) {
     }
 
     private fun forgetSettings(folder: Uri) = change {
-        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST, KEY_ALERTS, KEY_EXCLUDED_NOTES, KEY_SHARED_HIDDEN)
+        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST, KEY_ALERTS, KEY_DECISIONS, KEY_EXCLUDED_NOTES, KEY_SHARED_HIDDEN)
             .forEach { remove(it + folder) }
     }
 
@@ -267,6 +278,19 @@ class VaultSettings private constructor(context: Context) {
             }
             appPrefs.edit { remove(KEY_GLOBAL_OBSIDIAN) }
         }
+        // Lists left out of "Needs a decision" used to be one set of note URIs for all vaults.
+        if (!prefs.getBoolean(KEY_MIGRATED_DECISIONS, false)) {
+            val notes = appPrefs.getStringSet(KEY_GLOBAL_DECISIONS, emptySet()).orEmpty()
+            val folders = listOfNotNull(preferences.getFolderUri()) + preferences.getExtraFolderUris()
+            prefs.edit {
+                folders.forEach { folder ->
+                    val paths = notes.filter { isNoteOf(folder, it) }.mapNotNull { notePathIn(folder, it) }
+                    store(KEY_DECISIONS + folder, AlertRules.without(paths).encode())
+                }
+                putBoolean(KEY_MIGRATED_DECISIONS, true)
+            }
+            appPrefs.edit { remove(KEY_GLOBAL_DECISIONS) }
+        }
     }
 
     companion object {
@@ -283,6 +307,9 @@ class VaultSettings private constructor(context: Context) {
         private const val KEY_OBSIDIAN = "obsidian|"
         private const val KEY_QUICK_LIST = "quick_list|"
         private const val KEY_ALERTS = "alerts|"
+        private const val KEY_DECISIONS = "decisions|"
+        private const val KEY_MIGRATED_DECISIONS = "migrated_decisions_v1"
+        private const val KEY_GLOBAL_DECISIONS = "decision_excluded_lists"
         private const val KEY_SUBFOLDERS = "subfolders|"
         private const val KEY_EXCLUDED = "excluded|"
         private const val KEY_EXCLUDED_NOTES = "excluded_notes|"

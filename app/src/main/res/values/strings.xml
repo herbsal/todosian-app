@@ -897,12 +897,10 @@
     </plurals>
     <string name="settings_someday_text">Applies to new decisions. Dates already in your notes stay.</string>
     <string name="settings_decision_lists">Lists that take part</string>
-    <string name="settings_decision_lists_hint">Switch off lists such as packing or shopping lists. New lists take part on their own.</string>
+    <string name="settings_decision_lists_hint">Tap on the right to switch. The tab leaves out what is set to “Don’t ask”, e.g. packing or shopping lists; it stays visible everywhere else. Only on this device.</string>
+    <string name="decision_lists_ask">Ask</string>
+    <string name="decision_lists_skip">Don’t ask</string>
     <string name="settings_decision_lists_all">All lists</string>
-    <plurals name="settings_decision_lists_off">
-        <item quantity="one">%1$d list switched off</item>
-        <item quantity="other">%1$d lists switched off</item>
-    </plurals>
     <string name="settings_tasks_plugin_off_title">Turn off Tasks plugin support?</string>
     <string name="settings_tasks_plugin_off_text">While it is off:\n\n• Dates, reminder times, priority and repetition are hidden and cannot be set in the app.\n• The “Decide” tab is gone.\n• The daily reminder for tasks due soon stops.\n• Checking off a repeating task does not create the next one.\n\nWhat is already in your notes stays there.</string>
     <string name="settings_tasks_plugin_off_keep">Keep it on</string>
