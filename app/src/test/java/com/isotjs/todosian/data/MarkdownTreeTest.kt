@@ -45,4 +45,10 @@ class MarkdownTreeTest {
         )
         assertEquals(listOf("root", "projects", "deep"), result.folderIds)
     }
+
+    @Test
+    fun foldersAreListedWithTheirPaths() {
+        assertEquals(listOf("Projects", "Projects/Deep"), walk(recursive = true).folderPaths)
+        assertEquals(emptyList<String>(), walk(recursive = false).folderPaths)
+    }
 }

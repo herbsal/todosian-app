@@ -26,7 +26,12 @@ internal data class MarkdownTree<T>(
     val folderIds: List<String>,
     val conflictPaths: List<String> = emptyList(),
     val conflictDocs: Map<String, Pair<T, T>> = emptyMap(),
+    /** The subfolders that were listed, relative to the selected folder, e.g. `Projects/Old`. */
+    val folderPaths: List<String> = emptyList(),
 )
+
+/** What a vault holds, as paths relative to it; notes without `.md`. */
+data class VaultPlaces(val notes: List<String> = emptyList(), val folders: List<String> = emptyList())
 
 /** Folder at the root of a notes folder that holds Todosian's own notes (keywords, reminder profiles). */
 internal const val CONFIG_FOLDER_NAME = "Todosian"
@@ -71,12 +76,14 @@ internal fun walkMarkdownTree(
 ): MarkdownTree<String> {
     val files = mutableListOf<MarkdownEntry<String>>()
     val folderIds = mutableListOf<String>()
+    val folderPaths = mutableListOf<String>()
     val conflicts = mutableListOf<String>()
     val conflictDocs = LinkedHashMap<String, Pair<String, String>>()
     val pending = ArrayDeque(listOf(rootId to ""))
     while (pending.isNotEmpty()) {
         val (folderId, prefix) = pending.removeFirst()
         folderIds.add(folderId)
+        if (prefix.isNotEmpty()) folderPaths.add(prefix.dropLast(1))
         for (child in listChildren(folderId)) {
             if (child.isDirectory) {
                 val isConfig = prefix.isEmpty() && child.name.equals(CONFIG_FOLDER_NAME, ignoreCase = true)
@@ -90,7 +97,7 @@ internal fun walkMarkdownTree(
             }
         }
     }
-    return MarkdownTree(files, folderIds, conflicts, conflictDocs)
+    return MarkdownTree(files, folderIds, conflicts, conflictDocs, folderPaths)
 }
 
 /** SAF version of [walkMarkdownTree]: one query per folder, instead of DocumentFile's several queries per child. */
@@ -118,6 +125,7 @@ internal fun scanMarkdownTree(context: Context, treeUri: Uri, recursive: Boolean
             DocumentsContract.buildDocumentUriUsingTree(treeUri, doc.first) to
                 DocumentsContract.buildDocumentUriUsingTree(treeUri, doc.second)
         },
+        folderPaths = tree.folderPaths,
     )
 }
 

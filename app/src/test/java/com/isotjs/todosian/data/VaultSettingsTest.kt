@@ -73,4 +73,13 @@ class VaultSettingsTest {
         assertNull(notePathFromIds("primary:Notes", "primary:Other/Inbox.md"))
         assertNull(notePathFromIds("primary:Notes", "primary:Notes/Picture.png"))
     }
+
+    @Test
+    fun problemsWithTheListForNewTasksAreNamed() {
+        val flat = VaultScope(recursive = false, excluded = setOf("Archive"))
+        assertNull(flat.problemWith("Inbox"))
+        assertEquals(CaptureProblem.SUBFOLDERS_OFF, flat.problemWith("Notes/2026/2026_12"))
+        assertEquals(CaptureProblem.HIDDEN, flat.problemWith("Archive/2026/2026_12"))
+        assertNull(flat.copy(recursive = true).problemWith("Notes/2026/2026_12"))
+    }
 }

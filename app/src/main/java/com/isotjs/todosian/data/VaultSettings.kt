@@ -9,13 +9,14 @@ import androidx.core.content.edit
 import com.isotjs.todosian.data.settings.isInExcludedFolder
 import com.isotjs.todosian.data.settings.normalizeFolderPath
 import com.isotjs.todosian.utils.AlertRules
+import com.isotjs.todosian.utils.CaptureTarget
 import com.isotjs.todosian.utils.HiddenNotes
 import com.isotjs.todosian.utils.HiddenRules
 import com.isotjs.todosian.utils.ListRuleKind
-import com.isotjs.todosian.utils.QuickListPattern
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
 /** Which notes of a vault the app reads: with or without subfolders, minus [excluded] folders and [excludedNotes]. */
@@ -29,7 +30,17 @@ data class VaultScope(val recursive: Boolean, val excluded: Set<String>, val exc
     /** Whether the note [relPath] is left out on its own or with a folder. */
     fun hides(relPath: String): Boolean =
         isInExcludedFolder(relPath, excluded) || excludedNotes.any { it.equals(relPath, ignoreCase = true) }
+
+    /** Why tasks written to the note [relPath] would not show in the app; null when they do. */
+    fun problemWith(relPath: String): CaptureProblem? = when {
+        hides(relPath) -> CaptureProblem.HIDDEN
+        !includes(relPath) -> CaptureProblem.SUBFOLDERS_OFF
+        else -> null
+    }
 }
+
+/** Why new tasks go to the Inbox instead of the chosen list. */
+enum class CaptureProblem { HIDDEN, SUBFOLDERS_OFF }
 
 /**
  * One selected folder as the user sees it. [isDefault] is the vault new tasks go to when no
@@ -170,15 +181,34 @@ class VaultSettings private constructor(context: Context) {
     /** The vault name Obsidian knows this folder by; null means the folder's name. */
     fun obsidianName(folder: Uri): String? = prefs.getString(KEY_OBSIDIAN + folder, null)?.takeIf { it.isNotBlank() }
 
-    /**
-     * Where ⚡ quick capture and the widget put new tasks in this vault: a path with date
-     * placeholders (see [com.isotjs.todosian.utils.QuickListPattern]); null when not set.
-     */
-    fun quickListPattern(folder: Uri): String? = prefs.getString(KEY_QUICK_LIST + folder, null)?.takeIf { it.isNotBlank() }
+    /** Where ⚡ quick capture, the widget and shared text put new tasks in this vault when no list is named. */
+    fun captureTarget(folder: Uri): CaptureTarget =
+        prefs.getString(KEY_FIXED_LIST + folder, null)?.let { CaptureTarget.Fixed(it) }
+            ?: CaptureTarget.of(prefs.getString(KEY_QUICK_LIST + folder, null).orEmpty())
 
-    fun setQuickListPattern(folder: Uri, pattern: String) = change {
-        val normalized = QuickListPattern.normalize(pattern)
-        if (normalized.isEmpty()) remove(KEY_QUICK_LIST + folder) else putString(KEY_QUICK_LIST + folder, normalized)
+    fun setCaptureTarget(folder: Uri, target: CaptureTarget) = change {
+        // A note's path is kept apart from the patterns, since its name may have any character.
+        remove(KEY_FIXED_LIST + folder)
+        remove(KEY_QUICK_LIST + folder)
+        if (target is CaptureTarget.Fixed) putString(KEY_FIXED_LIST + folder, target.path)
+        target.pattern?.let { putString(KEY_QUICK_LIST + folder, it) }
+    }
+
+    /**
+     * The path of the note new tasks go to on [date]; null for the Inbox. Also null when the note
+     * would not be shown (see [captureProblem]), since a task in it would not be seen again.
+     */
+    fun capturePath(folder: Uri, date: LocalDate): String? =
+        captureTarget(folder).pathOn(date)?.takeIf { scope(folder).includes(it) }
+
+    fun captureProblem(folder: Uri, date: LocalDate): CaptureProblem? =
+        captureTarget(folder).pathOn(date)?.let { scope(folder).problemWith(it) }
+
+    /** The note [old] is now called [new], or was deleted when [new] is null: a fixed list goes with it. */
+    fun onNoteMoved(folder: Uri, old: String, new: String?) {
+        val fixed = captureTarget(folder) as? CaptureTarget.Fixed ?: return
+        if (!fixed.path.equals(old, ignoreCase = true)) return
+        setCaptureTarget(folder, new?.let { CaptureTarget.Fixed(it) } ?: CaptureTarget.Inbox)
     }
 
     fun setObsidianName(folder: Uri, name: String) = change {
@@ -242,7 +272,7 @@ class VaultSettings private constructor(context: Context) {
     }
 
     private fun forgetSettings(folder: Uri) = change {
-        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST, KEY_ALERTS, KEY_DECISIONS, KEY_EXCLUDED_NOTES, KEY_SHARED_HIDDEN)
+        listOf(KEY_SUBFOLDERS, KEY_EXCLUDED, KEY_HIDE_TEMPLATES, KEY_TEMPLATES, KEY_NAME, KEY_COLOR, KEY_OBSIDIAN, KEY_QUICK_LIST, KEY_FIXED_LIST, KEY_ALERTS, KEY_DECISIONS, KEY_EXCLUDED_NOTES, KEY_SHARED_HIDDEN)
             .forEach { remove(it + folder) }
     }
 
@@ -291,6 +321,17 @@ class VaultSettings private constructor(context: Context) {
             }
             appPrefs.edit { remove(KEY_GLOBAL_DECISIONS) }
         }
+        // The fallback list used to be one note for all vaults; it only counted in its own vault,
+        // and only when that had no list for quick capture.
+        preferences.getDefaultAddTaskFileUri()?.toString()?.let { note ->
+            val folders = listOfNotNull(preferences.getFolderUri()) + preferences.getExtraFolderUris()
+            val folder = folders.firstOrNull { isNoteOf(it, note) }
+            val path = folder?.let { notePathIn(it, note) }
+            if (path != null && prefs.getString(KEY_QUICK_LIST + folder, null).isNullOrBlank()) {
+                prefs.edit { putString(KEY_FIXED_LIST + folder, path) }
+            }
+            preferences.clearDefaultAddTaskFileUri()
+        }
     }
 
     companion object {
@@ -306,6 +347,7 @@ class VaultSettings private constructor(context: Context) {
         private const val KEY_COLOR = "color|"
         private const val KEY_OBSIDIAN = "obsidian|"
         private const val KEY_QUICK_LIST = "quick_list|"
+        private const val KEY_FIXED_LIST = "fixed_list|"
         private const val KEY_ALERTS = "alerts|"
         private const val KEY_DECISIONS = "decisions|"
         private const val KEY_MIGRATED_DECISIONS = "migrated_decisions_v1"

@@ -205,8 +205,6 @@
     <string name="settings_new_todo_file_position">Add new todos</string>
     <string name="settings_new_todo_file_position_top">Top of file</string>
     <string name="settings_new_todo_file_position_bottom">Bottom of file</string>
-    <string name="settings_default_add_task_file">Fallback list</string>
-    <string name="settings_default_add_task_file_inbox">Inbox</string>
 
     <string name="settings_enable_tasks_plugin_support">Enable Tasks Plugin Support</string>
     <string name="settings_enable_tasks_plugin_support_subtitle">Parse and edit Obsidian Tasks metadata (dates, priority, recurrence).</string>
@@ -533,7 +531,7 @@
     <string name="settings_section_focus">Daily focus &amp; decisions</string>
     <string name="settings_section_focus_summary">What the two tabs show</string>
     <string name="settings_section_capture">Adding tasks</string>
-    <string name="settings_section_capture_summary">Fallback list, tag recognition, subtasks</string>
+    <string name="settings_section_capture_summary">Target per vault, tag recognition, subtasks</string>
     <string name="settings_section_reminders">Reminders</string>
     <string name="settings_section_reminders_summary">New tasks, times, exceptions</string>
     <string name="settings_section_tags">Tags &amp; quick views</string>
@@ -800,10 +798,42 @@
     <string name="vault_color_option">Color %1$d</string>
     <string name="vault_default">Use as default</string>
     <string name="vault_default_subtitle">New tasks go here when no other vault is chosen.</string>
-    <string name="vault_quick_list">List for quick capture</string>
-    <string name="vault_quick_list_none">Not set: the fallback list from “Adding tasks”, else the Inbox.</string>
-    <string name="vault_quick_list_hint">⚡ Quick capture and the widget put new tasks into this list. Placeholders in braces: {YYYY} year, {YY} short year, {MM} month, also combined like {YYYY_MM}. A missing list or folder is created when the first task is saved. Leave empty to use the Inbox.</string>
-    <string name="vault_quick_list_placeholder">Notes/{YYYY}/{YYYY_MM} quick notes</string>
+    <string name="capture_target_title">When no list is named</string>
+    <string name="capture_target_vault_title">%1$s: new tasks</string>
+    <string name="capture_target_inbox">Inbox</string>
+    <string name="capture_target_fixed">Fixed list</string>
+    <string name="capture_target_fixed_hint">Always the same note</string>
+    <string name="capture_target_monthly">A new note every month</string>
+    <string name="capture_target_monthly_hint">Created with the first task</string>
+    <string name="capture_target_custom">Your own pattern</string>
+    <string name="capture_target_custom_hint">Path with placeholders for year and month</string>
+    <string name="capture_target_month_section">Monthly note</string>
+    <string name="capture_target_folder">Folder</string>
+    <string name="capture_target_vault_root">Right in the vault</string>
+    <string name="capture_target_suffix">Addition to the file name</string>
+    <string name="capture_target_suffix_hint">Optional, for example “quick notes”</string>
+    <string name="capture_target_suffix_none">No addition</string>
+    <string name="capture_target_suffix_invalid">These characters don’t work in a file name</string>
+    <string name="capture_target_suffix_differs">The monthly notes already there have another name, for example “%1$s”. This creates a second note for the same month.</string>
+    <string name="capture_target_preview">What it looks like in the vault</string>
+    <string name="capture_target_now">now</string>
+    <string name="capture_target_from">from %1$s</string>
+    <string name="capture_target_summary_monthly">Monthly, now %1$s</string>
+    <string name="capture_target_summary_custom">Your own pattern, now %1$s</string>
+    <string name="capture_target_problem_hidden">This place is hidden, so new tasks go to the Inbox.</string>
+    <string name="capture_target_problem_subfolders">Subfolders are off in this vault, so new tasks go to the Inbox.</string>
+    <string name="capture_target_show_subfolders">Turn subfolders on</string>
+    <string name="capture_target_pick_folder">Choose a folder</string>
+    <string name="capture_target_pick_note">Choose a list</string>
+    <string name="capture_target_search_folder">Search folders</string>
+    <string name="capture_target_not_hidden">Hidden, can’t be chosen</string>
+    <string name="capture_target_bad_name">A character in the name doesn’t work here</string>
+    <string name="capture_target_has_months">Already has monthly notes, their name is kept</string>
+    <string name="capture_target_use_folder">Use this folder</string>
+    <string name="capture_target_new_folder">New folder …</string>
+    <string name="capture_target_new_folder_hint">New folder in “%1$s”. It is created with the first task.</string>
+    <string name="capture_target_pattern_hint">Placeholders in braces: {YYYY} year, {YY} short year, {MM} month, also combined like {YYYY_MM}. A missing note or folder is created with the first task.</string>
+    <string name="capture_target_pattern_placeholder">Notes/{YYYY}/{YYYY_MM} quick notes</string>
     <string name="vault_quick_list_preview">This month: %1$s</string>
     <string name="vault_quick_list_invalid">Unknown placeholder or invalid path</string>
     <string name="vault_folder">Folder</string>
@@ -1224,10 +1254,10 @@
         <item>An undated task with a creation date only appears after 3 days.</item>
         <item>One round has at most 10 tasks.</item>
     </string-array>
-    <string-array name="info_fallback_list">
-        <item>New tasks go here if you name no list and the vault has no list for quick capture.</item>
-        <item>Applies in the app and in the widget.</item>
-        <item>Without a choice it is the Inbox.</item>
+    <string-array name="info_capture_target">
+        <item>New tasks go here if you name or choose no list.</item>
+        <item>Applies to ⚡ quick capture, the widget and shared text. In an open list, tasks stay in that list.</item>
+        <item>Monthly notes of earlier months leave the overview once everything in them is done. The files stay.</item>
     </string-array>
     <string-array name="info_ai_models">
         <item>The models belong to AICore, a system app. Other apps use them too, so Todosian can’t delete them.</item>

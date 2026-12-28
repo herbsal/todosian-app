@@ -293,7 +293,7 @@ fun HomeScreen(
     }
     val overviewCategories = remember(visibleCategories, vaultSettingsVersion) {
         val today = LocalDate.now()
-        val patterns = visibleCategories.mapNotNull { it.vault }.distinct().associateWith { vaultSettings.quickListPattern(it) }
+        val patterns = visibleCategories.mapNotNull { it.vault }.distinct().associateWith { vaultSettings.captureTarget(it).pattern }
         visibleCategories.filterNot { category ->
             QuickListPattern.isFinishedPastList(patterns[category.vault], category.pathInVault, category.openTodos.isNotEmpty(), today)
         }
@@ -348,7 +348,6 @@ fun HomeScreen(
             fileRepository = fileRepository,
             appSettingsRepository = appSettingsRepository,
             initialText = quickAddText,
-            defaultListUri = preferencesManager.getDefaultAddTaskFileUri(),
             onDismiss = {
                 showQuickAdd = false
                 quickAddText = ""

@@ -15,7 +15,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.isotjs.todosian.data.VaultSettings
-import com.isotjs.todosian.utils.QuickListPattern
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -106,10 +105,10 @@ internal suspend fun createInbox(fileRepository: FileRepository, vault: Uri?): U
  * "Add task", the same from everywhere: a list, the home screen or the daily focus.
  * With [quickCapture] (⚡ on the home screen, the widget) it starts small: the field, where the
  * task goes and the recognized words. Pulling it up or "All options" shows everything else in the
- * same sheet, so the words, the focus and the keyboard stay; the task still goes to the vault's
- * quick-capture list (e.g. this month's) unless another list is chosen or named. The list can be changed here; [initialListUri] is chosen at
- * first (the list it was opened from, named [initialListName]), else a list named in the words, else [defaultListUri],
- * else "Inbox" (created when missing). The sheet opens over the current screen and leaves it there.
+ * same sheet, so the words, the focus and the keyboard stay; the task still goes to the list
+ * chosen for the vault (e.g. this month's) unless another list is chosen or named. The list can be changed here;
+ * [initialListUri] is chosen at first (the list it was opened from, named [initialListName]), else a list named in
+ * the words, else the vault's list, else "Inbox" (created when missing). The sheet opens over the current screen and leaves it there.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,7 +125,6 @@ fun AddTaskSheet(
     vault: Uri? = null,
     initialListName: String? = null,
     initialText: String = "",
-    defaultListUri: Uri? = null,
     quickCapture: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
@@ -205,26 +203,20 @@ fun AddTaskSheet(
     var pickedVault by remember { mutableStateOf<Uri?>(null) }
     val currentVault: Uri? = pickedVault ?: vault ?: initialList?.vault ?: vaults.firstOrNull { it.isDefault }?.uri
     val severalVaults = vaults.size > 1
-    // Lists named in the words, the default list, the Inbox and the list choice come from that vault.
+    // Lists named in the words, the Inbox and the list choice come from that vault.
     val vaultLists = remember(categories, currentVault, severalVaults) {
         if (!severalVaults || currentVault == null) categories else categories.filter { it.vault == currentVault }
     }
     val byName = remember(vaultLists) { listsByName(vaultLists) }
-    val defaultList = remember(vaultLists, defaultListUri) { vaultLists.firstOrNull { it.uri == defaultListUri } }
     val inbox = remember(vaultLists) { inboxOf(vaultLists) }
     // Another vault chosen: the list the sheet was opened from no longer applies.
     val startList = initialList?.takeIf { pickedVault == null || it.vault == null || it.vault == pickedVault }
 
-    // Quick capture: the vault's quick-capture list (e.g. this month's), created when the first task is saved.
+    // Quick capture: the list chosen for the vault (e.g. this month's), created when the first task is saved.
     val vaultSettings = VaultSettings.get(LocalContext.current)
     val vaultSettingsVersion by vaultSettings.version.collectAsState()
     val quickPath = remember(quickCapture, currentVault, vaultSettingsVersion) {
-        currentVault?.takeIf { quickCapture }?.let { target ->
-            vaultSettings.quickListPattern(target)
-                ?.let { QuickListPattern.resolve(it, LocalDate.now()) }
-                // A task in a hidden list would not be seen again.
-                ?.takeUnless { vaultSettings.scope(target).hides(it) }
-        }
+        currentVault?.takeIf { quickCapture }?.let { vaultSettings.capturePath(it, LocalDate.now()) }
     }
     val quickList = remember(vaultLists, quickPath, currentVault) {
         quickPath?.let { path -> vaultLists.firstOrNull { it.vault == currentVault && it.pathInVault.equals(path, ignoreCase = true) } }
@@ -233,7 +225,7 @@ fun AddTaskSheet(
     // Tags come from the folder of the list the task goes to; the list comes from the words first.
     // The tags last read count from the first frame, so the sheet does not grow while it slides in.
     var definitions by remember {
-        val expected = startList ?: quickList ?: defaultList ?: inbox ?: vaultLists.firstOrNull()
+        val expected = startList ?: quickList ?: inbox ?: vaultLists.firstOrNull()
         mutableStateOf(fileRepository.cachedTagDefinitions(expected?.uri) ?: TagDefinitions.EMPTY)
     }
     val recognition = remember(text, ignoreDate, ignoreList, ignoredTags, chosenList, settings.tagRecognition, definitions, byName) {
@@ -250,7 +242,7 @@ fun AddTaskSheet(
     val chosenOrNamed: Category? = chosenList ?: recognition.list?.let { byName[it.name] } ?: startList
     // A quick-capture list that does not exist yet: no list to show, but its path to create on saving.
     val pendingQuickPath = quickPath.takeIf { chosenOrNamed == null && quickList == null }
-    val target: Category? = chosenOrNamed ?: quickList ?: (if (pendingQuickPath != null) null else defaultList ?: inbox)
+    val target: Category? = chosenOrNamed ?: quickList ?: (if (pendingQuickPath != null) null else inbox)
     // A list that does not exist yet: any list of the vault stands for it, the tags are per vault.
     val tagsFrom = target?.uri ?: vaultLists.firstOrNull()?.uri
     val cachedDefinitions = remember(tagsFrom) { fileRepository.cachedTagDefinitions(tagsFrom) ?: TagDefinitions.EMPTY }

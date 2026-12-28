@@ -296,6 +296,7 @@ object TaskReminderScheduler {
             val oldPath = notePathIn(folder, old) ?: return@forEach
             val newPath = notePathIn(folder, new) ?: return@forEach
             ListRuleKind.entries.forEach { kind -> vaultSettings.changeListRules(kind, folder) { it.renamed(oldPath, newPath) } }
+            vaultSettings.onNoteMoved(folder, oldPath, newPath)
         }
     }
 

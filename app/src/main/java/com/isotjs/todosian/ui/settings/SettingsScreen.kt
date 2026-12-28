@@ -19,6 +19,7 @@ import android.net.Uri
 import com.isotjs.todosian.data.Vault
 import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.ui.components.VaultDot
+import com.isotjs.todosian.ui.components.rememberVaults
 import androidx.compose.runtime.collectAsState
 import android.provider.Settings
 import android.Manifest
@@ -75,7 +76,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.FiberNew
 import androidx.compose.material.icons.filled.Folder
@@ -261,11 +261,7 @@ fun SettingsScreen(
     var showGroupingDialog by remember { mutableStateOf(false) }
     var showTodoSortDialog by remember { mutableStateOf(false) }
     var showNewTodoFilePositionDialog by remember { mutableStateOf(false) }
-    var showDefaultAddTaskFileDialog by remember { mutableStateOf(false) }
-    var defaultAddTaskFileUri by remember { mutableStateOf(preferencesManager.getDefaultAddTaskFileUri()) }
-    val defaultAddTaskFileName by produceState<String?>(initialValue = null, defaultAddTaskFileUri) {
-        value = defaultAddTaskFileUri?.let { fileRepository.getDisplayName(it).getOrNull()?.removeSuffix(".md") }
-    }
+    var captureTargetVault by remember { mutableStateOf<Uri?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
     var showDailyFocusRangeDialog by remember { mutableStateOf(false) }
     var showTasksPluginOffDialog by remember { mutableStateOf(false) }
@@ -558,25 +554,8 @@ fun SettingsScreen(
         )
     }
 
-    if (showDefaultAddTaskFileDialog) {
-        val categories by produceState(initialValue = emptyList<Category>()) {
-            value = fileRepository.getCategories().getOrDefault(emptyList())
-        }
-        SingleChoiceDialog(
-            title = stringResource(R.string.settings_default_add_task_file),
-            options = listOf(ChoiceOption<Uri?>(null, stringResource(R.string.settings_default_add_task_file_inbox))) +
-                categories.map { ChoiceOption(it.uri, it.displayName) },
-            selected = defaultAddTaskFileUri,
-            onSelected = { uri ->
-                if (uri == null) {
-                    preferencesManager.clearDefaultAddTaskFileUri()
-                } else {
-                    preferencesManager.saveDefaultAddTaskFileUri(uri)
-                }
-                defaultAddTaskFileUri = uri
-            },
-            onDismiss = { showDefaultAddTaskFileDialog = false },
-        )
+    captureTargetVault?.let { folder ->
+        CaptureTargetDialog(folder = folder, fileRepository = fileRepository, onDismiss = { captureTargetVault = null })
     }
 
     if (showTasksPluginOffDialog) {
@@ -1248,23 +1227,24 @@ fun SettingsScreen(
                     }
                     SettingsSection.CAPTURE -> {
                         item {
-                            SettingsGroup(title = null) {
+                            SettingsGroup(title = stringResource(R.string.capture_target_title), info = R.array.info_capture_target) {
+                                rememberVaults().forEachIndexed { index, vault ->
+                                    if (index > 0) SettingsDivider()
+                                    VaultRow(
+                                        vault = vault,
+                                        subtitle = captureTargetSummary(vault.uri),
+                                        onClick = { captureTargetVault = vault.uri },
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
                                 SettingsNavRow(
                                     icon = Icons.Filled.VerticalAlignTop,
                                     title = stringResource(R.string.settings_new_todo_file_position),
                                     subtitle = newTodoFilePositionLabel(settings.newTodoFilePosition),
                                     onClick = { showNewTodoFilePositionDialog = true },
-                                )
-
-                                SettingsDivider()
-
-                                SettingsNavRow(
-                                    icon = Icons.Filled.Inbox,
-                                    title = stringResource(R.string.settings_default_add_task_file),
-                                    info = R.array.info_fallback_list,
-                                    subtitle = defaultAddTaskFileName
-                                        ?: stringResource(R.string.settings_default_add_task_file_inbox),
-                                    onClick = { showDefaultAddTaskFileDialog = true },
                                 )
                             }
                         }
@@ -1463,11 +1443,12 @@ fun SettingsScreen(
 private fun SettingsGroup(
     title: String?,
     modifier: Modifier = Modifier,
+    @ArrayRes info: Int? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (title != null) {
-            TodosianSectionHeader(text = title)
+            TodosianSectionHeader(text = title, info = info)
         }
         Card(
             shape = MaterialTheme.shapes.extraLarge,

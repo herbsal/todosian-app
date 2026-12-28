@@ -1,6 +1,7 @@
 package com.isotjs.todosian.ui.components
 
 import android.os.SystemClock
+import androidx.annotation.ArrayRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -54,14 +56,13 @@ object TodosianDimens {
 fun TodosianSectionHeader(
     text: String,
     modifier: Modifier = Modifier,
+    @ArrayRes info: Int? = null,
 ) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier
-            .padding(top = 16.dp, bottom = 8.dp),
-    )
+    Box(modifier = modifier.padding(top = 16.dp, bottom = 8.dp)) {
+        ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+            SettingTitle(title = text, info = info, color = MaterialTheme.colorScheme.primary)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
