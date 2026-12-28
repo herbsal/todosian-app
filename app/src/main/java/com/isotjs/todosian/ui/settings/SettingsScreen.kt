@@ -178,6 +178,7 @@ import com.isotjs.todosian.ui.components.NumberWheelDialog
 import com.isotjs.todosian.ui.home.monthsUnit
 import com.isotjs.todosian.ui.home.somedayLabel
 import com.isotjs.todosian.utils.DecisionTasks
+import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.ui.components.ReminderHealthDialog
 import com.isotjs.todosian.ui.components.rememberReminderIssues
 import com.isotjs.todosian.ui.components.dailyFocusRangeLabel
@@ -270,7 +271,6 @@ fun SettingsScreen(
     var showTasksPluginOffDialog by remember { mutableStateOf(false) }
     var showDecisionDaysDialog by remember { mutableStateOf(false) }
     var showSomedayDialog by remember { mutableStateOf(false) }
-    var showDecisionListsDialog by remember { mutableStateOf(false) }
     var showUntimedTimeDialog by remember { mutableStateOf(false) }
     var showReminderTimeDialog by remember { mutableStateOf(false) }
     var showReminderRepeatDialog by remember { mutableStateOf(false) }
@@ -630,22 +630,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showDecisionListsDialog) {
-        ListChoiceDialog(
-            fileRepository = fileRepository,
-            title = stringResource(R.string.settings_decision_lists),
-            hint = stringResource(R.string.settings_decision_lists_hint),
-            isChecked = { key, changed -> (key !in settings.decisionExcludedLists) != (key in changed) },
-            onSave = { changed ->
-                // Stored are the lists switched off, so a new list takes part on its own.
-                val off = settings.decisionExcludedLists
-                appSettingsRepository.setDecisionExcludedLists((off - changed) + (changed - off))
-                showDecisionListsDialog = false
-            },
-            onDismiss = { showDecisionListsDialog = false },
-        )
-    }
-
     if (showDailyFocusRangeDialog) {
         DailyFocusRangeDialog(
             initial = settings.dailyFocusRange,
@@ -710,7 +694,11 @@ fun SettingsScreen(
     var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     BackHandler(enabled = section != null) { section = section?.parent }
 
-    val alertExceptions = if (section == SettingsSection.REMINDER_EXCEPTIONS) rememberAlertExceptionsState(fileRepository) else null
+    val listTree = when (section) {
+        SettingsSection.REMINDER_EXCEPTIONS -> rememberAlertExceptionsState(ListRuleKind.ALERTS, fileRepository)
+        SettingsSection.DECISION_LISTS -> rememberAlertExceptionsState(ListRuleKind.DECISIONS, fileRepository)
+        else -> null
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -1212,16 +1200,16 @@ fun SettingsScreen(
 
                                         SettingsDivider()
 
-                                        val listsOff = settings.decisionExcludedLists.size
+                                        val listsOff = alertExceptionCount(ListRuleKind.DECISIONS)
                                         SettingsNavRow(
                                             icon = Icons.Filled.FormatListNumbered,
                                             title = stringResource(R.string.settings_decision_lists),
                                             subtitle = if (listsOff == 0) {
                                                 stringResource(R.string.settings_decision_lists_all)
                                             } else {
-                                                pluralStringResource(R.plurals.settings_decision_lists_off, listsOff, listsOff)
+                                                pluralStringResource(R.plurals.alert_exceptions_count, listsOff, listsOff)
                                             },
-                                            onClick = { showDecisionListsDialog = true },
+                                            onClick = { section = SettingsSection.DECISION_LISTS },
                                         )
                                     }
                                 }
@@ -1382,7 +1370,7 @@ fun SettingsScreen(
                             val reminderIssues = rememberReminderIssues()
                             var showReminderHealth by remember { mutableStateOf(false) }
                             if (showReminderHealth) ReminderHealthDialog(issues = reminderIssues, onDismiss = { showReminderHealth = false })
-                            val exceptions = alertExceptionCount()
+                            val exceptions = alertExceptionCount(ListRuleKind.ALERTS)
                             SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
                                 SettingsNavRow(
                                     icon = Icons.Filled.NotificationsOff,
@@ -1418,7 +1406,7 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    SettingsSection.REMINDER_EXCEPTIONS -> alertExceptions?.let { alertExceptionItems(it) }
+                    SettingsSection.REMINDER_EXCEPTIONS, SettingsSection.DECISION_LISTS -> listTree?.let { alertExceptionItems(it) }
                     SettingsSection.REMINDER_ADVANCED -> {
                         item {
                             SettingsGroup(title = null) {
@@ -1905,64 +1893,6 @@ private fun folderWatchLabel(mode: FolderWatchMode): String = when (mode) {
     FolderWatchMode.INSTANT -> stringResource(R.string.settings_folder_watch_instant)
 }
 
-/** All lists with a checkbox each. [isChecked] and [onSave] get the lists tapped since it opened. */
-@Composable
-private fun ListChoiceDialog(
-    fileRepository: FileRepository,
-    title: String,
-    hint: String,
-    isChecked: (key: String, changed: Set<String>) -> Boolean,
-    onSave: (changed: Set<String>) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val categories by produceState<List<Category>?>(initialValue = null) {
-        value = fileRepository.getCategories().getOrDefault(emptyList())
-    }
-    var changed by remember { mutableStateOf(emptySet<String>()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                val loaded = categories
-                if (loaded == null) {
-                    CircularProgressIndicator(modifier = Modifier.padding(top = 8.dp).size(24.dp))
-                }
-                loaded.orEmpty().forEach { category ->
-                    val key = category.uri.toString()
-                    val checked = isChecked(key, changed)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = checked,
-                                role = Role.Checkbox,
-                                onValueChange = { changed = if (key in changed) changed - key else changed + key },
-                            )
-                            .padding(vertical = 4.dp),
-                    ) {
-                        Checkbox(checked = checked, onCheckedChange = null)
-                        Text(text = category.displayName, modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(changed) }) { Text(text = stringResource(R.string.action_save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.action_cancel)) }
-        },
-    )
-}
-
 /**
  * Per device: how the tags of each keyword group appear in task rows (symbol badge, text or
  * hidden), and tags that are not in a keyword note.
@@ -2302,6 +2232,7 @@ private enum class SettingsSection(@StringRes val title: Int, @StringRes val sum
     VAULT(R.string.settings_section_vault, R.string.settings_section_vault_summary),
     VIEW(R.string.settings_section_view, R.string.settings_section_view_summary),
     FOCUS(R.string.settings_section_focus, R.string.settings_section_focus_summary),
+    DECISION_LISTS(R.string.settings_decision_lists, R.string.settings_decision_lists_all),
     CAPTURE(R.string.settings_section_capture, R.string.settings_section_capture_summary),
     REMINDERS(R.string.settings_section_reminders, R.string.settings_section_reminders_summary),
     REMINDER_EXCEPTIONS(R.string.settings_alert_exceptions, R.string.settings_alert_exceptions_none),
@@ -2316,6 +2247,7 @@ private enum class SettingsSection(@StringRes val title: Int, @StringRes val sum
     val parent: SettingsSection?
         get() = when (this) {
             REMINDER_EXCEPTIONS, REMINDER_ADVANCED -> REMINDERS
+            DECISION_LISTS -> FOCUS
             else -> null
         }
 }

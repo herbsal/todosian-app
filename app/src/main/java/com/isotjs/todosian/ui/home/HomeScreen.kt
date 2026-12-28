@@ -159,6 +159,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.annotation.StringRes
 import com.isotjs.todosian.utils.DecisionTasks
+import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
 
@@ -274,8 +275,14 @@ fun HomeScreen(
     val visibleCategories = remember(uiState.categories, shownVault) {
         uiState.categories.filter { shownVault == null || it.vault == null || it.vault == shownVault }
     }
-    val tasksToDecide = remember(visibleCategories, settings, uiState.deciding, decisionsShown) {
-        if (!decisionsShown) emptyList() else decisionItems(visibleCategories, settings).filter { it.key !in uiState.deciding }
+    val rulesVersion by vaultSettings.rulesVersion.collectAsState()
+    val tasksToDecide = remember(visibleCategories, settings, uiState.deciding, decisionsShown, rulesVersion) {
+        if (!decisionsShown) {
+            emptyList()
+        } else {
+            decisionItems(visibleCategories, settings, rulesOf = { vaultSettings.listRules(ListRuleKind.DECISIONS, it) })
+                .filter { it.key !in uiState.deciding }
+        }
     }
     // The list overview leaves out past quick-capture lists (e.g. last month's) once all their tasks are done.
     val vaultSettingsVersion by vaultSettings.version.collectAsState()

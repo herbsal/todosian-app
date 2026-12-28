@@ -17,6 +17,8 @@ import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.DailyFocusRange
 import com.isotjs.todosian.ui.components.awaitMinimumPullRefreshDuration
+import com.isotjs.todosian.utils.AlertLevel
+import com.isotjs.todosian.utils.AlertRules
 import com.isotjs.todosian.utils.DailyFocusFilter
 import com.isotjs.todosian.utils.DecisionReason
 import com.isotjs.todosian.utils.DecisionTasks
@@ -73,9 +75,18 @@ data class DecisionItem(val category: Category, val todo: Todo, val reason: Deci
 fun decisionKey(categoryUri: Uri, todo: Todo): String =
     listOf(categoryUri, todo.text, todo.createdDate, todo.dueDate, todo.reminder, todo.scheduledDate).joinToString("\n")
 
-/** The tasks of [categories] that need a decision, in the order they are asked about. */
-fun decisionItems(categories: List<Category>, settings: AppSettings, today: LocalDate = LocalDate.now()): List<DecisionItem> {
-    val items = categories.filter { it.uri.toString() !in settings.decisionExcludedLists }.flatMap { category ->
+/**
+ * The tasks of [categories] that need a decision, in the order they are asked about. [rulesOf]
+ * gives the lists and folders of a vault that are not asked about.
+ */
+fun decisionItems(
+    categories: List<Category>,
+    settings: AppSettings,
+    rulesOf: (Uri) -> AlertRules,
+    today: LocalDate = LocalDate.now(),
+): List<DecisionItem> {
+    val rules = categories.mapNotNull { it.vault }.distinct().associateWith(rulesOf)
+    val items = categories.filter { it.vault?.let(rules::get)?.levelOf(it.pathInVault) != AlertLevel.NONE }.flatMap { category ->
         category.openTodos.mapNotNull { todo ->
             DecisionTasks.reasonFor(
                 todo = todo,

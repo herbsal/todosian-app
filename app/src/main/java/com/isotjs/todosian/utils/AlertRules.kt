@@ -1,6 +1,6 @@
 package com.isotjs.todosian.utils
 
-/** What a list or folder may announce on this device. */
+/** What a list or folder may announce on this device; other [ListRuleKind]s use some of the levels. */
 enum class AlertLevel {
     /** New tasks and reminders. */
     ALL,
@@ -10,10 +10,19 @@ enum class AlertLevel {
 
     /** Nothing at all. */
     NONE,
+}
+
+/** What the levels of lists and folders are about, and which levels there are. */
+enum class ListRuleKind(val levels: List<AlertLevel>) {
+    /** What may announce itself on this device. */
+    ALERTS(AlertLevel.entries),
+
+    /** What the "Needs a decision" tab asks about: all of it or nothing. */
+    DECISIONS(listOf(AlertLevel.ALL, AlertLevel.NONE)),
     ;
 
     /** The level a tap switches to. */
-    fun next(): AlertLevel = entries[(ordinal + 1) % entries.size]
+    fun next(level: AlertLevel): AlertLevel = levels[(levels.indexOf(level) + 1) % levels.size]
 }
 
 /**
@@ -47,6 +56,10 @@ data class AlertRules(val levels: Map<String, AlertLevel> = emptyMap()) {
 
     companion object {
         const val ROOT = "/"
+
+        /** Rules that leave out just the [notes]. */
+        fun without(notes: Collection<String>): AlertRules =
+            notes.fold(AlertRules()) { rules, note -> rules.with(note, AlertLevel.NONE) }
 
         fun isFolder(key: String): Boolean = key.endsWith("/")
 

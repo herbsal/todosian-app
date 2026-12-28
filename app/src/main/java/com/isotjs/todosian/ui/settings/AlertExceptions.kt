@@ -58,12 +58,14 @@ import com.isotjs.todosian.utils.AlertLevel
 import com.isotjs.todosian.utils.AlertNode
 import com.isotjs.todosian.utils.AlertRules
 import com.isotjs.todosian.utils.AlertTree
+import com.isotjs.todosian.utils.ListRuleKind
 
 /** A row of the tree: a vault, folder or list of [vault]. */
 internal data class AlertRow(val vault: Vault, val node: AlertNode)
 
 /** What the page with the exceptions shows; [rows] is null while the lists load. */
 internal class AlertExceptionsState(
+    val kind: ListRuleKind,
     val rows: List<AlertRow>?,
     val query: MutableState<String>,
     val onToggle: (AlertRow) -> Unit,
@@ -72,18 +74,18 @@ internal class AlertExceptionsState(
 
 /** How many folders and lists have a level of their own, over all vaults. */
 @Composable
-internal fun alertExceptionCount(): Int {
+internal fun alertExceptionCount(kind: ListRuleKind): Int {
     val vaultSettings = VaultSettings.get(LocalContext.current)
-    val version by vaultSettings.alertVersion.collectAsState()
+    val version by vaultSettings.rulesVersion.collectAsState()
     val vaults = rememberVaults()
-    return remember(version, vaults) { vaults.sumOf { vaultSettings.alertRules(it.uri).levels.size } }
+    return remember(kind, version, vaults) { vaults.sumOf { vaultSettings.listRules(kind, it.uri).levels.size } }
 }
 
 @Composable
-internal fun rememberAlertExceptionsState(fileRepository: FileRepository): AlertExceptionsState {
+internal fun rememberAlertExceptionsState(kind: ListRuleKind, fileRepository: FileRepository): AlertExceptionsState {
     val context = LocalContext.current
     val vaultSettings = VaultSettings.get(context)
-    val version by vaultSettings.alertVersion.collectAsState()
+    val version by vaultSettings.rulesVersion.collectAsState()
     val vaults = rememberVaults()
     val lists by produceState<List<Category>?>(initialValue = null) {
         // What the index knows shows at once; the look at the folders follows.
@@ -92,7 +94,7 @@ internal fun rememberAlertExceptionsState(fileRepository: FileRepository): Alert
     }
     val query = remember { mutableStateOf("") }
     var expanded by remember {
-        mutableStateOf(vaults.associate { it.uri to AlertTree.initiallyExpanded(vaultSettings.alertRules(it.uri)) })
+        mutableStateOf(vaults.associate { it.uri to AlertTree.initiallyExpanded(vaultSettings.listRules(kind, it.uri)) })
     }
     val rows = remember(lists, version, vaults, query.value, expanded) {
         lists?.let { loaded ->
@@ -100,7 +102,7 @@ internal fun rememberAlertExceptionsState(fileRepository: FileRepository): Alert
             vaults.flatMap { vault ->
                 AlertTree.rows(
                     paths = paths[vault.uri].orEmpty(),
-                    rules = vaultSettings.alertRules(vault.uri),
+                    rules = vaultSettings.listRules(kind, vault.uri),
                     expanded = expanded[vault.uri].orEmpty(),
                     query = query.value,
                 ).map { AlertRow(vault, it) }
@@ -108,12 +110,13 @@ internal fun rememberAlertExceptionsState(fileRepository: FileRepository): Alert
         }
     }
     return AlertExceptionsState(
+        kind = kind,
         rows = rows,
         query = query,
         onToggle = { row -> expanded = expanded.toggled(row.vault.uri, row.node.key) },
         onLevel = { row, level ->
-            vaultSettings.changeAlertRules(row.vault.uri) { it.with(row.node.key, level) }
-            TaskReminderScheduler.requestSync(context)
+            vaultSettings.changeListRules(kind, row.vault.uri) { it.with(row.node.key, level) }
+            if (kind == ListRuleKind.ALERTS) TaskReminderScheduler.requestSync(context)
         },
     )
 }
@@ -127,7 +130,7 @@ private fun Map<Uri, Set<String>>.toggled(vault: Uri, key: String): Map<Uri, Set
 internal fun LazyListScope.alertExceptionItems(state: AlertExceptionsState) {
     item(key = "hint") {
         Text(
-            text = stringResource(R.string.alert_exceptions_hint),
+            text = stringResource(if (state.kind == ListRuleKind.ALERTS) R.string.alert_exceptions_hint else R.string.settings_decision_lists_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -167,6 +170,7 @@ internal fun LazyListScope.alertExceptionItems(state: AlertExceptionsState) {
     val searching = state.query.value.isNotBlank()
     items(rows, key = { "${it.vault.uri}|${it.node.key}" }) { row ->
         AlertRowItem(
+            kind = state.kind,
             row = row,
             searching = searching,
             onToggle = { state.onToggle(row) },
@@ -176,7 +180,7 @@ internal fun LazyListScope.alertExceptionItems(state: AlertExceptionsState) {
 }
 
 @Composable
-private fun AlertRowItem(row: AlertRow, searching: Boolean, onToggle: () -> Unit, onLevel: (AlertLevel) -> Unit) {
+private fun AlertRowItem(kind: ListRuleKind, row: AlertRow, searching: Boolean, onToggle: () -> Unit, onLevel: (AlertLevel) -> Unit) {
     val node = row.node
     val isVault = node.key == AlertRules.ROOT
     val name = if (isVault) row.vault.name else node.name
@@ -231,7 +235,7 @@ private fun AlertRowItem(row: AlertRow, searching: Boolean, onToggle: () -> Unit
                     )
                 }
             }
-            LevelButton(name = name, node = node, onLevel = onLevel)
+            LevelButton(kind = kind, name = name, node = node, onLevel = onLevel)
         }
     }
 }
@@ -253,10 +257,10 @@ private fun alertRowDetail(row: AlertRow, searching: Boolean): String? {
  * the choice replaces them.
  */
 @Composable
-private fun LevelButton(name: String, node: AlertNode, onLevel: (AlertLevel) -> Unit) {
+private fun LevelButton(kind: ListRuleKind, name: String, node: AlertNode, onLevel: (AlertLevel) -> Unit) {
     var choosing by remember { mutableStateOf(false) }
     val mixed = node.exceptions > 0
-    val label = if (mixed) stringResource(R.string.alert_level_mixed) else alertLevelLabel(node.level)
+    val label = if (mixed) stringResource(R.string.alert_level_mixed) else alertLevelLabel(kind, node.level)
     val colors = MaterialTheme.colorScheme
     val (container, content) = when {
         mixed -> colors.surfaceContainerHighest to colors.onSurface
@@ -266,7 +270,7 @@ private fun LevelButton(name: String, node: AlertNode, onLevel: (AlertLevel) -> 
     }
     Box {
         Surface(
-            onClick = { if (mixed) choosing = true else onLevel(node.level.next()) },
+            onClick = { if (mixed) choosing = true else onLevel(kind.next(node.level)) },
             shape = MaterialTheme.shapes.large,
             color = container,
             contentColor = content,
@@ -285,9 +289,9 @@ private fun LevelButton(name: String, node: AlertNode, onLevel: (AlertLevel) -> 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
-            AlertLevel.entries.forEach { level ->
+            kind.levels.forEach { level ->
                 DropdownMenuItem(
-                    text = { Text(alertLevelLabel(level)) },
+                    text = { Text(alertLevelLabel(kind, level)) },
                     onClick = {
                         choosing = false
                         onLevel(level)
@@ -299,11 +303,12 @@ private fun LevelButton(name: String, node: AlertNode, onLevel: (AlertLevel) -> 
 }
 
 @Composable
-private fun alertLevelLabel(level: AlertLevel): String = stringResource(
-    when (level) {
-        AlertLevel.ALL -> R.string.alert_level_all
-        AlertLevel.REMINDERS -> R.string.alert_level_reminders
-        AlertLevel.NONE -> R.string.alert_level_none
+private fun alertLevelLabel(kind: ListRuleKind, level: AlertLevel): String = stringResource(
+    when {
+        kind == ListRuleKind.DECISIONS -> if (level == AlertLevel.NONE) R.string.decision_lists_skip else R.string.decision_lists_ask
+        level == AlertLevel.ALL -> R.string.alert_level_all
+        level == AlertLevel.REMINDERS -> R.string.alert_level_reminders
+        else -> R.string.alert_level_none
     },
 )
 
