@@ -23,8 +23,6 @@ import androidx.glance.appwidget.updateAll
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.isotjs.todosian.R
 import com.isotjs.todosian.TodosianApplication
-import com.isotjs.todosian.data.settings.DailyFocusRange
-import com.isotjs.todosian.ui.components.dailyFocusRangeLabel
 import com.isotjs.todosian.utils.DailyFocusFilter
 import java.time.LocalDate
 import com.isotjs.todosian.data.FileRepository
@@ -46,6 +44,9 @@ internal val KEY_SELECTED_VIEW_NAME = stringPreferencesKey("selected_view_name")
 internal val KEY_SELECTED_VIEW_FOLDER = stringPreferencesKey("selected_view_folder")
 internal val KEY_SELECTED_FOCUS_MODE = stringPreferencesKey("selected_focus_mode")
 internal val KEY_SELECTED_FOCUS_OVERDUE_DAYS = intPreferencesKey("selected_focus_overdue_days")
+internal val KEY_FOCUS_TODAY = booleanPreferencesKey("focus_today")
+internal val KEY_FOCUS_OVERDUE_DAYS = intPreferencesKey("focus_overdue_days")
+internal val KEY_FOCUS_DONE_DAYS = intPreferencesKey("focus_done_days")
 internal val KEY_SELECTED_VAULT = stringPreferencesKey("selected_vault")
 private const val ITEM_KEY_PREFIX = "widget_item_"
 
@@ -68,14 +69,14 @@ internal data class WidgetSelection(
     /** A saved view (quick view) instead of a note: its open tasks from all folders. */
     val viewName: String? = null,
     val viewFolder: String? = null,
-    /** The daily focus with its own range, over all lists. */
-    val focusRange: DailyFocusRange? = null,
+    /** The daily focus with its own choice of tasks, over all lists. */
+    val focus: WidgetFocus? = null,
     /** The vault (folder URI) whose lists the widget shows; null: all vaults. */
     val vault: String? = null,
 ) {
     val isView: Boolean get() = viewName != null
-    val isFocus: Boolean get() = focusRange != null
-    val isAllLists: Boolean get() = categoryUri == null && viewName == null && focusRange == null
+    val isFocus: Boolean get() = focus != null
+    val isAllLists: Boolean get() = categoryUri == null && viewName == null && focus == null
 
     fun writeTo(prefs: MutablePreferences) {
         if (viewName != null) prefs[KEY_SELECTED_VIEW_NAME] = viewName
@@ -86,13 +87,7 @@ internal data class WidgetSelection(
         else prefs.remove(KEY_SELECTED_CATEGORY_URI)
         if (categoryName != null) prefs[KEY_SELECTED_CATEGORY_NAME] = categoryName
         else prefs.remove(KEY_SELECTED_CATEGORY_NAME)
-        if (focusRange != null) {
-            prefs[KEY_SELECTED_FOCUS_MODE] = focusRange.mode.name
-            prefs[KEY_SELECTED_FOCUS_OVERDUE_DAYS] = focusRange.storedOverdueDays
-        } else {
-            prefs.remove(KEY_SELECTED_FOCUS_MODE)
-            prefs.remove(KEY_SELECTED_FOCUS_OVERDUE_DAYS)
-        }
+        if (focus != null) focus.writeTo(prefs) else WidgetFocus.removeFrom(prefs)
         if (vault != null) prefs[KEY_SELECTED_VAULT] = vault
         else prefs.remove(KEY_SELECTED_VAULT)
     }
@@ -106,7 +101,7 @@ internal data class WidgetSelection(
                 prefs[KEY_SELECTED_CATEGORY_NAME],
                 prefs[KEY_SELECTED_VIEW_NAME],
                 prefs[KEY_SELECTED_VIEW_FOLDER],
-                DailyFocusRange.fromStored(prefs[KEY_SELECTED_FOCUS_MODE], prefs[KEY_SELECTED_FOCUS_OVERDUE_DAYS]),
+                WidgetFocus.from(prefs),
                 prefs[KEY_SELECTED_VAULT],
             )
     }
@@ -339,11 +334,11 @@ object WidgetRefresher {
                     },
                     showCompleted = showCompletedFlags[index],
                     // "Tagesfokus · Heute", so the widget says which part of the daily focus it shows.
-                    focusTitle = selections[index].focusRange?.let { range ->
+                    focusTitle = selections[index].focus?.let { focus ->
                         context.getString(
                             R.string.widget_title_focus,
                             context.getString(R.string.home_daily_focus_title),
-                            dailyFocusRangeLabel(context.resources, range),
+                            widgetFocusLabel(context.resources, focus),
                         )
                     } ?: context.getString(R.string.home_daily_focus_title),
                 ).let { built ->
@@ -400,11 +395,11 @@ object WidgetRefresher {
         showCompleted: Boolean,
         focusTitle: String = "",
     ): WidgetSnapshot {
-        selection.focusRange?.let { range ->
-            // Daily focus: the tasks due in the chosen range from all lists, earliest due first.
-            val today = LocalDate.now().toString()
+        selection.focus?.let { focus ->
+            // Daily focus: the chosen tasks from all lists by due date, earliest first.
+            val today = LocalDate.now()
             val focusItems = categories.flatMap { category ->
-                category.todos.filter { DailyFocusFilter.matches(it, range, today) }.map { todo ->
+                category.todos.filter { focus.matches(it, today) }.map { todo ->
                     WidgetTaskItem(
                         categoryUri = category.uri.toString(),
                         categoryName = category.displayName,
@@ -418,7 +413,7 @@ object WidgetRefresher {
             return WidgetSnapshot(
                 hasFolder = hasFolder,
                 activeCount = active.size,
-                items = filterCompletedItems(active + completed, showCompleted).take(MAX_TASKS),
+                items = (active + completed).take(MAX_TASKS),
                 title = focusTitle,
                 selectedCategoryUri = null,
                 missingList = false,

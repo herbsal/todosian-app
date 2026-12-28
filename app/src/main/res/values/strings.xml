@@ -327,6 +327,23 @@
     <string name="widget_configure_vault">Vault</string>
     <string name="widget_configure_all_lists_hint">Shows tasks from every note</string>
     <string name="widget_configure_show_completed">Show completed tasks</string>
+    <string name="widget_configure_show_completed_hint">For lists and quick views. The daily focus has its own setting.</string>
+    <string name="widget_focus_title">Daily focus in the widget</string>
+    <string name="widget_focus_today_hint">Open, due today</string>
+    <string name="widget_focus_overdue">Overdue</string>
+    <string name="widget_focus_overdue_hint">Open, due earlier</string>
+    <string name="widget_focus_done">Completed</string>
+    <string name="widget_focus_done_hint">By due date</string>
+    <string name="widget_focus_done_prefix">Today and</string>
+    <plurals name="widget_focus_done_unit">
+        <item quantity="one">day back</item>
+        <item quantity="other">days back</item>
+    </plurals>
+    <string name="widget_focus_only_today">Only today</string>
+    <plurals name="widget_focus_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="widget_missing_list">List unavailable. Long-press the widget and choose Edit to pick another.</string>
     <plurals name="widget_configure_task_count">
         <item quantity="one">%d task</item>
