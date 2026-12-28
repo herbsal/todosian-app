@@ -69,9 +69,6 @@ import com.isotjs.todosian.ui.theme.TodosianTheme
 import com.isotjs.todosian.utils.SavedView
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Star
-import com.isotjs.todosian.data.settings.DailyFocusRange
-import com.isotjs.todosian.ui.components.DailyFocusRangeDialog
-import com.isotjs.todosian.ui.components.dailyFocusRangeLabel
 import kotlinx.coroutines.launch
 
 /**
@@ -88,8 +85,8 @@ class WidgetConfigureActivity : ComponentActivity() {
     // The widget's vault (folder URI), pre-filled like showCompleted; null: all vaults.
     private val vault = mutableStateOf<String?>(null)
 
-    // The widget's own daily focus range; null until it has one, then the app's range is offered.
-    private val focusRange = mutableStateOf<DailyFocusRange?>(null)
+    // The widget's own daily focus; null until it has one, then the app's range is offered.
+    private val focus = mutableStateOf<WidgetFocus?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,7 +134,7 @@ class WidgetConfigureActivity : ComponentActivity() {
             }.getOrNull()
             showCompleted.value = prefs?.get(KEY_SHOW_COMPLETED) ?: true
             vault.value = prefs?.get(KEY_SELECTED_VAULT)
-            focusRange.value = prefs?.let { WidgetSelection.from(it).focusRange }
+            focus.value = prefs?.let { WidgetSelection.from(it).focus }
         }
 
         val initialSettings = app.appSettingsRepository.settings
@@ -163,7 +160,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                         fileRepository = app.fileRepository,
                         showCompleted = showCompleted.value,
                         vault = vault.value,
-                        focusRange = focusRange.value ?: settings.dailyFocusRange,
+                        focus = focus.value ?: WidgetFocus.of(settings.dailyFocusRange, doneDays = 0),
                         onVaultChange = { vault.value = it },
                         onShowCompletedChange = { checked ->
                             showCompleted.value = checked
@@ -197,7 +194,8 @@ class WidgetConfigureActivity : ComponentActivity() {
                 val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId) // validates the binding
                 updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                     prefs.toMutablePreferences().apply {
-                        selection?.writeTo(this)
+                        // The switch is for lists; writing an older daily focus anew frees it from the switch.
+                        (selection ?: WidgetSelection.from(this).takeIf { it.isFocus })?.writeTo(this)
                         this[KEY_SHOW_COMPLETED] = showCompleted
                     }
                 }
@@ -225,7 +223,7 @@ private fun WidgetConfigureScreen(
     fileRepository: FileRepository?,
     showCompleted: Boolean,
     vault: String?,
-    focusRange: DailyFocusRange,
+    focus: WidgetFocus,
     onVaultChange: (String?) -> Unit,
     onShowCompletedChange: (Boolean) -> Unit,
     onConfirm: (WidgetSelection) -> Unit,
@@ -254,9 +252,9 @@ private fun WidgetConfigureScreen(
     var showFocusDialog by remember { mutableStateOf(false) }
 
     if (showFocusDialog) {
-        DailyFocusRangeDialog(
-            initial = focusRange,
-            onConfirm = { onConfirm(WidgetSelection(null, null, focusRange = it)) },
+        WidgetFocusDialog(
+            initial = focus,
+            onConfirm = { onConfirm(WidgetSelection(null, null, focus = it)) },
             onDismiss = { showFocusDialog = false },
         )
     }
@@ -300,6 +298,9 @@ private fun WidgetConfigureScreen(
                         ListItem(
                             headlineContent = {
                                 Text(text = stringResource(R.string.widget_configure_show_completed))
+                            },
+                            supportingContent = {
+                                Text(text = stringResource(R.string.widget_configure_show_completed_hint))
                             },
                             trailingContent = {
                                 Switch(checked = showCompleted, onCheckedChange = onShowCompletedChange)
@@ -367,7 +368,7 @@ private fun WidgetConfigureScreen(
                     item(key = FOCUS_KEY) {
                         ListItem(
                             headlineContent = { Text(text = stringResource(R.string.home_daily_focus_title)) },
-                            supportingContent = { Text(text = dailyFocusRangeLabel(LocalResources.current, focusRange)) },
+                            supportingContent = { Text(text = widgetFocusLabel(LocalResources.current, focus)) },
                             leadingContent = {
                                 Icon(
                                     imageVector = Icons.Filled.Star,

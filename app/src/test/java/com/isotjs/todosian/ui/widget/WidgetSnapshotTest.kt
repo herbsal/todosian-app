@@ -3,8 +3,6 @@ package com.isotjs.todosian.ui.widget
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.isotjs.todosian.data.model.Todo
-import com.isotjs.todosian.data.settings.DailyFocusMode
-import com.isotjs.todosian.data.settings.DailyFocusRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,16 +11,16 @@ import org.junit.Test
 class WidgetSnapshotTest {
 
     @Test
-    fun `daily focus selection keeps its range and is removed with another selection`() {
-        val range = DailyFocusRange(DailyFocusMode.TODAY_AND_OVERDUE, maxOverdueDays = 7)
+    fun `daily focus selection keeps its choice and is removed with another selection`() {
+        val focus = WidgetFocus(today = true, overdueDays = 7, doneDays = 1)
         val prefs = emptyPreferences().toMutablePreferences()
 
-        WidgetSelection(null, null, focusRange = range).writeTo(prefs)
-        assertEquals(range, WidgetSelection.from(prefs).focusRange)
+        WidgetSelection(null, null, focus = focus).writeTo(prefs)
+        assertEquals(focus, WidgetSelection.from(prefs).focus)
 
         WidgetSelection.ALL.writeTo(prefs)
-        assertNull(WidgetSelection.from(prefs).focusRange)
-        assertNull(prefs[KEY_SELECTED_FOCUS_OVERDUE_DAYS])
+        assertNull(WidgetSelection.from(prefs).focus)
+        assertNull(prefs[KEY_FOCUS_DONE_DAYS])
     }
 
     private fun todo(

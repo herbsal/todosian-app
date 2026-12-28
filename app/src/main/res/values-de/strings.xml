@@ -327,6 +327,23 @@
     <string name="widget_configure_vault">Vault</string>
     <string name="widget_configure_all_lists_hint">Zeigt Aufgaben aus allen Notizen</string>
     <string name="widget_configure_show_completed">Erledigte Aufgaben zeigen</string>
+    <string name="widget_configure_show_completed_hint">Für Listen und Schnellansichten. Der Tagesfokus hat eine eigene Einstellung.</string>
+    <string name="widget_focus_title">Tagesfokus im Widget</string>
+    <string name="widget_focus_today_hint">Offene, heute fällig</string>
+    <string name="widget_focus_overdue">Überfällige</string>
+    <string name="widget_focus_overdue_hint">Offene von früher</string>
+    <string name="widget_focus_done">Erledigte</string>
+    <string name="widget_focus_done_hint">Nach Fälligkeit</string>
+    <string name="widget_focus_done_prefix">Heute und</string>
+    <plurals name="widget_focus_done_unit">
+        <item quantity="one">Tag zurück</item>
+        <item quantity="other">Tage zurück</item>
+    </plurals>
+    <string name="widget_focus_only_today">Nur heute</string>
+    <plurals name="widget_focus_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
     <string name="widget_missing_list">Liste nicht verfügbar. Widget lange drücken und „Bearbeiten“ wählen, um eine andere zu wählen.</string>
     <plurals name="widget_configure_task_count">
         <item quantity="one">%d Aufgabe</item>
