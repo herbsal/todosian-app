@@ -13,12 +13,12 @@ import org.junit.Test
 
 class WidgetFocusTest {
 
-    private val today = LocalDate.parse("2026-11-21")
+    private val date = LocalDate.parse("2026-11-21")
 
     /** The days ago, of -1 (tomorrow) to 5, whose tasks the focus shows. */
     private fun WidgetFocus.daysShown(isDone: Boolean): List<Int> = (-1..5).filter { ago ->
-        val due = today.minusDays(ago.toLong()).toString()
-        matches(Todo(id = "", text = "Task", isDone = isDone, lineIndex = 0, dueDate = due), today)
+        val due = date.minusDays(ago.toLong()).toString()
+        matches(Todo(id = "", text = "Task", isDone = isDone, lineIndex = 0, dueDate = due), date)
     }
 
     @Test
@@ -47,7 +47,7 @@ class WidgetFocusTest {
         val focus = WidgetFocus(overdueDays = WidgetFocus.NO_LIMIT, doneDays = WidgetFocus.NO_LIMIT)
         assertEquals((0..5).toList(), focus.daysShown(isDone = false))
         assertEquals((0..5).toList(), focus.daysShown(isDone = true))
-        assertFalse(focus.matches(Todo(id = "", text = "Task", isDone = true, lineIndex = 0), today))
+        assertFalse(focus.matches(Todo(id = "", text = "Task", isDone = true, lineIndex = 0), date))
     }
 
     @Test
