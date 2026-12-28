@@ -140,13 +140,12 @@
     <!-- Settings -->
     <string name="settings_title">Einstellungen</string>
 
-    <string name="settings_storage">Speicher</string>
+    <string name="settings_storage">Zugriff</string>
     <string name="settings_extra_folder_remove">Ordner entfernen</string>
     <string name="settings_extra_folder_remove_title">„%1$s“ entfernen?</string>
     <string name="settings_extra_folder_remove_body">Todosian zeigt die Notizen dieses Ordners nicht mehr an. Die Dateien bleiben, wo sie sind.</string>
     <string name="settings_extra_folder_already_added">Dieser Ordner wird bereits verwendet.</string>
-    <string name="settings_recheck_access">Zugriff erneut prüfen</string>
-    <string name="settings_recheck_access_subtitle">Prüfen, ob die App diesen Ordner noch lesen kann.</string>
+    <string name="settings_recheck_access">Zugriff prüfen</string>
     <string name="settings_reset_folder">Ordner zurücksetzen</string>
     <string name="settings_reset_folder_title">Ordnerauswahl zurücksetzen?</string>
     <string name="settings_reset_folder_body">Du kommst zurück zur Einrichtung und musst erneut einen Ordner wählen.</string>
@@ -154,7 +153,6 @@
     <string name="settings_include_subfolders">Unterordner einbeziehen</string>
     <string name="settings_include_subfolders_subtitle">Auch Notizen in Unterordnern zeigen. Versteckte Ordner wie .obsidian werden übersprungen.</string>
 
-    <string name="settings_status">Status</string>
     <string name="settings_status_not_set">Nicht festgelegt</string>
     <string name="settings_status_checking">Wird geprüft…</string>
     <string name="settings_status_permission_lost">Berechtigung verloren</string>
@@ -174,8 +172,8 @@
     <string name="settings_dynamic_color_subtitle">Farben aus dem System übernehmen (ab Android 12).</string>
     <string name="settings_dynamic_color_unavailable">Nur ab Android 12 verfügbar.</string>
 
-    <string name="settings_show_daily_focus">Tagesfokus-Banner</string>
-    <string name="settings_show_daily_focus_subtitle">Offene Aufgaben auf dem Startbildschirm zeigen.</string>
+    <string name="settings_show_daily_focus">Tab „Tagesfokus“</string>
+    <string name="settings_show_daily_focus_subtitle">Zeigt die offenen Aufgaben des Tages in einem eigenen Tab.</string>
     <string name="settings_daily_focus_mode">Inhalt des Tagesfokus</string>
     <string name="settings_daily_focus_mode_today">Heute</string>
     <string name="settings_daily_focus_mode_overdue">Nur überfällig</string>
@@ -207,8 +205,8 @@
     <string name="settings_new_todo_file_position">Neue Aufgaben einfügen</string>
     <string name="settings_new_todo_file_position_top">Am Anfang der Datei</string>
     <string name="settings_new_todo_file_position_bottom">Am Ende der Datei</string>
-    <string name="settings_default_add_task_file">Widget „Aufgabe hinzufügen“ öffnet</string>
-    <string name="settings_default_add_task_file_ask">Jedes Mal fragen</string>
+    <string name="settings_default_add_task_file">Ersatzliste</string>
+    <string name="settings_default_add_task_file_inbox">Inbox</string>
 
     <string name="settings_enable_tasks_plugin_support">Tasks-Plugin unterstützen</string>
     <string name="settings_enable_tasks_plugin_support_subtitle">Angaben des Obsidian-Tasks-Plugins lesen und bearbeiten (Daten, Priorität, Wiederholung).</string>
@@ -368,7 +366,7 @@
     <string name="keyword_editor_help_4">Alles liegt als Notiz im Ordner Todosian des Vaults. Du kannst sie hier oder in Obsidian ändern: Die App ändert nur die Zeilen, die du bearbeitest.</string>
     <string name="keyword_editor_help_profile_1">Ein Profil ergänzt Erinnerungen für jede offene Aufgabe mit einem seiner Tags.</string>
     <string name="keyword_editor_help_profile_2">Die Aufgabe braucht ein Datum (fällig, sonst geplant, sonst Start). Ein ⏰ an der Aufgabe hat immer Vorrang.</string>
-    <string name="keyword_editor_help_profile_3">Jedes Gerät wählt sein Profil pro Ordner selbst unter Einstellungen → Erinnerungsprofile.</string>
+    <string name="keyword_editor_help_profile_3">Jedes Gerät wählt sein Profil pro Ordner selbst unter Einstellungen → Erinnerungen → Erweitert → Personen und Profile.</string>
     <string name="keyword_editor_no_folder">Wähle zuerst einen Ordner.</string>
     <string name="keyword_editor_save_failed">Die Notiz konnte nicht gespeichert werden.</string>
     <string name="keyword_editor_keywords">Tags</string>
@@ -527,20 +525,23 @@
     <string name="calendar_previous_month">Vorheriger Monat</string>
     <string name="calendar_next_month">Nächster Monat</string>
     <string name="settings_section_home">Startseite</string>
-    <string name="settings_section_vault">Vault &amp; Ordner</string>
-    <string name="settings_section_vault_summary">Ordner, Unterordner, Obsidian-Vault</string>
+    <string name="settings_section_vault">Vaults &amp; Ordner</string>
+    <string name="settings_section_vault_summary">Ordner, angezeigte Notizen, Zugriff</string>
     <string name="settings_section_view">Ansicht</string>
-    <string name="settings_section_view_summary">Design, Ansicht beim Start, Startseite, Tagesfokus</string>
+    <string name="settings_section_view_summary">Design, Startseite, Sortierung</string>
     <string name="settings_section_tasks">Aufgaben</string>
-    <string name="settings_section_tasks_summary">Sortierung, Gruppierung, neue Aufgaben, Unteraufgaben</string>
+    <string name="settings_section_focus">Tagesfokus &amp; Entscheiden</string>
+    <string name="settings_section_focus_summary">Was die beiden Tabs zeigen</string>
+    <string name="settings_section_capture">Aufgaben erfassen</string>
+    <string name="settings_section_capture_summary">Ersatzliste, Tag-Erkennung, Unteraufgaben</string>
     <string name="settings_section_reminders">Erinnerungen</string>
-    <string name="settings_section_reminders_summary">Neue Aufgaben, Erinnerungen, Ausnahmen</string>
+    <string name="settings_section_reminders_summary">Neue Aufgaben, Uhrzeiten, Ausnahmen</string>
     <string name="settings_section_tags">Tags &amp; Schnellansichten</string>
-    <string name="settings_section_tags_summary">Tag-Editor, Anzeige, Erkennung</string>
-    <string name="settings_section_sync">Sync &amp; Konflikte</string>
-    <string name="settings_section_sync_summary">Ordnerüberwachung, Index, Konflikte, Letzte Aktionen</string>
-    <string name="settings_section_expert">Experte</string>
-    <string name="settings_section_expert_summary">Tasks-Plugin-Format, Markierungen, Aufgaben-IDs</string>
+    <string name="settings_section_tags_summary">Tags bearbeiten, Anzeige, Filterleiste</string>
+    <string name="settings_section_sync">Sync &amp; Verlauf</string>
+    <string name="settings_section_sync_summary">Änderungen erkennen, Konflikte, letzte Aktionen</string>
+    <string name="settings_section_obsidian">Obsidian-Format</string>
+    <string name="settings_section_obsidian_summary">Tasks-Plugin, Markierungen, Aufgaben-IDs</string>
     <string name="settings_start_tab">Ansicht beim Start</string>
     <string name="settings_home_layout">Startseite</string>
     <string name="settings_home_layout_tasks">Aufgaben je Liste</string>
@@ -737,7 +738,7 @@
     <string name="settings_ai_model_auto">Auto</string>
     <string name="settings_ai_download_cancel">Abbrechen</string>
     <string name="settings_ai_check_again">Erneut prüfen</string>
-    <string name="settings_ai_delete_note">Todosian kann Modelle nicht löschen: Sie gehören zu AICore, andere Apps nutzen sie mit, und die Schnittstelle bietet kein Löschen. Abbrechen beendet das Mitverfolgen eines Downloads; einen begonnenen Download kann AICore trotzdem fertigstellen. „Verwalten“ öffnet AICore in den Systemeinstellungen.</string>
+    <string name="settings_ai_models">Datenschutz und Modelle</string>
     <string name="widget_active_count">%1$d aktiv</string>
     <string name="settings_ai_model_rewrite">Gemini Nano · Kürzen</string>
     <string name="settings_ai_model_rewrite_short">Kürzen</string>
@@ -800,7 +801,7 @@
     <string name="vault_default">Als Standard verwenden</string>
     <string name="vault_default_subtitle">Neue Aufgaben landen hier, wenn kein anderer Vault gewählt ist.</string>
     <string name="vault_quick_list">Liste für Schnell-Erfassen</string>
-    <string name="vault_quick_list_none">Nicht gesetzt: Schnell-Erfassen nutzt die Inbox.</string>
+    <string name="vault_quick_list_none">Nicht gesetzt: die Ersatzliste aus „Aufgaben erfassen“, sonst die Inbox.</string>
     <string name="vault_quick_list_hint">⚡ Schnell-Erfassen und das Widget legen neue Aufgaben in diese Liste. Platzhalter in geschweiften Klammern: {JJJJ} Jahr, {JJ} kurzes Jahr, {MM} Monat, auch kombiniert wie {JJJJ_MM}. Fehlt die Liste oder ein Ordner, wird sie beim ersten Speichern angelegt. Leer lassen, um die Inbox zu nutzen.</string>
     <string name="vault_quick_list_placeholder">Notizen/{JJJJ}/{JJJJ_MM} kurze Notizen</string>
     <string name="vault_quick_list_preview">Dieser Monat: %1$s</string>
@@ -967,7 +968,7 @@
     <string name="settings_alert_exceptions">Ausnahmen</string>
     <string name="settings_alert_exceptions_none">Keine, alle Listen melden sich</string>
     <string name="settings_reminder_advanced">Erweitert</string>
-    <string name="settings_reminder_advanced_summary">Erneut erinnern, Personen, Profile, Überwachung</string>
+    <string name="settings_reminder_advanced_summary">Erneut erinnern, Personen, Profile, gelöschte Notizen</string>
     <string name="settings_reminder_people_profiles_subtitle">Wessen Aufgaben sich melden, zusätzliche Erinnerungen je Tag</string>
     <string name="alert_exceptions_hint">Tippe rechts, um die Stufe zu wechseln. „Nur ⏰“: keine Meldung bei neuen Aufgaben, Erinnerungen kommen weiter. Gilt nur auf diesem Gerät.</string>
     <string name="alert_exceptions_search">Liste oder Ordner suchen</string>
@@ -1169,4 +1170,70 @@
         <item quantity="one">%d offen</item>
         <item quantity="other">%d offen</item>
     </plurals>
+
+    <string name="cd_setting_info">Info zu „%1$s“</string>
+    <string-array name="info_new_tasks">
+        <item>Meldet Aufgaben, die andere Geräte oder Apps in deine Notizen schreiben.</item>
+        <item>Was du hier in der App anlegst, meldet sich nicht.</item>
+        <item>Wie schnell die Meldung kommt, regelt „Änderungen anderer Apps erkennen“ unter Sync &amp; Verlauf.</item>
+    </string-array>
+    <string-array name="info_untimed">
+        <item>Erinnert einmal am Tag aus 📅, ohne 📅 am Tag aus ⏳.</item>
+        <item>Hat die Aufgabe ein ⏰, gilt nur das.</item>
+        <item>Unteraufgaben vom selben Tag stehen mit in der Meldung.</item>
+    </string-array>
+    <string-array name="info_daily_overview">
+        <item>Eine Sammelmeldung am Tag: überfällige Aufgaben und alles, was heute oder in den nächsten 2 Tagen fällig ist.</item>
+        <item>Aufgaben von heute, an die du schon einzeln erinnert wurdest, fehlen darin.</item>
+        <item>Zählt nur 📅, nicht ⏳.</item>
+    </string-array>
+    <string-array name="info_repeat">
+        <item>Wiederholt eine Erinnerung, bis die Aufgabe abgehakt ist.</item>
+        <item>Gilt für ⏰ und für Profile, nicht für Aufgaben ohne Uhrzeit.</item>
+        <item>Ein Profil kann eine eigene Stufe haben.</item>
+    </string-array>
+    <string-array name="info_people_profiles">
+        <item>Personen: wessen Aufgaben dich auf diesem Handy erinnern.</item>
+        <item>Profil: zusätzliche Erinnerungen je Tag, zum Beispiel einen Tag vorher um 18:00.</item>
+        <item>Beides wählst du je Vault.</item>
+    </string-array>
+    <string-array name="info_folder_watch">
+        <item>Alle 15 Minuten: sparsam, neue Erinnerungen kommen etwas später an.</item>
+        <item>Sofort: reagiert in Sekunden, braucht „Zugriff auf alle Dateien“ und zeigt eine stumme Dauermeldung.</item>
+    </string-array>
+    <string-array name="info_conflicts">
+        <item>Betrifft Konfliktkopien von Syncthing.</item>
+        <item>„Eindeutige automatisch lösen“ führt nur zusammen, was sich nicht widerspricht. Sonst fragt die App.</item>
+        <item>Beide Fassungen bleiben 30 Tage wiederherstellbar.</item>
+    </string-array>
+    <string-array name="info_index">
+        <item>Merkt sich den Stand deiner Notizen, damit die App schnell startet.</item>
+        <item>Das Original bleibt immer die Notiz.</item>
+        <item>Neu aufbauen ist ungefährlich.</item>
+    </string-array>
+    <string-array name="info_tasks_plugin">
+        <item>Damit liest und schreibt die App Datum, ⏰, Priorität und Wiederholung.</item>
+        <item>Ohne sie fehlen auch der Tab „Entscheiden“ und die tägliche Übersicht.</item>
+        <item>Am besten anlassen.</item>
+    </string-array>
+    <string-array name="info_task_ids">
+        <item>Eine kurze Kennung am Ende der Zeile.</item>
+        <item>Mit ihr bleibt eine Erinnerung an der Aufgabe, auch wenn du den Text änderst.</item>
+        <item>Die App ergänzt sie nur, wenn sie die Zeile ohnehin schreibt.</item>
+    </string-array>
+    <string-array name="info_decisions">
+        <item>Zeigt Aufgaben ohne Datum, lange überfällige und solche, die aus „Irgendwann“ zurückkommen.</item>
+        <item>Hat eine Aufgabe ein Erstelldatum, erscheint sie ohne Datum erst nach 3 Tagen.</item>
+        <item>Eine Runde hat höchstens 10 Aufgaben.</item>
+    </string-array>
+    <string-array name="info_fallback_list">
+        <item>Hierhin kommt eine neue Aufgabe, wenn du keine Liste nennst und der Vault keine Liste für Schnell-Erfassen hat.</item>
+        <item>Gilt in der App und im Widget.</item>
+        <item>Ohne Auswahl ist es die Inbox.</item>
+    </string-array>
+    <string-array name="info_ai_models">
+        <item>Die Modelle gehören zu AICore, einer System-App. Andere Apps nutzen sie mit, deshalb kann Todosian sie nicht löschen.</item>
+        <item>Abbrechen beendet nur das Mitverfolgen eines Downloads. AICore kann ihn trotzdem fertigstellen.</item>
+        <item>„Verwalten“ öffnet AICore in den Systemeinstellungen.</item>
+    </string-array>
 </resources>

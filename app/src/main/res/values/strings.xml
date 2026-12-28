@@ -140,13 +140,12 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
 
-    <string name="settings_storage">Storage</string>
+    <string name="settings_storage">Access</string>
     <string name="settings_extra_folder_remove">Remove folder</string>
     <string name="settings_extra_folder_remove_title">Remove “%1$s”?</string>
     <string name="settings_extra_folder_remove_body">Todosian stops showing its notes. The files stay where they are.</string>
     <string name="settings_extra_folder_already_added">This folder is already in use.</string>
-    <string name="settings_recheck_access">Re-check access</string>
-    <string name="settings_recheck_access_subtitle">Verify the app can still read this folder.</string>
+    <string name="settings_recheck_access">Check access</string>
     <string name="settings_reset_folder">Reset folder</string>
     <string name="settings_reset_folder_title">Reset folder selection?</string>
     <string name="settings_reset_folder_body">You’ll be taken back to setup and will need to choose a folder again.</string>
@@ -154,7 +153,6 @@
     <string name="settings_include_subfolders">Include subfolders</string>
     <string name="settings_include_subfolders_subtitle">Also show notes in subfolders. Hidden folders such as .obsidian are skipped.</string>
 
-    <string name="settings_status">Status</string>
     <string name="settings_status_not_set">Not set</string>
     <string name="settings_status_checking">Checking…</string>
     <string name="settings_status_permission_lost">Permission lost</string>
@@ -174,8 +172,8 @@
     <string name="settings_dynamic_color_subtitle">Use system-derived colors (Android 12+).</string>
     <string name="settings_dynamic_color_unavailable">Available on Android 12+ only.</string>
 
-    <string name="settings_show_daily_focus">Daily focus banner</string>
-    <string name="settings_show_daily_focus_subtitle">Show remaining tasks on the Home screen.</string>
+    <string name="settings_show_daily_focus">“Daily focus” tab</string>
+    <string name="settings_show_daily_focus_subtitle">Shows the open tasks of the day in a tab of their own.</string>
     <string name="settings_daily_focus_mode">Daily focus content</string>
     <string name="settings_daily_focus_mode_today">Today</string>
     <string name="settings_daily_focus_mode_overdue">Only overdue</string>
@@ -207,8 +205,8 @@
     <string name="settings_new_todo_file_position">Add new todos</string>
     <string name="settings_new_todo_file_position_top">Top of file</string>
     <string name="settings_new_todo_file_position_bottom">Bottom of file</string>
-    <string name="settings_default_add_task_file">Add task widget opens</string>
-    <string name="settings_default_add_task_file_ask">Ask every time</string>
+    <string name="settings_default_add_task_file">Fallback list</string>
+    <string name="settings_default_add_task_file_inbox">Inbox</string>
 
     <string name="settings_enable_tasks_plugin_support">Enable Tasks Plugin Support</string>
     <string name="settings_enable_tasks_plugin_support_subtitle">Parse and edit Obsidian Tasks metadata (dates, priority, recurrence).</string>
@@ -368,7 +366,7 @@
     <string name="keyword_editor_help_4">Everything is stored as notes in the Todosian folder of the vault. Edit them here or in Obsidian: the app changes only the lines you edit.</string>
     <string name="keyword_editor_help_profile_1">A profile adds reminders to every open task with one of its tags.</string>
     <string name="keyword_editor_help_profile_2">The task needs a date (due, else scheduled, else start). A ⏰ on the task always wins.</string>
-    <string name="keyword_editor_help_profile_3">Each device picks its own profile per folder in Settings → Reminder profiles.</string>
+    <string name="keyword_editor_help_profile_3">Each device picks its own profile per folder in Settings → Reminders → Advanced → People and profiles.</string>
     <string name="keyword_editor_no_folder">Choose a folder first.</string>
     <string name="keyword_editor_save_failed">Could not save the note.</string>
     <string name="keyword_editor_keywords">Tags</string>
@@ -527,20 +525,23 @@
     <string name="calendar_previous_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>
     <string name="settings_section_home">Home screen</string>
-    <string name="settings_section_vault">Vault &amp; folders</string>
-    <string name="settings_section_vault_summary">Folders, subfolders, Obsidian vault</string>
+    <string name="settings_section_vault">Vaults &amp; folders</string>
+    <string name="settings_section_vault_summary">Folders, shown notes, access</string>
     <string name="settings_section_view">Display</string>
-    <string name="settings_section_view_summary">Theme, start view, home screen, daily focus</string>
+    <string name="settings_section_view_summary">Theme, home screen, sorting</string>
     <string name="settings_section_tasks">Tasks</string>
-    <string name="settings_section_tasks_summary">Sorting, grouping, new tasks, subtasks</string>
+    <string name="settings_section_focus">Daily focus &amp; decisions</string>
+    <string name="settings_section_focus_summary">What the two tabs show</string>
+    <string name="settings_section_capture">Adding tasks</string>
+    <string name="settings_section_capture_summary">Fallback list, tag recognition, subtasks</string>
     <string name="settings_section_reminders">Reminders</string>
-    <string name="settings_section_reminders_summary">New tasks, reminders, exceptions</string>
+    <string name="settings_section_reminders_summary">New tasks, times, exceptions</string>
     <string name="settings_section_tags">Tags &amp; quick views</string>
-    <string name="settings_section_tags_summary">Tag editor, display, recognition</string>
-    <string name="settings_section_sync">Sync &amp; conflicts</string>
-    <string name="settings_section_sync_summary">Folder watching, index, conflicts, recent actions</string>
-    <string name="settings_section_expert">Advanced</string>
-    <string name="settings_section_expert_summary">Tasks plugin format, markers, task IDs</string>
+    <string name="settings_section_tags_summary">Edit tags, display, filter bar</string>
+    <string name="settings_section_sync">Sync &amp; history</string>
+    <string name="settings_section_sync_summary">Noticing changes, conflicts, recent actions</string>
+    <string name="settings_section_obsidian">Obsidian format</string>
+    <string name="settings_section_obsidian_summary">Tasks plugin, markers, task IDs</string>
     <string name="settings_start_tab">Start view</string>
     <string name="settings_home_layout">Home screen</string>
     <string name="settings_home_layout_tasks">Tasks of each list</string>
@@ -737,7 +738,7 @@
     <string name="settings_ai_model_auto">Auto</string>
     <string name="settings_ai_download_cancel">Cancel</string>
     <string name="settings_ai_check_again">Check again</string>
-    <string name="settings_ai_delete_note">Todosian can\'t delete models: they belong to AICore and other apps use them too, and the interface offers no delete. Cancel stops following a download; AICore may still finish one it started. \"Manage\" opens AICore in the system settings.</string>
+    <string name="settings_ai_models">Privacy and models</string>
     <string name="widget_active_count">%1$d active</string>
     <string name="settings_ai_model_rewrite">Gemini Nano · Shorten</string>
     <string name="settings_ai_model_rewrite_short">Shorten</string>
@@ -800,7 +801,7 @@
     <string name="vault_default">Use as default</string>
     <string name="vault_default_subtitle">New tasks go here when no other vault is chosen.</string>
     <string name="vault_quick_list">List for quick capture</string>
-    <string name="vault_quick_list_none">Not set: quick capture uses the Inbox.</string>
+    <string name="vault_quick_list_none">Not set: the fallback list from “Adding tasks”, else the Inbox.</string>
     <string name="vault_quick_list_hint">⚡ Quick capture and the widget put new tasks into this list. Placeholders in braces: {YYYY} year, {YY} short year, {MM} month, also combined like {YYYY_MM}. A missing list or folder is created when the first task is saved. Leave empty to use the Inbox.</string>
     <string name="vault_quick_list_placeholder">Notes/{YYYY}/{YYYY_MM} quick notes</string>
     <string name="vault_quick_list_preview">This month: %1$s</string>
@@ -967,7 +968,7 @@
     <string name="settings_alert_exceptions">Exceptions</string>
     <string name="settings_alert_exceptions_none">None, all lists may notify</string>
     <string name="settings_reminder_advanced">Advanced</string>
-    <string name="settings_reminder_advanced_summary">Repeat, people, profiles, watching</string>
+    <string name="settings_reminder_advanced_summary">Repeat, people, profiles, deleted notes</string>
     <string name="settings_reminder_people_profiles_subtitle">Whose tasks notify, extra reminders by tag</string>
     <string name="alert_exceptions_hint">Tap on the right to switch the level. “Only ⏰”: no message for new tasks, reminders still come. Applies to this device only.</string>
     <string name="alert_exceptions_search">Find a list or folder</string>
@@ -1169,4 +1170,70 @@
         <item quantity="one">%d open</item>
         <item quantity="other">%d open</item>
     </plurals>
+
+    <string name="cd_setting_info">About “%1$s”</string>
+    <string-array name="info_new_tasks">
+        <item>Tells you about tasks that other devices or apps write into your notes.</item>
+        <item>What you add here in the app does not notify you.</item>
+        <item>How soon it arrives depends on “Notice changes from other apps” under Sync &amp; history.</item>
+    </string-array>
+    <string-array name="info_untimed">
+        <item>Reminds once on the 📅 day, or on the ⏳ day if there is no 📅.</item>
+        <item>If the task has a ⏰, only that counts.</item>
+        <item>Subtasks for the same day are part of the same notification.</item>
+    </string-array>
+    <string-array name="info_daily_overview">
+        <item>One notification a day: overdue tasks and everything due today or in the next 2 days.</item>
+        <item>Tasks of today that already reminded you on their own are left out.</item>
+        <item>Only 📅 counts, not ⏳.</item>
+    </string-array>
+    <string-array name="info_repeat">
+        <item>Repeats a reminder until the task is checked off.</item>
+        <item>Applies to ⏰ and to profiles, not to tasks without a time.</item>
+        <item>A profile can have its own setting.</item>
+    </string-array>
+    <string-array name="info_people_profiles">
+        <item>People: whose tasks remind you on this phone.</item>
+        <item>Profile: extra reminders by tag, e.g. one day before at 18:00.</item>
+        <item>You choose both per vault.</item>
+    </string-array>
+    <string-array name="info_folder_watch">
+        <item>Every 15 minutes: saves battery, new reminders arrive a little later.</item>
+        <item>Instantly: reacts within seconds, needs “All files access” and shows a silent permanent notification.</item>
+    </string-array>
+    <string-array name="info_conflicts">
+        <item>This is about conflict copies made by Syncthing.</item>
+        <item>“Merge clear cases automatically” only merges what does not contradict; otherwise the app asks.</item>
+        <item>Both versions can be restored for 30 days.</item>
+    </string-array>
+    <string-array name="info_index">
+        <item>Remembers the state of your notes so the app starts fast.</item>
+        <item>The note itself always stays the original.</item>
+        <item>Rebuilding it is safe.</item>
+    </string-array>
+    <string-array name="info_tasks_plugin">
+        <item>Lets the app read and write dates, ⏰, priority and recurrence.</item>
+        <item>Without it, the “Needs a decision” tab and the daily overview are missing too.</item>
+        <item>Best left on.</item>
+    </string-array>
+    <string-array name="info_task_ids">
+        <item>A short ID at the end of the line.</item>
+        <item>With it, a reminder stays with its task even if you change the text.</item>
+        <item>The app only adds one when it writes the line anyway.</item>
+    </string-array>
+    <string-array name="info_decisions">
+        <item>Shows undated tasks, long overdue ones and those coming back from “Someday”.</item>
+        <item>An undated task with a creation date only appears after 3 days.</item>
+        <item>One round has at most 10 tasks.</item>
+    </string-array>
+    <string-array name="info_fallback_list">
+        <item>New tasks go here if you name no list and the vault has no list for quick capture.</item>
+        <item>Applies in the app and in the widget.</item>
+        <item>Without a choice it is the Inbox.</item>
+    </string-array>
+    <string-array name="info_ai_models">
+        <item>The models belong to AICore, a system app. Other apps use them too, so Todosian can’t delete them.</item>
+        <item>Cancel only stops following a download; AICore may still finish it.</item>
+        <item>“Manage” opens AICore in the system settings.</item>
+    </string-array>
 </resources>

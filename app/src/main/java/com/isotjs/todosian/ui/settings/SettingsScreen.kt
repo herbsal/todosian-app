@@ -26,6 +26,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
+import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,7 +70,13 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.FiberNew
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
@@ -180,6 +187,7 @@ import com.isotjs.todosian.data.settings.TodoGrouping
 import com.isotjs.todosian.data.settings.TodoSort
 import com.isotjs.todosian.ui.components.ChangelogBottomSheet
 import com.isotjs.todosian.ui.components.TodosianSectionHeader
+import com.isotjs.todosian.ui.components.SettingTitle
 import com.isotjs.todosian.ui.components.SubtaskTemplatesDialog
 import com.isotjs.todosian.utils.TaskMarkers
 import kotlinx.coroutines.flow.collectLatest
@@ -556,7 +564,7 @@ fun SettingsScreen(
         }
         SingleChoiceDialog(
             title = stringResource(R.string.settings_default_add_task_file),
-            options = listOf(ChoiceOption<Uri?>(null, stringResource(R.string.settings_default_add_task_file_ask))) +
+            options = listOf(ChoiceOption<Uri?>(null, stringResource(R.string.settings_default_add_task_file_inbox))) +
                 categories.map { ChoiceOption(it.uri, it.displayName) },
             selected = defaultAddTaskFileUri,
             onSelected = { uri ->
@@ -742,705 +750,714 @@ fun SettingsScreen(
             ) {
                 when (section) {
                     null -> {
-                item {
-                    SettingsGroup(title = null) {
-                        SettingsNavRow(
-                            icon = Icons.Filled.Folder,
-                            title = stringResource(SettingsSection.VAULT.title),
-                            subtitle = stringResource(SettingsSection.VAULT.summary),
-                            onClick = { section = SettingsSection.VAULT },
-                        )
+                        item {
+                            SettingsGroup(title = null) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Folder,
+                                    title = stringResource(SettingsSection.VAULT.title),
+                                    subtitle = stringResource(SettingsSection.VAULT.summary),
+                                    onClick = { section = SettingsSection.VAULT },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.ColorLens,
-                            title = stringResource(SettingsSection.VIEW.title),
-                            subtitle = stringResource(SettingsSection.VIEW.summary),
-                            onClick = { section = SettingsSection.VIEW },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Sync,
+                                    title = stringResource(SettingsSection.SYNC.title),
+                                    subtitle = stringResource(SettingsSection.SYNC.summary),
+                                    onClick = { section = SettingsSection.SYNC },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.Sort,
-                            title = stringResource(SettingsSection.TASKS.title),
-                            subtitle = stringResource(SettingsSection.TASKS.summary),
-                            onClick = { section = SettingsSection.TASKS },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Extension,
+                                    title = stringResource(SettingsSection.OBSIDIAN.title),
+                                    subtitle = stringResource(SettingsSection.OBSIDIAN.summary),
+                                    onClick = { section = SettingsSection.OBSIDIAN },
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.ColorLens,
+                                    title = stringResource(SettingsSection.VIEW.title),
+                                    subtitle = stringResource(SettingsSection.VIEW.summary),
+                                    onClick = { section = SettingsSection.VIEW },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.NotificationsActive,
-                            title = stringResource(SettingsSection.REMINDERS.title),
-                            subtitle = stringResource(SettingsSection.REMINDERS.summary),
-                            onClick = { section = SettingsSection.REMINDERS },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Star,
+                                    title = stringResource(SettingsSection.FOCUS.title),
+                                    subtitle = stringResource(SettingsSection.FOCUS.summary),
+                                    onClick = { section = SettingsSection.FOCUS },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.Sell,
-                            title = stringResource(SettingsSection.TAGS.title),
-                            subtitle = stringResource(SettingsSection.TAGS.summary),
-                            onClick = { section = SettingsSection.TAGS },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Sell,
+                                    title = stringResource(SettingsSection.TAGS.title),
+                                    subtitle = stringResource(SettingsSection.TAGS.summary),
+                                    onClick = { section = SettingsSection.TAGS },
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Edit,
+                                    title = stringResource(SettingsSection.CAPTURE.title),
+                                    subtitle = stringResource(SettingsSection.CAPTURE.summary),
+                                    onClick = { section = SettingsSection.CAPTURE },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.AutoAwesome,
-                            title = stringResource(SettingsSection.AI.title),
-                            subtitle = stringResource(SettingsSection.AI.summary),
-                            onClick = { section = SettingsSection.AI },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.Filled.NotificationsActive,
+                                    title = stringResource(SettingsSection.REMINDERS.title),
+                                    subtitle = stringResource(SettingsSection.REMINDERS.summary),
+                                    onClick = { section = SettingsSection.REMINDERS },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.Sync,
-                            title = stringResource(SettingsSection.SYNC.title),
-                            subtitle = stringResource(SettingsSection.SYNC.summary),
-                            onClick = { section = SettingsSection.SYNC },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.Filled.AutoAwesome,
+                                    title = stringResource(SettingsSection.AI.title),
+                                    subtitle = stringResource(SettingsSection.AI.summary),
+                                    onClick = { section = SettingsSection.AI },
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = stringResource(R.string.settings_about)) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.AutoAwesome,
+                                    title = stringResource(R.string.settings_whats_new),
+                                    subtitle = stringResource(R.string.settings_whats_new_subtitle),
+                                    onClick = {
+                                        showChangelogSheet = true
+                                        preferencesManager.saveLastSeenVersionCode(BuildConfig.VERSION_CODE)
+                                    },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.Tune,
-                            title = stringResource(SettingsSection.EXPERT.title),
-                            subtitle = stringResource(SettingsSection.EXPERT.summary),
-                            onClick = { section = SettingsSection.EXPERT },
-                        )
-                    }
-                }
-                item {
-                    SettingsGroup(title = stringResource(R.string.settings_about)) {
-                        SettingsNavRow(
-                            icon = Icons.Filled.AutoAwesome,
-                            title = stringResource(R.string.settings_whats_new),
-                            subtitle = stringResource(R.string.settings_whats_new_subtitle),
-                            onClick = {
-                                showChangelogSheet = true
-                                preferencesManager.saveLastSeenVersionCode(BuildConfig.VERSION_CODE)
-                            },
-                        )
+                                SettingsInfoRow(
+                                    icon = Icons.Filled.Info,
+                                    title = stringResource(R.string.settings_version),
+                                    subtitle = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" +
+                                        BuildConfig.BUILD_COMMIT.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(),
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsInfoRow(
-                            icon = Icons.Filled.Info,
-                            title = stringResource(R.string.settings_version),
-                            subtitle = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" +
-                                BuildConfig.BUILD_COMMIT.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(),
-                        )
-
-                        SettingsDivider()
-
-                        SettingsInfoRow(
-                            icon = Icons.Filled.Info,
-                            title = stringResource(R.string.settings_android_sdk),
-                            subtitle = Build.VERSION.SDK_INT.toString(),
-                        )
-                    
-                    }
-                }
+                                SettingsInfoRow(
+                                    icon = Icons.Filled.Info,
+                                    title = stringResource(R.string.settings_android_sdk),
+                                    subtitle = Build.VERSION.SDK_INT.toString(),
+                                )
+                            }
+                        }
                     }
                     SettingsSection.VAULT -> {
-                item {
-                    SettingsGroup(title = stringResource(R.string.vaults)) {
-                        val vaultSettings = VaultSettings.get(context)
-                        val vaultVersion by vaultSettings.version.collectAsState()
-                        val vaults = remember(storageState, vaultVersion) { vaultSettings.vaults() }
-                        vaults.forEach { vault ->
-                            val hasPermission = if (vault.isDefault) {
-                                storageState.hasPersistedPermission
-                            } else {
-                                storageState.extraFolders.firstOrNull { it.uri == vault.uri }?.hasPersistedPermission ?: true
-                            }
-                            VaultRow(
-                                vault = vault,
-                                subtitle = if (hasPermission) {
-                                    stringResource(R.string.vault_row_subtitle, vault.folderName, vaultContentSummary(vault.uri))
-                                } else {
-                                    stringResource(R.string.settings_status_permission_lost)
-                                },
-                                onClick = { vaultDetailsTarget = vault.uri },
-                            )
-                            SettingsDivider()
-                        }
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.CreateNewFolder,
-                            title = stringResource(R.string.vault_add),
-                            subtitle = stringResource(R.string.vault_add_subtitle),
-                            enabled = storageState.folderUri != null,
-                            onClick = { extraFolderLauncher.launch(null) },
-                        )
-                    }
-                }
-                item {
-                    SettingsGroup(title = stringResource(R.string.settings_storage)) {
-                        val mdCount = storageState.markdownFileCount
-                        val statusText = when {
-                            storageState.folderUri == null -> stringResource(R.string.settings_status_not_set)
-                            storageState.isChecking -> stringResource(R.string.settings_status_checking)
-                            !storageState.hasPersistedPermission -> stringResource(R.string.settings_status_permission_lost)
-                            mdCount == null -> stringResource(R.string.settings_status_unknown)
-                            mdCount == 0 -> stringResource(R.string.settings_status_empty)
-                            else -> pluralStringResource(R.plurals.settings_status_ok, mdCount, mdCount)
-                        }
-
-                        SettingsInfoRow(
-                            icon = Icons.Filled.Refresh,
-                            title = stringResource(R.string.settings_status),
-                            subtitle = statusText,
-                            trailing = if (storageState.isChecking) {
-                                {
-                                    CircularProgressIndicator(
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(18.dp),
+                        item {
+                            SettingsGroup(title = stringResource(R.string.vaults)) {
+                                val vaultSettings = VaultSettings.get(context)
+                                val vaultVersion by vaultSettings.version.collectAsState()
+                                val vaults = remember(storageState, vaultVersion) { vaultSettings.vaults() }
+                                vaults.forEach { vault ->
+                                    val hasPermission = if (vault.isDefault) {
+                                        storageState.hasPersistedPermission
+                                    } else {
+                                        storageState.extraFolders.firstOrNull { it.uri == vault.uri }?.hasPersistedPermission ?: true
+                                    }
+                                    VaultRow(
+                                        vault = vault,
+                                        subtitle = if (hasPermission) {
+                                            stringResource(R.string.vault_row_subtitle, vault.folderName, vaultContentSummary(vault.uri))
+                                        } else {
+                                            stringResource(R.string.settings_status_permission_lost)
+                                        },
+                                        onClick = { vaultDetailsTarget = vault.uri },
                                     )
+                                    SettingsDivider()
                                 }
-                            } else {
-                                null
-                            },
-                        )
 
-                        SettingsDivider()
+                                SettingsNavRow(
+                                    icon = Icons.Filled.CreateNewFolder,
+                                    title = stringResource(R.string.vault_add),
+                                    subtitle = stringResource(R.string.vault_add_subtitle),
+                                    enabled = storageState.folderUri != null,
+                                    onClick = { extraFolderLauncher.launch(null) },
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = stringResource(R.string.settings_storage)) {
+                                val mdCount = storageState.markdownFileCount
+                                val statusText = when {
+                                    storageState.folderUri == null -> stringResource(R.string.settings_status_not_set)
+                                    storageState.isChecking -> stringResource(R.string.settings_status_checking)
+                                    !storageState.hasPersistedPermission -> stringResource(R.string.settings_status_permission_lost)
+                                    mdCount == null -> stringResource(R.string.settings_status_unknown)
+                                    mdCount == 0 -> stringResource(R.string.settings_status_empty)
+                                    else -> pluralStringResource(R.plurals.settings_status_ok, mdCount, mdCount)
+                                }
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.Refresh,
-                            title = stringResource(R.string.settings_recheck_access),
-                            subtitle = stringResource(R.string.settings_recheck_access_subtitle),
-                            showChevron = false,
-                            onClick = { viewModel.refreshStorageStatus() },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Refresh,
+                                    title = stringResource(R.string.settings_recheck_access),
+                                    subtitle = statusText,
+                                    showChevron = false,
+                                    onClick = { viewModel.refreshStorageStatus() },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.RestartAlt,
-                            title = stringResource(R.string.settings_reset_folder),
-                            subtitle = stringResource(R.string.settings_reset_folder_body),
-                            contentColor = MaterialTheme.colorScheme.error,
-                            enabled = storageState.folderUri != null,
-                            showChevron = false,
-                            onClick = { showResetDialog = true },
-                        )
-                    
+                                SettingsNavRow(
+                                    icon = Icons.Filled.RestartAlt,
+                                    title = stringResource(R.string.settings_reset_folder),
+                                    subtitle = stringResource(R.string.settings_reset_folder_body),
+                                    contentColor = MaterialTheme.colorScheme.error,
+                                    enabled = storageState.folderUri != null,
+                                    showChevron = false,
+                                    onClick = { showResetDialog = true },
+                                )
+                            }
+                        }
                     }
-                }
+                    SettingsSection.SYNC -> {
+                        item {
+                            SettingsGroup(title = null) {
+                                FolderWatchRow(settings.folderWatchMode, hasAllFilesAccess) { showFolderWatchDialog = true }
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.AutoMirrored.Filled.CallMerge,
+                                    title = stringResource(R.string.settings_conflicts),
+                                    info = R.array.info_conflicts,
+                                    subtitle = conflictModeLabel(settings.conflictMode),
+                                    onClick = { showConflictModeDialog = true },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Restore,
+                                    title = stringResource(R.string.settings_merged_conflicts),
+                                    subtitle = stringResource(R.string.settings_merged_conflicts_hint),
+                                    onClick = { showMergedConflictsDialog = true },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.AutoMirrored.Filled.Undo,
+                                    title = stringResource(R.string.undo_history_title),
+                                    subtitle = stringResource(R.string.undo_history_summary),
+                                    onClick = { showUndoHistory = true },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Storage,
+                                    title = stringResource(R.string.settings_index),
+                                    info = R.array.info_index,
+                                    subtitle = stringResource(R.string.settings_index_deep_check) + ": " +
+                                        deepCheckModeLabel(settings.deepCheckMode),
+                                    onClick = { showIndexDialog = true },
+                                )
+                            }
+                        }
+                    }
+                    SettingsSection.OBSIDIAN -> {
+                        item {
+                            SettingsGroup(title = null) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.Extension,
+                                    title = stringResource(R.string.settings_enable_tasks_plugin_support),
+                                    info = R.array.info_tasks_plugin,
+                                    subtitle = stringResource(R.string.settings_enable_tasks_plugin_support_subtitle),
+                                    checked = settings.enableTasksPluginSupport,
+                                    onCheckedChange = { enabled ->
+                                        if (!enabled) {
+                                            // Much depends on it, so say what goes first.
+                                            showTasksPluginOffDialog = true
+                                            return@SettingsSwitchRow
+                                        }
+                                        appSettingsRepository.setEnableTasksPluginSupport(true)
+                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@SettingsSwitchRow
+
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS,
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (!granted) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    },
+                                )
+
+                                AnimatedVisibility(
+                                    visible = settings.enableTasksPluginSupport,
+                                    enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                                    exit = fadeOut(tween(140)) + shrinkVertically(tween(200)),
+                                ) {
+                                    Column {
+                                        SettingsDivider()
+                                        SettingsSwitchRow(
+                                            icon = Icons.Filled.EmojiEmotions,
+                                            title = stringResource(R.string.settings_tasks_plugin_ui_emojis),
+                                            subtitle = stringResource(R.string.settings_tasks_plugin_ui_emojis_subtitle),
+                                            checked = settings.tasksPluginUseEmojisInUi,
+                                            onCheckedChange = { appSettingsRepository.setTasksPluginUseEmojisInUi(it) },
+                                        )
+
+                                        SettingsDivider()
+
+                                        SettingsNavRow(
+                                            icon = Icons.Filled.Edit,
+                                            title = stringResource(R.string.settings_markers_title),
+                                            subtitle = stringResource(R.string.settings_markers_subtitle),
+                                            onClick = { showMarkersSheet = true },
+                                        )
+                                    }
+                                }
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Fingerprint,
+                                    title = stringResource(R.string.settings_task_ids),
+                                    info = R.array.info_task_ids,
+                                    subtitle = taskIdModeLabel(settings.taskIdMode),
+                                    onClick = { showTaskIdDialog = true },
+                                )
+                            }
+                        }
                     }
                     SettingsSection.VIEW -> {
-                item {
-                    SettingsGroup(title = stringResource(R.string.settings_appearance)) {
-                        SettingsNavRow(
-                            icon = Icons.Filled.ColorLens,
-                            title = stringResource(R.string.settings_theme_mode),
-                            subtitle = themeModeLabel(settings.themeMode),
-                            onClick = { showThemeDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        val dynamicEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.ViewDay,
-                            title = stringResource(R.string.settings_dynamic_color),
-                            subtitle = if (dynamicEnabled) {
-                                stringResource(R.string.settings_dynamic_color_subtitle)
-                            } else {
-                                stringResource(R.string.settings_dynamic_color_unavailable)
-                            },
-                            checked = settings.dynamicColorEnabled,
-                            enabled = dynamicEnabled,
-                            onCheckedChange = { appSettingsRepository.setDynamicColorEnabled(it) },
-                        )
-                    
-                    }
-                }
-                item {
-                    SettingsGroup(title = stringResource(R.string.settings_section_home)) {
-                        SettingsNavRow(
-                            icon = Icons.Filled.Home,
-                            title = stringResource(R.string.settings_start_tab),
-                            subtitle = stringResource(
-                                when (settings.startTab) {
-                                    StartTab.FOCUS -> if (settings.showDailyFocus) R.string.home_daily_focus_title else R.string.home_tab_lists
-                                    StartTab.CALENDAR -> R.string.home_tab_calendar
-                                    StartTab.LISTS -> R.string.home_tab_lists
-                                },
-                            ),
-                            onClick = { showStartTabDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.Dashboard,
-                            title = stringResource(R.string.settings_home_layout),
-                            subtitle = stringResource(
-                                if (settings.homeLayout == HomeLayout.TASKS) R.string.settings_home_layout_tasks
-                                else R.string.settings_home_layout_tiles,
-                            ),
-                            onClick = { showHomeLayoutDialog = true },
-                        )
-
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.FilterListOff,
-                            title = stringResource(R.string.settings_hide_empty_notes),
-                            subtitle = stringResource(R.string.settings_hide_empty_notes_subtitle),
-                            checked = settings.hideEmptyNotes,
-                            onCheckedChange = { appSettingsRepository.setHideEmptyNotes(it) },
-                        )
-
-                        if (settings.homeLayout == HomeLayout.TASKS) {
-                            SettingsDivider()
-                            SettingsNavRow(
-                                icon = Icons.Filled.FormatListNumbered,
-                                title = stringResource(R.string.settings_home_tasks_per_list),
-                                subtitle = settings.homeTasksPerList.toString(),
-                                onClick = { showHomeCountDialog = true },
-                            )
-                        }
-
-                        SettingsDivider()
-
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.Info,
-                            title = stringResource(R.string.settings_show_daily_focus),
-                            subtitle = stringResource(R.string.settings_show_daily_focus_subtitle),
-                            checked = settings.showDailyFocus,
-                            onCheckedChange = { appSettingsRepository.setShowDailyFocus(it) },
-                        )
-
-                        AnimatedVisibility(
-                            visible = settings.showDailyFocus,
-                            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                            exit = fadeOut(tween(140)) + shrinkVertically(tween(200)),
-                        ) {
-                            Column {
-                                SettingsDivider()
+                        item {
+                            SettingsGroup(title = stringResource(R.string.settings_appearance)) {
                                 SettingsNavRow(
-                                    icon = Icons.Filled.Info,
-                                    title = stringResource(R.string.settings_daily_focus_mode),
-                                    subtitle = dailyFocusRangeLabel(LocalResources.current, settings.dailyFocusRange),
-                                    onClick = { showDailyFocusRangeDialog = true },
+                                    icon = Icons.Filled.ColorLens,
+                                    title = stringResource(R.string.settings_theme_mode),
+                                    subtitle = themeModeLabel(settings.themeMode),
+                                    onClick = { showThemeDialog = true },
                                 )
-                            }
-                        }
 
-                        if (settings.enableTasksPluginSupport) {
-                            SettingsDivider()
+                                SettingsDivider()
 
-                            SettingsSwitchRow(
-                                icon = Icons.Filled.QuestionMark,
-                                title = stringResource(R.string.settings_show_decisions),
-                                subtitle = stringResource(R.string.settings_show_decisions_subtitle),
-                                checked = settings.showDecisions,
-                                onCheckedChange = { appSettingsRepository.setShowDecisions(it) },
-                            )
-
-                            if (settings.showDecisions) {
-                                SettingsDivider()
-                                SettingsNavRow(
-                                    icon = Icons.Filled.QuestionMark,
-                                    title = stringResource(R.string.settings_decision_days),
-                                    subtitle = pluralStringResource(
-                                        R.plurals.settings_decision_days_value,
-                                        settings.decisionOverdueDays,
-                                        settings.decisionOverdueDays,
-                                    ),
-                                    onClick = { showDecisionDaysDialog = true },
-                                )
-                                SettingsDivider()
-                                SettingsNavRow(
-                                    icon = Icons.Filled.QuestionMark,
-                                    title = stringResource(R.string.decision_someday_dialog_title),
-                                    subtitle = somedayLabel(settings.somedayMonths),
-                                    onClick = { showSomedayDialog = true },
-                                )
-                                SettingsDivider()
-                                val listsOff = settings.decisionExcludedLists.size
-                                SettingsNavRow(
-                                    icon = Icons.Filled.QuestionMark,
-                                    title = stringResource(R.string.settings_decision_lists),
-                                    subtitle = if (listsOff == 0) {
-                                        stringResource(R.string.settings_decision_lists_all)
+                                val dynamicEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.ViewDay,
+                                    title = stringResource(R.string.settings_dynamic_color),
+                                    subtitle = if (dynamicEnabled) {
+                                        stringResource(R.string.settings_dynamic_color_subtitle)
                                     } else {
-                                        pluralStringResource(R.plurals.settings_decision_lists_off, listsOff, listsOff)
+                                        stringResource(R.string.settings_dynamic_color_unavailable)
                                     },
-                                    onClick = { showDecisionListsDialog = true },
+                                    checked = settings.dynamicColorEnabled,
+                                    enabled = dynamicEnabled,
+                                    onCheckedChange = { appSettingsRepository.setDynamicColorEnabled(it) },
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = stringResource(R.string.settings_section_home)) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Home,
+                                    title = stringResource(R.string.settings_start_tab),
+                                    subtitle = stringResource(
+                                        when (settings.startTab) {
+                                            StartTab.FOCUS -> if (settings.showDailyFocus) R.string.home_daily_focus_title else R.string.home_tab_lists
+                                            StartTab.CALENDAR -> R.string.home_tab_calendar
+                                            StartTab.LISTS -> R.string.home_tab_lists
+                                        },
+                                    ),
+                                    onClick = { showStartTabDialog = true },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Dashboard,
+                                    title = stringResource(R.string.settings_home_layout),
+                                    subtitle = stringResource(
+                                        if (settings.homeLayout == HomeLayout.TASKS) R.string.settings_home_layout_tasks
+                                        else R.string.settings_home_layout_tiles,
+                                    ),
+                                    onClick = { showHomeLayoutDialog = true },
+                                )
+
+                                if (settings.homeLayout == HomeLayout.TASKS) {
+                                    SettingsDivider()
+                                    SettingsNavRow(
+                                        icon = Icons.Filled.FormatListNumbered,
+                                        title = stringResource(R.string.settings_home_tasks_per_list),
+                                        subtitle = settings.homeTasksPerList.toString(),
+                                        onClick = { showHomeCountDialog = true },
+                                    )
+                                }
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.AutoMirrored.Filled.Sort,
+                                    title = stringResource(R.string.settings_category_sort),
+                                    subtitle = categorySortLabel(settings.categorySort),
+                                    onClick = { showSortDialog = true },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.FilterListOff,
+                                    title = stringResource(R.string.settings_hide_empty_notes),
+                                    subtitle = stringResource(R.string.settings_hide_empty_notes_subtitle),
+                                    checked = settings.hideEmptyNotes,
+                                    onCheckedChange = { appSettingsRepository.setHideEmptyNotes(it) },
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = stringResource(R.string.settings_section_tasks)) {
+                                SettingsNavRow(
+                                    icon = Icons.AutoMirrored.Filled.Sort,
+                                    title = stringResource(R.string.settings_todo_sort),
+                                    subtitle = todoSortLabel(settings.todoSort, settings.todoSortGroup),
+                                    onClick = { showTodoSortDialog = true },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.AutoMirrored.Filled.Sort,
+                                    title = stringResource(R.string.settings_todo_grouping),
+                                    subtitle = todoGroupingLabel(settings.todoGrouping),
+                                    onClick = { showGroupingDialog = true },
                                 )
                             }
                         }
                     }
-                }
+                    SettingsSection.FOCUS -> {
+                        item {
+                            SettingsGroup(title = stringResource(R.string.home_daily_focus_title)) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.Star,
+                                    title = stringResource(R.string.settings_show_daily_focus),
+                                    subtitle = stringResource(R.string.settings_show_daily_focus_subtitle),
+                                    checked = settings.showDailyFocus,
+                                    onCheckedChange = { appSettingsRepository.setShowDailyFocus(it) },
+                                )
+
+                                AnimatedVisibility(
+                                    visible = settings.showDailyFocus,
+                                    enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                                    exit = fadeOut(tween(140)) + shrinkVertically(tween(200)),
+                                ) {
+                                    Column {
+                                        SettingsDivider()
+                                        SettingsNavRow(
+                                            icon = Icons.Filled.Today,
+                                            title = stringResource(R.string.settings_daily_focus_mode),
+                                            subtitle = dailyFocusRangeLabel(LocalResources.current, settings.dailyFocusRange),
+                                            onClick = { showDailyFocusRangeDialog = true },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (settings.enableTasksPluginSupport) {
+                            item {
+                                SettingsGroup(title = stringResource(R.string.home_tab_decide)) {
+                                    SettingsSwitchRow(
+                                        icon = Icons.Filled.QuestionMark,
+                                        title = stringResource(R.string.settings_show_decisions),
+                                        info = R.array.info_decisions,
+                                        subtitle = stringResource(R.string.settings_show_decisions_subtitle),
+                                        checked = settings.showDecisions,
+                                        onCheckedChange = { appSettingsRepository.setShowDecisions(it) },
+                                    )
+
+                                    if (settings.showDecisions) {
+                                        SettingsDivider()
+                                        SettingsNavRow(
+                                            icon = Icons.Filled.EventBusy,
+                                            title = stringResource(R.string.settings_decision_days),
+                                            subtitle = pluralStringResource(
+                                                R.plurals.settings_decision_days_value,
+                                                settings.decisionOverdueDays,
+                                                settings.decisionOverdueDays,
+                                            ),
+                                            onClick = { showDecisionDaysDialog = true },
+                                        )
+
+                                        SettingsDivider()
+
+                                        SettingsNavRow(
+                                            icon = Icons.Filled.Schedule,
+                                            title = stringResource(R.string.decision_someday_dialog_title),
+                                            subtitle = somedayLabel(settings.somedayMonths),
+                                            onClick = { showSomedayDialog = true },
+                                        )
+
+                                        SettingsDivider()
+
+                                        val listsOff = settings.decisionExcludedLists.size
+                                        SettingsNavRow(
+                                            icon = Icons.Filled.FormatListNumbered,
+                                            title = stringResource(R.string.settings_decision_lists),
+                                            subtitle = if (listsOff == 0) {
+                                                stringResource(R.string.settings_decision_lists_all)
+                                            } else {
+                                                pluralStringResource(R.plurals.settings_decision_lists_off, listsOff, listsOff)
+                                            },
+                                            onClick = { showDecisionListsDialog = true },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                    SettingsSection.TASKS -> {
-                item {
-                    SettingsGroup(title = null) {
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.Sort,
-                            title = stringResource(R.string.settings_category_sort),
-                            subtitle = categorySortLabel(settings.categorySort),
-                            onClick = { showSortDialog = true },
-                        )
+                    SettingsSection.TAGS -> {
+                        item {
+                            SettingsGroup(title = null) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Sell,
+                                    title = stringResource(R.string.settings_keyword_editor),
+                                    subtitle = stringResource(R.string.settings_keyword_editor_subtitle),
+                                    onClick = { showKeywordEditor = true },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.Sort,
-                            title = stringResource(R.string.settings_todo_grouping),
-                            subtitle = todoGroupingLabel(settings.todoGrouping),
-                            onClick = { showGroupingDialog = true },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.AutoMirrored.Filled.Label,
+                                    title = stringResource(R.string.settings_tag_display),
+                                    subtitle = stringResource(R.string.settings_tag_display_subtitle),
+                                    onClick = { showTagDisplayDialog = true },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.Sort,
-                            title = stringResource(R.string.settings_todo_sort),
-                            subtitle = todoSortLabel(settings.todoSort, settings.todoSortGroup),
-                            onClick = { showTodoSortDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.VerticalAlignTop,
-                            title = stringResource(R.string.settings_new_todo_file_position),
-                            subtitle = newTodoFilePositionLabel(settings.newTodoFilePosition),
-                            onClick = { showNewTodoFilePositionDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.VerticalAlignTop,
-                            title = stringResource(R.string.settings_default_add_task_file),
-                            subtitle = defaultAddTaskFileName
-                                ?: stringResource(R.string.settings_default_add_task_file_ask),
-                            onClick = { showDefaultAddTaskFileDialog = true },
-                        )
-                    
-
-                        SettingsDivider()
-
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.Info,
-                            title = stringResource(R.string.settings_enable_subtasks),
-                            subtitle = stringResource(R.string.settings_enable_subtasks_subtitle),
-                            checked = settings.enableSubtasks,
-                            onCheckedChange = { appSettingsRepository.setEnableSubtasks(it) },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.CallSplit,
-                            title = stringResource(R.string.subtask_templates_title),
-                            subtitle = stringResource(R.string.subtask_templates_subtitle),
-                            onClick = { showSubtaskTemplates = true },
-                        )
-                    
+                                SettingsNavRow(
+                                    icon = Icons.Filled.FilterList,
+                                    title = stringResource(R.string.settings_filter_bar),
+                                    subtitle = stringResource(R.string.settings_filter_bar_subtitle),
+                                    onClick = { showFilterBarDialog = true },
+                                )
+                            }
+                        }
                     }
-                }
+                    SettingsSection.CAPTURE -> {
+                        item {
+                            SettingsGroup(title = null) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.VerticalAlignTop,
+                                    title = stringResource(R.string.settings_new_todo_file_position),
+                                    subtitle = newTodoFilePositionLabel(settings.newTodoFilePosition),
+                                    onClick = { showNewTodoFilePositionDialog = true },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Inbox,
+                                    title = stringResource(R.string.settings_default_add_task_file),
+                                    info = R.array.info_fallback_list,
+                                    subtitle = defaultAddTaskFileName
+                                        ?: stringResource(R.string.settings_default_add_task_file_inbox),
+                                    onClick = { showDefaultAddTaskFileDialog = true },
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.AutoAwesome,
+                                    title = stringResource(R.string.settings_tag_recognition),
+                                    subtitle = stringResource(R.string.settings_tag_recognition_subtitle),
+                                    checked = settings.tagRecognition,
+                                    onCheckedChange = { appSettingsRepository.setTagRecognition(it) },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.ContentCut,
+                                    title = stringResource(R.string.settings_tag_recognition_remove),
+                                    subtitle = stringResource(R.string.settings_tag_recognition_remove_subtitle),
+                                    checked = settings.tagRecognitionRemoveWords,
+                                    onCheckedChange = { appSettingsRepository.setTagRecognitionRemoveWords(it) },
+                                    enabled = settings.tagRecognition,
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.AccountTree,
+                                    title = stringResource(R.string.settings_enable_subtasks),
+                                    subtitle = stringResource(R.string.settings_enable_subtasks_subtitle),
+                                    checked = settings.enableSubtasks,
+                                    onCheckedChange = { appSettingsRepository.setEnableSubtasks(it) },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.AutoMirrored.Filled.CallSplit,
+                                    title = stringResource(R.string.subtask_templates_title),
+                                    subtitle = stringResource(R.string.subtask_templates_subtitle),
+                                    onClick = { showSubtaskTemplates = true },
+                                )
+                            }
+                        }
                     }
                     SettingsSection.REMINDERS -> {
-                item {
-                    SettingsGroup(title = stringResource(R.string.settings_alerts_about)) {
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.FiberNew,
-                            title = stringResource(R.string.settings_new_task_alerts),
-                            subtitle = stringResource(R.string.settings_new_task_alerts_subtitle),
-                            checked = settings.newTaskAlertsEnabled,
-                            onCheckedChange = { appSettingsRepository.setNewTaskAlertsEnabled(it) },
-                        )
+                        item {
+                            SettingsGroup(title = stringResource(R.string.settings_alerts_about)) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.FiberNew,
+                                    title = stringResource(R.string.settings_new_task_alerts),
+                                    info = R.array.info_new_tasks,
+                                    subtitle = stringResource(R.string.settings_new_task_alerts_subtitle),
+                                    checked = settings.newTaskAlertsEnabled,
+                                    onCheckedChange = { appSettingsRepository.setNewTaskAlertsEnabled(it) },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.NotificationsActive,
-                            title = stringResource(R.string.settings_timed_reminders),
-                            subtitle = stringResource(R.string.settings_timed_reminders_subtitle),
-                            checked = settings.timedRemindersEnabled,
-                            onCheckedChange = { appSettingsRepository.setTimedRemindersEnabled(it) },
-                        )
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.NotificationsActive,
+                                    title = stringResource(R.string.settings_timed_reminders),
+                                    subtitle = stringResource(R.string.settings_timed_reminders_subtitle),
+                                    checked = settings.timedRemindersEnabled,
+                                    onCheckedChange = { appSettingsRepository.setTimedRemindersEnabled(it) },
+                                )
 
-                        if (settings.enableTasksPluginSupport) {
-                            SettingsDivider()
-                            SettingsSwitchRow(
-                                icon = Icons.Filled.Today,
-                                title = stringResource(R.string.settings_untimed_reminders),
-                                subtitle = stringResource(
-                                    R.string.settings_untimed_reminders_subtitle,
-                                    timeLabel(settings.untimedReminderHour, settings.untimedReminderMinute),
-                                ),
-                                checked = settings.untimedRemindersEnabled && settings.timedRemindersEnabled,
-                                enabled = settings.timedRemindersEnabled,
-                                onCheckedChange = { appSettingsRepository.setUntimedRemindersEnabled(it) },
-                                onClick = { showUntimedTimeDialog = true },
-                            )
+                                if (settings.enableTasksPluginSupport) {
+                                    SettingsDivider()
+                                    SettingsSwitchRow(
+                                        icon = Icons.Filled.Today,
+                                        title = stringResource(R.string.settings_untimed_reminders),
+                                        info = R.array.info_untimed,
+                                        subtitle = stringResource(
+                                            R.string.settings_untimed_reminders_subtitle,
+                                            timeLabel(settings.untimedReminderHour, settings.untimedReminderMinute),
+                                        ),
+                                        checked = settings.untimedRemindersEnabled && settings.timedRemindersEnabled,
+                                        enabled = settings.timedRemindersEnabled,
+                                        onCheckedChange = { appSettingsRepository.setUntimedRemindersEnabled(it) },
+                                        onClick = { showUntimedTimeDialog = true },
+                                    )
 
-                            SettingsDivider()
+                                    SettingsDivider()
 
-                            SettingsSwitchRow(
-                                icon = Icons.Filled.Schedule,
-                                title = stringResource(R.string.settings_daily_overview),
-                                subtitle = stringResource(R.string.settings_daily_overview_subtitle, timeLabel(settings.reminderTimeHour, settings.reminderTimeMinute)),
-                                checked = settings.dailyOverviewEnabled,
-                                onCheckedChange = {
-                                    appSettingsRepository.setDailyOverviewEnabled(it)
-                                    if (!it) DueReminderNotifier.cancel(context)
-                                },
-                                onClick = { showReminderTimeDialog = true },
-                            )
+                                    SettingsSwitchRow(
+                                        icon = Icons.Filled.Schedule,
+                                        title = stringResource(R.string.settings_daily_overview),
+                                        info = R.array.info_daily_overview,
+                                        subtitle = stringResource(R.string.settings_daily_overview_subtitle, timeLabel(settings.reminderTimeHour, settings.reminderTimeMinute)),
+                                        checked = settings.dailyOverviewEnabled,
+                                        onCheckedChange = {
+                                            appSettingsRepository.setDailyOverviewEnabled(it)
+                                            if (!it) DueReminderNotifier.cancel(context)
+                                        },
+                                        onClick = { showReminderTimeDialog = true },
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
-                item {
-                    val reminderIssues = rememberReminderIssues()
-                    var showReminderHealth by remember { mutableStateOf(false) }
-                    if (showReminderHealth) ReminderHealthDialog(issues = reminderIssues, onDismiss = { showReminderHealth = false })
-                    val exceptions = alertExceptionCount()
-                    SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
-                        SettingsNavRow(
-                            icon = Icons.Filled.NotificationsOff,
-                            title = stringResource(R.string.settings_alert_exceptions),
-                            subtitle = if (exceptions == 0) {
-                                stringResource(R.string.settings_alert_exceptions_none)
-                            } else {
-                                pluralStringResource(R.plurals.alert_exceptions_count, exceptions, exceptions)
-                            },
-                            onClick = { section = SettingsSection.REMINDER_EXCEPTIONS },
-                        )
+                        item {
+                            val reminderIssues = rememberReminderIssues()
+                            var showReminderHealth by remember { mutableStateOf(false) }
+                            if (showReminderHealth) ReminderHealthDialog(issues = reminderIssues, onDismiss = { showReminderHealth = false })
+                            val exceptions = alertExceptionCount()
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.NotificationsOff,
+                                    title = stringResource(R.string.settings_alert_exceptions),
+                                    subtitle = if (exceptions == 0) {
+                                        stringResource(R.string.settings_alert_exceptions_none)
+                                    } else {
+                                        pluralStringResource(R.plurals.alert_exceptions_count, exceptions, exceptions)
+                                    },
+                                    onClick = { section = SettingsSection.REMINDER_EXCEPTIONS },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.CheckCircle,
-                            title = stringResource(R.string.reminder_health_title),
-                            subtitle = stringResource(
-                                if (reminderIssues.isEmpty()) R.string.reminder_health_ok else R.string.reminder_health_problem,
-                            ),
-                            contentColor = if (reminderIssues.isEmpty()) null else MaterialTheme.colorScheme.error,
-                            onClick = { showReminderHealth = true },
-                        )
+                                SettingsNavRow(
+                                    icon = Icons.Filled.CheckCircle,
+                                    title = stringResource(R.string.reminder_health_title),
+                                    subtitle = stringResource(
+                                        if (reminderIssues.isEmpty()) R.string.reminder_health_ok else R.string.reminder_health_problem,
+                                    ),
+                                    contentColor = if (reminderIssues.isEmpty()) null else MaterialTheme.colorScheme.error,
+                                    onClick = { showReminderHealth = true },
+                                )
 
-                        SettingsDivider()
+                                SettingsDivider()
 
-                        SettingsNavRow(
-                            icon = Icons.Filled.Tune,
-                            title = stringResource(SettingsSection.REMINDER_ADVANCED.title),
-                            subtitle = stringResource(SettingsSection.REMINDER_ADVANCED.summary),
-                            onClick = { section = SettingsSection.REMINDER_ADVANCED },
-                        )
-                    }
-                }
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Tune,
+                                    title = stringResource(SettingsSection.REMINDER_ADVANCED.title),
+                                    subtitle = stringResource(SettingsSection.REMINDER_ADVANCED.summary),
+                                    onClick = { section = SettingsSection.REMINDER_ADVANCED },
+                                )
+                            }
+                        }
                     }
                     SettingsSection.REMINDER_EXCEPTIONS -> alertExceptions?.let { alertExceptionItems(it) }
                     SettingsSection.REMINDER_ADVANCED -> {
-                item {
-                    SettingsGroup(title = null) {
-                        SettingsNavRow(
-                            icon = Icons.Filled.Schedule,
-                            title = stringResource(R.string.settings_reminder_repeat),
-                            subtitle = stringResource(
-                                R.string.settings_reminder_repeat_subtitle,
-                                reminderRepeatLabel(settings.reminderRepeat),
-                            ),
-                            onClick = { showReminderRepeatDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.NotificationsActive,
-                            title = stringResource(R.string.settings_reminder_profiles),
-                            subtitle = stringResource(R.string.settings_reminder_people_profiles_subtitle),
-                            onClick = { showReminderProfilesDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        FolderWatchRow(settings.folderWatchMode, hasAllFilesAccess) { showFolderWatchDialog = true }
-                    }
-                }
-                    }
-                    SettingsSection.TAGS -> {
-                item {
-                    SettingsGroup(title = null) {
-                        SettingsNavRow(
-                            icon = Icons.Filled.Sell,
-                            title = stringResource(R.string.settings_keyword_editor),
-                            subtitle = stringResource(R.string.settings_keyword_editor_subtitle),
-                            onClick = { showKeywordEditor = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.Label,
-                            title = stringResource(R.string.settings_tag_display),
-                            subtitle = stringResource(R.string.settings_tag_display_subtitle),
-                            onClick = { showTagDisplayDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.FilterList,
-                            title = stringResource(R.string.settings_filter_bar),
-                            subtitle = stringResource(R.string.settings_filter_bar_subtitle),
-                            onClick = { showFilterBarDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.AutoAwesome,
-                            title = stringResource(R.string.settings_tag_recognition),
-                            subtitle = stringResource(R.string.settings_tag_recognition_subtitle),
-                            checked = settings.tagRecognition,
-                            onCheckedChange = { appSettingsRepository.setTagRecognition(it) },
-                        )
-
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.ContentCut,
-                            title = stringResource(R.string.settings_tag_recognition_remove),
-                            subtitle = stringResource(R.string.settings_tag_recognition_remove_subtitle),
-                            checked = settings.tagRecognitionRemoveWords,
-                            onCheckedChange = { appSettingsRepository.setTagRecognitionRemoveWords(it) },
-                            enabled = settings.tagRecognition,
-                        )
-                    }
-                }
-                    }
-                    SettingsSection.AI -> {
-                item {
-                    AiSettingsGroup(settings = settings, appSettingsRepository = appSettingsRepository)
-                }
-                    }
-                    SettingsSection.SYNC -> {
-                item {
-                    SettingsGroup(title = null) {
-                        FolderWatchRow(settings.folderWatchMode, hasAllFilesAccess) { showFolderWatchDialog = true }
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.Storage,
-                            title = stringResource(R.string.settings_index),
-                            subtitle = stringResource(R.string.settings_index_deep_check) + ": " +
-                                deepCheckModeLabel(settings.deepCheckMode),
-                            onClick = { showIndexDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.DeleteSweep,
-                            title = stringResource(R.string.settings_deleted_note),
-                            subtitle = deletedNoteRemindersLabel(settings.deletedNoteReminders),
-                            onClick = { showDeletedNoteDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.CallMerge,
-                            title = stringResource(R.string.settings_conflicts),
-                            subtitle = conflictModeLabel(settings.conflictMode),
-                            onClick = { showConflictModeDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.Restore,
-                            title = stringResource(R.string.settings_merged_conflicts),
-                            subtitle = stringResource(R.string.settings_merged_conflicts_hint),
-                            onClick = { showMergedConflictsDialog = true },
-                        )
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.AutoMirrored.Filled.Undo,
-                            title = stringResource(R.string.undo_history_title),
-                            subtitle = stringResource(R.string.undo_history_summary),
-                            onClick = { showUndoHistory = true },
-                        )
-                    }
-                }
-                    }
-                    SettingsSection.EXPERT -> {
-                item {
-                    SettingsGroup(title = null) {
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.Info,
-                            title = stringResource(R.string.settings_enable_tasks_plugin_support),
-                            subtitle = stringResource(R.string.settings_enable_tasks_plugin_support_subtitle),
-                            checked = settings.enableTasksPluginSupport,
-                            onCheckedChange = { enabled ->
-                                if (!enabled) {
-                                    // Much depends on it, so say what goes first.
-                                    showTasksPluginOffDialog = true
-                                    return@SettingsSwitchRow
-                                }
-                                appSettingsRepository.setEnableTasksPluginSupport(true)
-                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@SettingsSwitchRow
-
-                                val granted = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS,
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (!granted) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
-                        )
-
-                        AnimatedVisibility(
-                            visible = settings.enableTasksPluginSupport,
-                            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                            exit = fadeOut(tween(140)) + shrinkVertically(tween(200)),
-                        ) {
-                            Column {
-                                SettingsDivider()
-                                SettingsSwitchRow(
-                                    icon = Icons.Filled.Info,
-                                    title = stringResource(R.string.settings_tasks_plugin_ui_emojis),
-                                    subtitle = stringResource(R.string.settings_tasks_plugin_ui_emojis_subtitle),
-                                    checked = settings.tasksPluginUseEmojisInUi,
-                                    onCheckedChange = { appSettingsRepository.setTasksPluginUseEmojisInUi(it) },
+                        item {
+                            SettingsGroup(title = null) {
+                                SettingsNavRow(
+                                    icon = Icons.Filled.Schedule,
+                                    title = stringResource(R.string.settings_reminder_repeat),
+                                    info = R.array.info_repeat,
+                                    subtitle = stringResource(
+                                        R.string.settings_reminder_repeat_subtitle,
+                                        reminderRepeatLabel(settings.reminderRepeat),
+                                    ),
+                                    onClick = { showReminderRepeatDialog = true },
                                 )
 
                                 SettingsDivider()
 
                                 SettingsNavRow(
-                                    icon = Icons.Filled.Edit,
-                                    title = stringResource(R.string.settings_markers_title),
-                                    subtitle = stringResource(R.string.settings_markers_subtitle),
-                                    onClick = { showMarkersSheet = true },
+                                    icon = Icons.Filled.NotificationsActive,
+                                    title = stringResource(R.string.settings_reminder_profiles),
+                                    info = R.array.info_people_profiles,
+                                    subtitle = stringResource(R.string.settings_reminder_people_profiles_subtitle),
+                                    onClick = { showReminderProfilesDialog = true },
                                 )
 
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.Filled.DeleteSweep,
+                                    title = stringResource(R.string.settings_deleted_note),
+                                    subtitle = deletedNoteRemindersLabel(settings.deletedNoteReminders),
+                                    onClick = { showDeletedNoteDialog = true },
+                                )
                             }
                         }
-
-                        SettingsDivider()
-
-                        SettingsNavRow(
-                            icon = Icons.Filled.Fingerprint,
-                            title = stringResource(R.string.settings_task_ids),
-                            subtitle = taskIdModeLabel(settings.taskIdMode),
-                            onClick = { showTaskIdDialog = true },
-                        )
                     }
-                }
+                    SettingsSection.AI -> {
+                        item {
+                            AiSettingsGroup(settings = settings, appSettingsRepository = appSettingsRepository)
+                        }
                     }
                 }
             }
@@ -1505,6 +1522,7 @@ private fun FolderWatchRow(mode: FolderWatchMode, hasAllFilesAccess: Boolean, on
     SettingsNavRow(
         icon = Icons.Filled.Sync,
         title = stringResource(R.string.settings_folder_watch),
+        info = R.array.info_folder_watch,
         subtitle = stringResource(
             R.string.settings_folder_watch_subtitle,
             if (mode == FolderWatchMode.INSTANT && !hasAllFilesAccess) {
@@ -1525,11 +1543,12 @@ private fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     subtitle: String? = null,
+    @ArrayRes info: Int? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
     ListItem(
-        headlineContent = { Text(text = title) },
+        headlineContent = { SettingTitle(title = title, info = info) },
         supportingContent = if (subtitle != null) {
             { Text(text = subtitle) }
         } else {
@@ -1554,17 +1573,13 @@ private fun SettingsNavRow(
     title: String,
     onClick: () -> Unit,
     subtitle: String? = null,
+    @ArrayRes info: Int? = null,
     enabled: Boolean = true,
     contentColor: Color? = null,
     showChevron: Boolean = true,
 ) {
     ListItem(
-        headlineContent = {
-            Text(
-                text = title,
-                color = contentColor ?: Color.Unspecified,
-            )
-        },
+        headlineContent = { SettingTitle(title = title, info = info, color = contentColor ?: Color.Unspecified) },
         supportingContent = if (subtitle != null) {
             { Text(text = subtitle) }
         } else {
@@ -1596,28 +1611,11 @@ private fun SettingsNavRow(
 }
 
 @Composable
-private fun SettingsInfoRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String? = null,
-    subtitleMaxLines: Int = Int.MAX_VALUE,
-    trailing: (@Composable () -> Unit)? = null,
-) {
+private fun SettingsInfoRow(icon: ImageVector, title: String, subtitle: String) {
     ListItem(
         headlineContent = { Text(text = title) },
-        supportingContent = if (subtitle != null) {
-            {
-                Text(
-                    text = subtitle,
-                    maxLines = subtitleMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        } else {
-            null
-        },
+        supportingContent = { Text(text = subtitle) },
         leadingContent = { Icon(imageVector = icon, contentDescription = null) },
-        trailingContent = trailing,
         colors = transparentListItemColors(),
     )
 }
@@ -2303,14 +2301,15 @@ private fun PersonScopeDialog(
 private enum class SettingsSection(@StringRes val title: Int, @StringRes val summary: Int) {
     VAULT(R.string.settings_section_vault, R.string.settings_section_vault_summary),
     VIEW(R.string.settings_section_view, R.string.settings_section_view_summary),
-    TASKS(R.string.settings_section_tasks, R.string.settings_section_tasks_summary),
+    FOCUS(R.string.settings_section_focus, R.string.settings_section_focus_summary),
+    CAPTURE(R.string.settings_section_capture, R.string.settings_section_capture_summary),
     REMINDERS(R.string.settings_section_reminders, R.string.settings_section_reminders_summary),
     REMINDER_EXCEPTIONS(R.string.settings_alert_exceptions, R.string.settings_alert_exceptions_none),
     REMINDER_ADVANCED(R.string.settings_reminder_advanced, R.string.settings_reminder_advanced_summary),
     TAGS(R.string.settings_section_tags, R.string.settings_section_tags_summary),
     AI(R.string.settings_section_ai, R.string.settings_section_ai_summary),
     SYNC(R.string.settings_section_sync, R.string.settings_section_sync_summary),
-    EXPERT(R.string.settings_section_expert, R.string.settings_section_expert_summary),
+    OBSIDIAN(R.string.settings_section_obsidian, R.string.settings_section_obsidian_summary),
     ;
 
     /** The page "back" leads to; null is the main page. */

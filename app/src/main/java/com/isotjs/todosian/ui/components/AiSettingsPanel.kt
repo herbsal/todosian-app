@@ -21,7 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RemoveCircleOutline
@@ -168,9 +168,9 @@ fun ColumnScope.AiSettingsPanel(settings: AppSettings, appSettingsRepository: Ap
 
     HorizontalDivider()
     ListItem(
-        headlineContent = { Text(text = stringResource(R.string.settings_ai_note)) },
-        supportingContent = { Text(text = stringResource(R.string.settings_ai_delete_note)) },
-        leadingContent = { Icon(imageVector = Icons.Filled.Info, contentDescription = null) },
+        headlineContent = { SettingTitle(title = stringResource(R.string.settings_ai_models), info = R.array.info_ai_models) },
+        supportingContent = { Text(text = stringResource(R.string.settings_ai_note)) },
+        leadingContent = { Icon(imageVector = Icons.Filled.Lock, contentDescription = null) },
         colors = colors,
     )
 }
