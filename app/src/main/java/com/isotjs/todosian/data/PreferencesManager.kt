@@ -19,8 +19,6 @@ class PreferencesManager(
     }
 
     fun saveFolderUri(uri: Uri) {
-        // The default file belongs to the previous folder.
-        if (getFolderUri() != uri) clearDefaultAddTaskFileUri()
         if (prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0) == 0) {
             prefs.edit {
                 putString(KEY_FOLDER_URI, uri.toString())
@@ -34,10 +32,7 @@ class PreferencesManager(
     }
 
     fun clearFolderUri() {
-        prefs.edit {
-            remove(KEY_FOLDER_URI)
-            remove(KEY_DEFAULT_ADD_TASK_FILE_URI)
-        }
+        prefs.edit { remove(KEY_FOLDER_URI) }
     }
 
     /**
@@ -61,13 +56,9 @@ class PreferencesManager(
         }
     }
 
-    /** The note that the "Add task" widget opens directly, instead of asking for a file. */
+    /** The former fallback list for new tasks; [VaultSettings] takes it over for its vault. */
     fun getDefaultAddTaskFileUri(): Uri? =
         prefs.getString(KEY_DEFAULT_ADD_TASK_FILE_URI, null)?.let { raw -> runCatching { raw.toUri() }.getOrNull() }
-
-    fun saveDefaultAddTaskFileUri(uri: Uri) {
-        prefs.edit { putString(KEY_DEFAULT_ADD_TASK_FILE_URI, uri.toString()) }
-    }
 
     fun clearDefaultAddTaskFileUri() {
         prefs.edit { remove(KEY_DEFAULT_ADD_TASK_FILE_URI) }

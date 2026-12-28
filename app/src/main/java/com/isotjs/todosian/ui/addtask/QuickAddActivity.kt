@@ -75,7 +75,6 @@ class QuickAddActivity : ComponentActivity() {
                             settings = settings,
                             fileRepository = fileRepository,
                             appSettingsRepository = settingsRepository,
-                            defaultListUri = remember { app.preferencesManager.getDefaultAddTaskFileUri() },
                             onDismiss = { finishAndRemoveTask() },
                             onSaved = { listName ->
                                 toast(getString(R.string.quick_add_saved, listName))

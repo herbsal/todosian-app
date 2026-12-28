@@ -244,6 +244,9 @@ interface FileRepository {
     /** The paths of all notes in the vault [folderUri], hidden ones too. */
     suspend fun listAllNotePaths(folderUri: Uri): Result<List<String>> = Result.success(emptyList())
 
+    /** All notes and folders of the vault [folderUri], hidden ones and those in subfolders too. */
+    suspend fun listVaultPlaces(folderUri: Uri): Result<VaultPlaces> = Result.success(VaultPlaces())
+
     /**
      * Hides the list or folder [key] (see [HiddenNotes]) in the vault [folderUri], or shows it
      * again. For everyone it is written to `Todosian/Hidden.md`.
@@ -369,11 +372,8 @@ class SafFileRepository(
             if (uri == main) return@runCatching
             val extras = preferencesManager.getExtraFolderUris()
             require(uri in extras) { "Not a selected folder" }
-            // The default list for new tasks may lie in any vault, so it survives the swap.
-            val defaultFile = preferencesManager.getDefaultAddTaskFileUri()
             preferencesManager.saveExtraFolderUris(extras.map { if (it == uri) main else it })
             preferencesManager.saveFolderUri(uri)
-            defaultFile?.let(preferencesManager::saveDefaultAddTaskFileUri)
         }.onSuccess {
             scheduleWidgetUpdate()
             onFoldersChanged()
@@ -384,9 +384,6 @@ class SafFileRepository(
         return withContext(Dispatchers.IO) {
             runCatching {
                 preferencesManager.saveExtraFolderUris(preferencesManager.getExtraFolderUris() - uri)
-                preferencesManager.getDefaultAddTaskFileUri()
-                    ?.takeIf { it.isWithinTree(uri) }
-                    ?.let { preferencesManager.clearDefaultAddTaskFileUri() }
                 if (uri != getFolderUri()) {
                     val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     runCatching { appContext.contentResolver.releasePersistableUriPermission(uri, flags) }
@@ -398,11 +395,6 @@ class SafFileRepository(
             }
         }
     }
-
-    private fun Uri.isWithinTree(treeUri: Uri): Boolean =
-        authority == treeUri.authority &&
-            runCatching { DocumentsContract.getTreeDocumentId(this) }.getOrNull() ==
-            runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
 
     private fun noteFolders(): List<NoteFolder> {
         val main = getFolderUri()
@@ -681,6 +673,9 @@ class SafFileRepository(
                 val ok = file.delete()
                 if (!ok) throw IllegalStateException("Unable to delete file")
                 vaultSync.recordDelete(categoryUri)
+                allFolderUris().firstOrNull { isNoteOf(it, categoryUri.toString()) }?.let { folder ->
+                    notePathIn(folder, categoryUri.toString())?.let { vaultSettings.onNoteMoved(folder, it, null) }
+                }
                 scheduleWidgetUpdate()
             }
         }
@@ -869,6 +864,13 @@ class SafFileRepository(
 
     override suspend fun listAllNotePaths(folderUri: Uri): Result<List<String>> =
         withContext(Dispatchers.IO) { runCatching { notePaths(folderUri) } }
+
+    override suspend fun listVaultPlaces(folderUri: Uri): Result<VaultPlaces> = withContext(Dispatchers.IO) {
+        runCatching {
+            val tree = scanMarkdownTree(appContext, folderUri, recursive = true)
+            VaultPlaces(notes = tree.files.map { it.relativePath }, folders = tree.folderPaths)
+        }
+    }
 
     override suspend fun setHidden(folderUri: Uri, key: String, level: HiddenLevel): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {

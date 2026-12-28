@@ -205,8 +205,6 @@
     <string name="settings_new_todo_file_position">Neue Aufgaben einfügen</string>
     <string name="settings_new_todo_file_position_top">Am Anfang der Datei</string>
     <string name="settings_new_todo_file_position_bottom">Am Ende der Datei</string>
-    <string name="settings_default_add_task_file">Ersatzliste</string>
-    <string name="settings_default_add_task_file_inbox">Inbox</string>
 
     <string name="settings_enable_tasks_plugin_support">Tasks-Plugin unterstützen</string>
     <string name="settings_enable_tasks_plugin_support_subtitle">Angaben des Obsidian-Tasks-Plugins lesen und bearbeiten (Daten, Priorität, Wiederholung).</string>
@@ -533,7 +531,7 @@
     <string name="settings_section_focus">Tagesfokus &amp; Entscheiden</string>
     <string name="settings_section_focus_summary">Was die beiden Tabs zeigen</string>
     <string name="settings_section_capture">Aufgaben erfassen</string>
-    <string name="settings_section_capture_summary">Ersatzliste, Tag-Erkennung, Unteraufgaben</string>
+    <string name="settings_section_capture_summary">Ziel je Vault, Tag-Erkennung, Unteraufgaben</string>
     <string name="settings_section_reminders">Erinnerungen</string>
     <string name="settings_section_reminders_summary">Neue Aufgaben, Uhrzeiten, Ausnahmen</string>
     <string name="settings_section_tags">Tags &amp; Schnellansichten</string>
@@ -800,10 +798,42 @@
     <string name="vault_color_option">Farbe %1$d</string>
     <string name="vault_default">Als Standard verwenden</string>
     <string name="vault_default_subtitle">Neue Aufgaben landen hier, wenn kein anderer Vault gewählt ist.</string>
-    <string name="vault_quick_list">Liste für Schnell-Erfassen</string>
-    <string name="vault_quick_list_none">Nicht gesetzt: die Ersatzliste aus „Aufgaben erfassen“, sonst die Inbox.</string>
-    <string name="vault_quick_list_hint">⚡ Schnell-Erfassen und das Widget legen neue Aufgaben in diese Liste. Platzhalter in geschweiften Klammern: {JJJJ} Jahr, {JJ} kurzes Jahr, {MM} Monat, auch kombiniert wie {JJJJ_MM}. Fehlt die Liste oder ein Ordner, wird sie beim ersten Speichern angelegt. Leer lassen, um die Inbox zu nutzen.</string>
-    <string name="vault_quick_list_placeholder">Notizen/{JJJJ}/{JJJJ_MM} kurze Notizen</string>
+    <string name="capture_target_title">Wenn keine Liste genannt ist</string>
+    <string name="capture_target_vault_title">%1$s: neue Aufgaben</string>
+    <string name="capture_target_inbox">Inbox</string>
+    <string name="capture_target_fixed">Feste Liste</string>
+    <string name="capture_target_fixed_hint">Immer dieselbe Notiz</string>
+    <string name="capture_target_monthly">Jeden Monat eine neue Notiz</string>
+    <string name="capture_target_monthly_hint">Wird mit der ersten Aufgabe angelegt</string>
+    <string name="capture_target_custom">Eigenes Muster</string>
+    <string name="capture_target_custom_hint">Pfad mit Platzhaltern für Jahr und Monat</string>
+    <string name="capture_target_month_section">Monatsnotiz</string>
+    <string name="capture_target_folder">Ordner</string>
+    <string name="capture_target_vault_root">Direkt im Vault</string>
+    <string name="capture_target_suffix">Zusatz im Dateinamen</string>
+    <string name="capture_target_suffix_hint">Freiwillig, zum Beispiel „kurze Notizen“</string>
+    <string name="capture_target_suffix_none">Ohne Zusatz</string>
+    <string name="capture_target_suffix_invalid">Diese Zeichen gehen in einem Dateinamen nicht</string>
+    <string name="capture_target_suffix_differs">Vorhandene Monatsnotizen heißen anders, zum Beispiel „%1$s“. So entsteht eine zweite Notiz für denselben Monat.</string>
+    <string name="capture_target_preview">So sieht es im Vault aus</string>
+    <string name="capture_target_now">jetzt</string>
+    <string name="capture_target_from">ab %1$s</string>
+    <string name="capture_target_summary_monthly">Monatlich, jetzt %1$s</string>
+    <string name="capture_target_summary_custom">Eigenes Muster, jetzt %1$s</string>
+    <string name="capture_target_problem_hidden">Das Ziel ist ausgeblendet. Neue Aufgaben gehen deshalb in die Inbox.</string>
+    <string name="capture_target_problem_subfolders">Unterordner sind in diesem Vault ausgeschaltet. Neue Aufgaben gehen deshalb in die Inbox.</string>
+    <string name="capture_target_show_subfolders">Unterordner einschalten</string>
+    <string name="capture_target_pick_folder">Ordner auswählen</string>
+    <string name="capture_target_pick_note">Liste auswählen</string>
+    <string name="capture_target_search_folder">Ordner suchen</string>
+    <string name="capture_target_not_hidden">Ausgeblendet, nicht wählbar</string>
+    <string name="capture_target_bad_name">Ein Zeichen im Namen passt nicht</string>
+    <string name="capture_target_has_months">Enthält schon Monatsnotizen, ihr Name wird übernommen</string>
+    <string name="capture_target_use_folder">Diesen Ordner nehmen</string>
+    <string name="capture_target_new_folder">Neuer Ordner …</string>
+    <string name="capture_target_new_folder_hint">Neuer Ordner in „%1$s“. Er wird mit der ersten Aufgabe angelegt.</string>
+    <string name="capture_target_pattern_hint">Platzhalter in geschweiften Klammern: {JJJJ} Jahr, {JJ} kurzes Jahr, {MM} Monat, auch kombiniert wie {JJJJ_MM}. Fehlt die Notiz oder ein Ordner, wird sie mit der ersten Aufgabe angelegt.</string>
+    <string name="capture_target_pattern_placeholder">Notizen/{JJJJ}/{JJJJ_MM} kurze Notizen</string>
     <string name="vault_quick_list_preview">Dieser Monat: %1$s</string>
     <string name="vault_quick_list_invalid">Unbekannter Platzhalter oder ungültiger Pfad</string>
     <string name="vault_folder">Ordner</string>
@@ -1224,10 +1254,10 @@
         <item>Hat eine Aufgabe ein Erstelldatum, erscheint sie ohne Datum erst nach 3 Tagen.</item>
         <item>Eine Runde hat höchstens 10 Aufgaben.</item>
     </string-array>
-    <string-array name="info_fallback_list">
-        <item>Hierhin kommt eine neue Aufgabe, wenn du keine Liste nennst und der Vault keine Liste für Schnell-Erfassen hat.</item>
-        <item>Gilt in der App und im Widget.</item>
-        <item>Ohne Auswahl ist es die Inbox.</item>
+    <string-array name="info_capture_target">
+        <item>Hierhin kommt eine neue Aufgabe, wenn du keine Liste nennst oder auswählst.</item>
+        <item>Gilt für ⚡ Schnell-Erfassen, das Widget und geteilte Texte. In einer geöffneten Liste bleibt es bei dieser Liste.</item>
+        <item>Monatsnotizen aus früheren Monaten verschwinden aus der Übersicht, sobald alles darin erledigt ist. Die Dateien bleiben.</item>
     </string-array>
     <string-array name="info_ai_models">
         <item>Die Modelle gehören zu AICore, einer System-App. Andere Apps nutzen sie mit, deshalb kann Todosian sie nicht löschen.</item>
