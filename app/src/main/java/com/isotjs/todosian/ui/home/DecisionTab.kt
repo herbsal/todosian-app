@@ -1,6 +1,8 @@
 package com.isotjs.todosian.ui.home
 
 import com.isotjs.todosian.ui.components.RowNote
+import com.isotjs.todosian.ui.components.lastDoneLabel
+import com.isotjs.todosian.ui.components.lastDoneOf
 import com.isotjs.todosian.ui.components.SelectButton
 import com.isotjs.todosian.ui.components.SelectionHeader
 import com.isotjs.todosian.ui.components.SelectionSource
@@ -538,6 +540,13 @@ private fun TaskCard(
             }
             val meta = buildMetaItems(item.todo, enableTasksPluginSupport = true, useEmojisInUi = settings.tasksPluginUseEmojisInUi, badges = shown.badges)
             if (meta.isNotEmpty()) TodoMetaLine(items = meta, muted = false)
+            lastDoneOf(item.todo, item.category.tree, settings)?.let { day ->
+                Text(
+                    text = lastDoneLabel(day, today).replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 text = ageLabel(item, today),
                 style = MaterialTheme.typography.bodyMedium,

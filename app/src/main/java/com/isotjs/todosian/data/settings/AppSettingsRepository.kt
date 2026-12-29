@@ -132,6 +132,10 @@ interface AppSettingsRepository {
 
     fun setFocusTimerMinutes(minutes: Int) {}
 
+    fun setLastDoneShown(shown: Boolean) {}
+
+    fun setSuggestInterval(enabled: Boolean) {}
+
     fun setSubtaskTagChoices(choices: Set<String>) {}
     fun setAiPlanParts(parts: Set<AiPlanPart>) {}
 
@@ -397,6 +401,14 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putInt(KEY_POSTPONE_THRESHOLD, times) }
     }
 
+    override fun setLastDoneShown(shown: Boolean) {
+        prefs.edit { putBoolean(KEY_LAST_DONE, shown) }
+    }
+
+    override fun setSuggestInterval(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SUGGEST_INTERVAL, enabled) }
+    }
+
     override fun setFocusTimerMinutes(minutes: Int) {
         prefs.edit { putInt(KEY_FOCUS_TIMER_MINUTES, minutes) }
     }
@@ -528,6 +540,8 @@ class SharedPrefsAppSettingsRepository(
             postponeQuestionEnabled = prefs.getBoolean(KEY_POSTPONE_QUESTION, true),
             postponeThreshold = prefs.getInt(KEY_POSTPONE_THRESHOLD, PostponeCount.DEFAULT_THRESHOLD),
             focusTimerMinutes = prefs.getInt(KEY_FOCUS_TIMER_MINUTES, FocusTimer.DEFAULT_MINUTES),
+            lastDoneShown = prefs.getBoolean(KEY_LAST_DONE, true),
+            suggestInterval = prefs.getBoolean(KEY_SUGGEST_INTERVAL, true),
             eveningHour = prefs.getInt(KEY_EVENING_HOUR, 19),
             eveningMinute = prefs.getInt(KEY_EVENING_MINUTE, 0),
             aiPlanParts = prefs.getStringSet(KEY_AI_PLAN_PARTS, null)
@@ -615,6 +629,8 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_POSTPONE_QUESTION = "postpone_question_enabled"
         private const val KEY_POSTPONE_THRESHOLD = "postpone_threshold"
         private const val KEY_FOCUS_TIMER_MINUTES = "focus_timer_minutes"
+        private const val KEY_LAST_DONE = "last_done_shown"
+        private const val KEY_SUGGEST_INTERVAL = "suggest_interval"
         private const val KEY_EVENING_HOUR = "evening_hour"
         private const val KEY_EVENING_MINUTE = "evening_minute"
         private const val KEY_SOMEDAY_MONTHS = "someday_months"

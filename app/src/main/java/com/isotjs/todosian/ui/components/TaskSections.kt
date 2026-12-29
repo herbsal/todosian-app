@@ -163,6 +163,7 @@ fun GroupedTaskRow(
             },
             hint = tree?.takeIf { settings.enableTasksPluginSupport }?.let { DateChecks.rowHint(item.todo, it, LocalDate.now()) },
             note = note ?: linkNote(blockers, links.waitersOf(task.key).size),
+            lastDone = lastDoneOf(item.todo, tree, settings),
             dimmed = blockers.isNotEmpty(),
             selected = selection?.let { item in it },
             onSelect = { selection?.toggle(item) },

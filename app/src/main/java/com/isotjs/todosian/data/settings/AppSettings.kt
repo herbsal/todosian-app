@@ -94,6 +94,10 @@ data class AppSettings(
     val postponeQuestionEnabled: Boolean = true,
     val postponeThreshold: Int = PostponeCount.DEFAULT_THRESHOLD,
     val focusTimerMinutes: Int = FocusTimer.DEFAULT_MINUTES,
+    /** Repeating tasks show when they were last done. */
+    val lastDoneShown: Boolean = true,
+    /** The edit sheet suggests another repetition when the real rhythm differs. */
+    val suggestInterval: Boolean = true,
     val eveningHour: Int = 19,
     val eveningMinute: Int = 0,
     /** Which tags of a task go to its subtasks, see [com.isotjs.todosian.utils.SubtaskPlan.decodeChoices]. */
