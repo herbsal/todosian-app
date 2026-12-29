@@ -1347,6 +1347,7 @@
     <string name="link_cut_keep_note">Keeping the link is useful when the other tasks follow later.</string>
     <string name="link_cut_remove">Remove link</string>
     <string name="link_cut_keep">Keep link</string>
+    <string name="link_delete_list">Tasks in other lists wait for tasks in this one. They will no longer wait:</string>
     <string name="link_change_vault_title">Change vault?</string>
     <string name="link_change_vault_message">“Only after … is done” does not reach into another vault. In the new vault the task would no longer wait for the chosen tasks.</string>
     <string name="link_change_vault_confirm">Change and don’t wait</string>

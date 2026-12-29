@@ -36,6 +36,13 @@ data class CutLinks(val moved: List<CutLink>, val left: List<CutLink>) {
             )
         }
 
+        /** The tasks of other notes that wait for open ones of [note], which is to be deleted. */
+        fun whenDeleting(note: String, tasks: List<LinkedTask>): List<CutLink> {
+            val inNote = tasks.filter { it.note == note }
+            // Gone is as good as in a vault that no task is in.
+            return of(tasks, inNote.mapTo(HashSet()) { it.key }, targetVault = "\u0000").left
+        }
+
         /** [lines] without the links of [cuts], all of tasks in this note; tasks changed since stay as they are. */
         fun removed(lines: List<String>, cuts: List<CutLink>, markers: TaskMarkers = TaskMarkers.Default): List<String> {
             val result = lines.toMutableList()

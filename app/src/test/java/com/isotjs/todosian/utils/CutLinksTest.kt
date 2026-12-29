@@ -52,4 +52,12 @@ class CutLinksTest {
         val copied = MarkdownParser.tryCopyTodoLine(lines, 1, emptyList(), withoutLinksTo = cut.moved.single().ids)!!.second
         assertEquals(listOf("- [ ] Regal bauen 📅 2026-12-30"), copied.filter { it.isNotBlank() })
     }
+
+    @Test
+    fun deletingAListFreesOnlyTasksOfOtherLists() {
+        val other = MarkdownParser.parse(listOf("- [ ] Lampe aufhängen ⛔ k1", "- [ ] Lampe putzen ⛔ f1")).map { LinkedTask("one", "other", it) }
+        val freed = CutLinks.whenDeleting("note", tasks + other)
+        assertEquals(listOf("Lampe aufhängen"), freed.map { it.waiter.todo.text })
+        assertTrue(CutLinks.whenDeleting("other", tasks + other).isEmpty())
+    }
 }

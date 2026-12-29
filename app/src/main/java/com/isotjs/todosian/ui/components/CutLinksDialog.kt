@@ -56,26 +56,31 @@ internal suspend fun removeLinks(fileRepository: FileRepository, cuts: List<CutL
     }
 }
 
+/** Who waits for whom, a line each. */
+@Composable
+internal fun CutLinkLines(cuts: List<CutLink>) {
+    cuts.take(MAX_LINES).forEach { cut ->
+        Text(
+            text = stringResource(
+                R.string.link_cut_line,
+                shortLabel(cut.waiter.todo.text),
+                cut.blockers.joinToString(", ") { shortLabel(it.text) },
+            ),
+        )
+    }
+    if (cuts.size > MAX_LINES) Text(text = "…")
+}
+
 /** Asks what becomes of [links] before tasks go to another vault. */
 @Composable
 internal fun CutLinksDialog(links: CutLinks, onAnswer: (remove: Boolean) -> Unit, onDismiss: () -> Unit) {
-    val cuts = links.moved + links.left
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.link_cut_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = stringResource(R.string.link_cut_message))
-                cuts.take(MAX_LINES).forEach { cut ->
-                    Text(
-                        text = stringResource(
-                            R.string.link_cut_line,
-                            shortLabel(cut.waiter.todo.text),
-                            cut.blockers.joinToString(", ") { shortLabel(it.text) },
-                        ),
-                    )
-                }
-                if (cuts.size > MAX_LINES) Text(text = "…")
+                CutLinkLines(links.moved + links.left)
                 Text(text = stringResource(R.string.link_cut_keep_note), style = MaterialTheme.typography.bodySmall)
             }
         },
