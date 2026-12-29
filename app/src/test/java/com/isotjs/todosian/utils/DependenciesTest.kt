@@ -76,4 +76,15 @@ class DependenciesTest {
         val waiting = here[2]
         assertEquals(listOf("Regal kaufen"), links.choicesFor(waiting, "Regal k").map { it.todo.text })
     }
+
+    @Test
+    fun aNewTaskCanWaitFromTheStart() {
+        val lines = listOf("- [ ] Regal kaufen 🆔 k1")
+        val meta = MarkdownParser.TasksMeta(dueDate = "2026-12-30", dependsOn = listOf("k1"))
+        val added = MarkdownParser.addTodo(lines, "Regal bauen", meta = meta, enableTasksPlugin = true)
+        val tasks = MarkdownParser.parse(added).map { LinkedTask("vault", "note", it) }
+        val waiting = Dependencies(tasks).waiting().single()
+        assertEquals("Regal bauen", waiting.todo.text)
+        assertEquals("2026-12-30", waiting.todo.dueDate)
+    }
 }
