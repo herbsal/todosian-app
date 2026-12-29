@@ -82,6 +82,17 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.postpone.PostponeActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/postpone_title"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.isotjs.todosian.postpone"
+            android:theme="@style/Theme.Todosian.Translucent.Sheet"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".notifications.SnoozeActivity"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -136,6 +147,11 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".notifications.FocusTimerReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
         <receiver
             android:name=".notifications.NewTaskAlertReceiver"

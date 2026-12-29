@@ -1484,4 +1484,70 @@
         <item>What you switch off below or under “Reminders” is left out of it.</item>
         <item>Reminders for single tasks still come at their own time.</item>
     </string-array>
+    <string name="postpone_title">What is holding you up?</string>
+    <string name="postpone_channel_description">Asks when you have put a task off several times</string>
+    <plurals name="postpone_count">
+        <item quantity="one">Put off %1$d time</item>
+        <item quantity="other">Put off %1$d times</item>
+    </plurals>
+    <string name="postpone_too_big">Too big</string>
+    <string name="postpone_too_big_detail">Split it into small steps</string>
+    <string name="postpone_no_drive">Don’t feel like it</string>
+    <plurals name="postpone_no_drive_detail">
+        <item quantity="one">Just start for %1$d minute</item>
+        <item quantity="other">Just start for %1$d minutes</item>
+    </plurals>
+    <string name="postpone_waiting">Waiting for someone</string>
+    <string name="postpone_waiting_detail">Think of it again later</string>
+    <string name="postpone_waiting_title">When to follow up?</string>
+    <string name="postpone_in_three_days">In 3 days</string>
+    <string name="postpone_in_a_week">In a week</string>
+    <string name="postpone_not_now">Not a good time</string>
+    <string name="postpone_not_now_detail">Another day or “Someday”</string>
+    <string name="postpone_not_now_title">When would be better?</string>
+    <string name="postpone_not_needed">No longer important</string>
+    <string name="postpone_not_needed_detail">Stays crossed out in the note</string>
+    <string name="postpone_just_move">Just move it</string>
+    <string name="postpone_just_move_detail">The count starts again</string>
+    <string name="postpone_task_gone">This task was changed or finished in the meantime.</string>
+    <string name="focus_running">Just start, nothing more</string>
+    <plurals name="focus_over">
+        <item quantity="one">%1$d minute is over</item>
+        <item quantity="other">%1$d minutes are over</item>
+    </plurals>
+    <plurals name="focus_more">
+        <item quantity="one">%1$d more minute</item>
+        <item quantity="other">%1$d more minutes</item>
+    </plurals>
+    <string name="focus_enough">Enough for today</string>
+    <string name="focus_channel_description">Shows the running timer and tells when it ends</string>
+    <string name="focus_needs_notifications">The timer runs in a notification. Please allow notifications first.</string>
+    <plurals name="settings_postpone_subtitle">
+        <item quantity="one">Asks after putting off %1$d time</item>
+        <item quantity="other">Asks after putting off %1$d times</item>
+    </plurals>
+    <string name="settings_postpone_text">How often you put a task off before the app asks.</string>
+    <plurals name="settings_postpone_unit">
+        <item quantity="one">time</item>
+        <item quantity="other">times</item>
+    </plurals>
+    <string-array name="info_postpone">
+        <item>Appears when you put a task off several times. The task is moved in any case.</item>
+        <item>A move counts when the old day was today or already over, at most once a day. Changes made in Obsidian count too.</item>
+        <item>Only this phone counts, nothing about it is written into the note.</item>
+    </string-array>
+    <string name="settings_focus_timer">Timer for “Don’t feel like it”</string>
+    <string name="settings_focus_timer_text">How long the timer runs.</string>
+    <plurals name="settings_focus_timer_value">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="settings_focus_timer_unit">
+        <item quantity="one">minute</item>
+        <item quantity="other">minutes</item>
+    </plurals>
+    <string-array name="info_focus_timer">
+        <item>Only starting counts. Afterwards you decide whether to go on.</item>
+        <item>The timer keeps running as a notification, even when you close the app.</item>
+    </string-array>
 </resources>

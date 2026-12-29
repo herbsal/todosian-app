@@ -1484,4 +1484,70 @@
         <item>Was du unten oder unter „Erinnerungen“ ausschaltest, fehlt darin.</item>
         <item>Erinnerungen an einzelne Aufgaben kommen weiter zu ihrer Zeit.</item>
     </string-array>
+    <string name="postpone_title">Was hält dich auf?</string>
+    <string name="postpone_channel_description">Fragt nach, wenn du eine Aufgabe mehrmals verschoben hast</string>
+    <plurals name="postpone_count">
+        <item quantity="one">%1$d Mal verschoben</item>
+        <item quantity="other">%1$d Mal verschoben</item>
+    </plurals>
+    <string name="postpone_too_big">Zu groß</string>
+    <string name="postpone_too_big_detail">In kleine Schritte aufteilen</string>
+    <string name="postpone_no_drive">Keine Lust</string>
+    <plurals name="postpone_no_drive_detail">
+        <item quantity="one">Nur %1$d Minute anfangen</item>
+        <item quantity="other">Nur %1$d Minuten anfangen</item>
+    </plurals>
+    <string name="postpone_waiting">Ich warte auf jemanden</string>
+    <string name="postpone_waiting_detail">Später wieder daran denken</string>
+    <string name="postpone_waiting_title">Wann nachhaken?</string>
+    <string name="postpone_in_three_days">In 3 Tagen</string>
+    <string name="postpone_in_a_week">In einer Woche</string>
+    <string name="postpone_not_now">Passt gerade nicht</string>
+    <string name="postpone_not_now_detail">Anderer Tag oder „Irgendwann“</string>
+    <string name="postpone_not_now_title">Wann passt es besser?</string>
+    <string name="postpone_not_needed">Nicht mehr wichtig</string>
+    <string name="postpone_not_needed_detail">Bleibt durchgestrichen in der Notiz</string>
+    <string name="postpone_just_move">Einfach verschieben</string>
+    <string name="postpone_just_move_detail">Die Zählung beginnt von vorn</string>
+    <string name="postpone_task_gone">Diese Aufgabe wurde inzwischen geändert oder erledigt.</string>
+    <string name="focus_running">Einfach anfangen, mehr nicht</string>
+    <plurals name="focus_over">
+        <item quantity="one">%1$d Minute ist um</item>
+        <item quantity="other">%1$d Minuten sind um</item>
+    </plurals>
+    <plurals name="focus_more">
+        <item quantity="one">Noch %1$d Minute</item>
+        <item quantity="other">Noch %1$d Minuten</item>
+    </plurals>
+    <string name="focus_enough">Reicht für heute</string>
+    <string name="focus_channel_description">Zeigt den laufenden Timer und meldet sein Ende</string>
+    <string name="focus_needs_notifications">Der Timer läuft in einer Benachrichtigung. Bitte erlaube sie zuerst.</string>
+    <plurals name="settings_postpone_subtitle">
+        <item quantity="one">Fragt ab dem %1$d. Verschieben</item>
+        <item quantity="other">Fragt ab dem %1$d. Verschieben</item>
+    </plurals>
+    <string name="settings_postpone_text">So oft verschiebst du eine Aufgabe, bis die App nachfragt.</string>
+    <plurals name="settings_postpone_unit">
+        <item quantity="one">Mal</item>
+        <item quantity="other">Mal</item>
+    </plurals>
+    <string-array name="info_postpone">
+        <item>Erscheint, wenn du eine Aufgabe mehrmals auf später verschiebst. Verschoben wird sie in jedem Fall.</item>
+        <item>Es zählt, wenn der alte Tag heute oder schon vorbei war, höchstens einmal am Tag. Auch Änderungen in Obsidian zählen.</item>
+        <item>Gezählt wird nur auf diesem Handy, in der Notiz steht nichts davon.</item>
+    </string-array>
+    <string name="settings_focus_timer">Timer für „Keine Lust“</string>
+    <string name="settings_focus_timer_text">So lange läuft der Timer.</string>
+    <plurals name="settings_focus_timer_value">
+        <item quantity="one">%1$d Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <plurals name="settings_focus_timer_unit">
+        <item quantity="one">Minute</item>
+        <item quantity="other">Minuten</item>
+    </plurals>
+    <string-array name="info_focus_timer">
+        <item>Nur anfangen zählt. Danach entscheidest du, ob du weitermachst.</item>
+        <item>Der Timer läuft als Benachrichtigung weiter, auch wenn du die App schließt.</item>
+    </string-array>
 </resources>

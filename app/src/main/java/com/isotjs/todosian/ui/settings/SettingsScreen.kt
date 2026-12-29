@@ -96,7 +96,10 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterListOff
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Today
+import com.isotjs.todosian.notifications.FocusTimer
+import com.isotjs.todosian.utils.PostponeCount
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.filled.ViewDay
@@ -277,6 +280,8 @@ fun SettingsScreen(
     var showDecisionDaysDialog by remember { mutableStateOf(false) }
     var showQuestionTimeDialog by remember { mutableStateOf(false) }
     var showQuestionCountDialog by remember { mutableStateOf(false) }
+    var showPostponeDialog by remember { mutableStateOf(false) }
+    var showFocusTimerDialog by remember { mutableStateOf(false) }
     var showReviewTimeDialog by remember { mutableStateOf(false) }
     var showEveningTimeDialog by remember { mutableStateOf(false) }
     var showReviewDayDialog by remember { mutableStateOf(false) }
@@ -659,6 +664,30 @@ fun SettingsScreen(
             unit = { pluralStringResource(R.plurals.settings_question_count_unit, it) },
             onConfirm = { appSettingsRepository.setDailyQuestionCount(it) },
             onDismiss = { showQuestionCountDialog = false },
+        )
+    }
+
+    if (showPostponeDialog) {
+        NumberWheelDialog(
+            title = stringResource(R.string.postpone_title),
+            text = stringResource(R.string.settings_postpone_text),
+            initial = settings.postponeThreshold,
+            range = PostponeCount.THRESHOLDS,
+            unit = { pluralStringResource(R.plurals.settings_postpone_unit, it) },
+            onConfirm = { appSettingsRepository.setPostponeThreshold(it) },
+            onDismiss = { showPostponeDialog = false },
+        )
+    }
+
+    if (showFocusTimerDialog) {
+        NumberWheelDialog(
+            title = stringResource(R.string.settings_focus_timer),
+            text = stringResource(R.string.settings_focus_timer_text),
+            initial = settings.focusTimerMinutes,
+            range = FocusTimer.MINUTES,
+            unit = { pluralStringResource(R.plurals.settings_focus_timer_unit, it) },
+            onConfirm = { appSettingsRepository.setFocusTimerMinutes(it) },
+            onDismiss = { showFocusTimerDialog = false },
         )
     }
 
@@ -1370,6 +1399,39 @@ fun SettingsScreen(
                                         title = stringResource(R.string.settings_week_review_day),
                                         subtitle = weekdayLabel(settings.weekReviewDay),
                                         onClick = { showReviewDayDialog = true },
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.EventBusy,
+                                    title = stringResource(R.string.postpone_title),
+                                    info = R.array.info_postpone,
+                                    subtitle = pluralStringResource(
+                                        R.plurals.settings_postpone_subtitle,
+                                        settings.postponeThreshold,
+                                        settings.postponeThreshold,
+                                    ),
+                                    checked = settings.postponeQuestionEnabled,
+                                    onCheckedChange = { appSettingsRepository.setPostponeQuestionEnabled(it) },
+                                    onClick = { showPostponeDialog = true },
+                                )
+
+                                if (settings.postponeQuestionEnabled) {
+                                    SettingsDivider()
+
+                                    SettingsNavRow(
+                                        icon = Icons.Filled.Timer,
+                                        title = stringResource(R.string.settings_focus_timer),
+                                        info = R.array.info_focus_timer,
+                                        subtitle = pluralStringResource(
+                                            R.plurals.settings_focus_timer_value,
+                                            settings.focusTimerMinutes,
+                                            settings.focusTimerMinutes,
+                                        ),
+                                        onClick = { showFocusTimerDialog = true },
                                     )
                                 }
                             }
