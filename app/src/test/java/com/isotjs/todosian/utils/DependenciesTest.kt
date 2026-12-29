@@ -64,4 +64,16 @@ class DependenciesTest {
         assertTrue(links.canWaitFor(all.named("D"), all.named("C")))
         assertTrue(links.canWaitFor(all.named("A"), all.named("D")))
     }
+
+    @Test
+    fun choicesAreOpenTasksThatWouldNotWaitForTheTaskInTurn() {
+        fun of(note: String, vararg lines: String) = MarkdownParser.parse(lines.toList()).map { LinkedTask("vault", note, it) }
+        val here = of("b", "- [ ] Regal bauen 🆔 r1", "- [ ] Regal kaufen 🆔 k1", "- [ ] Regal einräumen ⛔ r1", "- [x] Regal messen")
+        val there = of("a", "- [ ] Schrauben für Regal", "- [ ] Lampe") + MarkdownParser.parse(listOf("- [ ] Regal fremd")).map { LinkedTask("other", "c", it) }
+        val links = Dependencies(there + here)
+        assertEquals(listOf("Regal kaufen", "Schrauben für Regal"), links.choicesFor(here[0], "regal").map { it.todo.text })
+        assertEquals(listOf("Schrauben für Regal"), links.choicesFor(here[0], "regal", setOf(here[1].key)).map { it.todo.text })
+        val waiting = here[2]
+        assertEquals(listOf("Regal kaufen"), links.choicesFor(waiting, "Regal k").map { it.todo.text })
+    }
 }

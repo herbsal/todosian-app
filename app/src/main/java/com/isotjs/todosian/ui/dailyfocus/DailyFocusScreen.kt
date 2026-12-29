@@ -9,6 +9,7 @@ import com.isotjs.todosian.ui.components.RowNote
 import com.isotjs.todosian.ui.components.SelectionBar
 import com.isotjs.todosian.ui.components.SelectionSource
 import com.isotjs.todosian.ui.components.TaskEndActions
+import com.isotjs.todosian.ui.components.TaskPlaceInVault
 import com.isotjs.todosian.ui.components.TaskSelection
 import com.isotjs.todosian.ui.components.holdsUpText
 import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
@@ -330,6 +331,7 @@ fun DailyFocusScreen(
                     definitions = sheetTagDefinitions,
                     settings = settings,
                     appSettingsRepository = appSettingsRepository,
+                    place = remember(sheetTask?.categoryUri) { sheetTask?.let { TaskPlaceInVault(fileRepository, it.categoryUri) } },
                     buttonsBefore = {
                         sheetTask?.let { task ->
                             ShowInNoteButton(onClick = { preview = NotePreviewRequest(task.categoryUri, task.todo) })

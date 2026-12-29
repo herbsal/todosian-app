@@ -1333,6 +1333,15 @@
         <item quantity="other">%1$d tasks wait for this</item>
     </plurals>
     <string name="link_now_possible">Now possible: %1$s</string>
+    <string name="link_title">Only after … is done</string>
+    <string name="link_add">Only after …</string>
+    <string name="link_search">Search tasks</string>
+    <string name="link_choose_hint">This task then waits until the chosen one is done.</string>
+    <string name="link_nothing_found">No matching task in this vault</string>
+    <string name="link_missing">Task not found</string>
+    <string name="link_waiting_for_this">Waiting for this: %1$s</string>
+    <string name="link_failed">The task was changed in the meantime. Please choose again.</string>
+    <string name="link_other_vault">“Only after … is done” does not reach into another vault.</string>
     <string name="link_channel_name">Now possible</string>
     <string name="link_channel_description">When a task no longer has to wait for another one</string>
     <string name="settings_unblocked">Report “Now possible”</string>

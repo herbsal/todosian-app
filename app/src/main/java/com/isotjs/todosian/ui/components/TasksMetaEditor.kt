@@ -293,7 +293,7 @@ private fun MetaSymbol(emoji: String?, icon: ImageVector?, useEmoji: Boolean) {
 
 /** A set value: filled, a tap changes it, ✕ removes it. */
 @Composable
-private fun SetMetaChip(
+internal fun SetMetaChip(
     label: String,
     emoji: String?,
     icon: ImageVector?,
@@ -322,7 +322,7 @@ private fun SetMetaChip(
 
 /** A value not set yet: an outlined chip that opens its picker. */
 @Composable
-private fun AddMetaChip(
+internal fun AddMetaChip(
     label: String,
     emoji: String? = null,
     icon: ImageVector? = null,

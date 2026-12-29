@@ -4,6 +4,7 @@ import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.ui.components.LocalDependencies
 import com.isotjs.todosian.ui.components.LocalTaskSelection
 import com.isotjs.todosian.ui.components.SelectionBar
+import com.isotjs.todosian.ui.components.TaskPlaceInVault
 import com.isotjs.todosian.ui.components.TaskSelection
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import android.net.Uri
@@ -897,6 +898,7 @@ fun HomeScreen(
                         decisionRound = decisionRound.copy(decided = decisionRound.decided + 1)
                         viewModel.decide(item.category.uri, item.todo, TaskDecision.Act(action))
                     },
+                    place = remember(item) { TaskPlaceInVault(fileRepository, item.category.uri) },
                 )
             }
             DecisionTab(

@@ -12,7 +12,9 @@ import com.isotjs.todosian.ui.components.SelectionBar
 import com.isotjs.todosian.ui.components.SelectionSource
 import com.isotjs.todosian.ui.components.TaskEndActions
 import com.isotjs.todosian.ui.components.TaskItem
+import com.isotjs.todosian.ui.components.TaskPlaceInVault
 import com.isotjs.todosian.ui.components.TaskSelection
+import com.isotjs.todosian.ui.components.WaitForEditor
 import com.isotjs.todosian.ui.components.linkNote
 import com.isotjs.todosian.ui.components.rememberDependencies
 import com.isotjs.todosian.ui.components.subtaskBadge
@@ -529,6 +531,15 @@ fun CategoryScreen(
                                 }
                             },
                     )
+                    if (!mode.todo.isDone) {
+                        WaitForEditor(
+                            place = remember(categoryUri) { TaskPlaceInVault(fileRepository, categoryUri) },
+                            todo = mode.todo,
+                            meta = sheetMeta,
+                            onMetaChange = { sheetMeta = it },
+                            settings = settings,
+                        )
+                    }
                     DateCheckHints(
                         meta = sheetMeta,
                         onMetaChange = { sheetMeta = it },

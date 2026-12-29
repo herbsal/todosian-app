@@ -1333,6 +1333,15 @@
         <item quantity="other">%1$d Aufgaben warten darauf</item>
     </plurals>
     <string name="link_now_possible">Jetzt möglich: %1$s</string>
+    <string name="link_title">Erst wenn … erledigt ist</string>
+    <string name="link_add">Erst wenn …</string>
+    <string name="link_search">Aufgaben suchen</string>
+    <string name="link_choose_hint">Diese Aufgabe wartet dann, bis die gewählte erledigt ist.</string>
+    <string name="link_nothing_found">Keine passende Aufgabe in diesem Vault</string>
+    <string name="link_missing">Aufgabe nicht gefunden</string>
+    <string name="link_waiting_for_this">Darauf wartet: %1$s</string>
+    <string name="link_failed">Die Aufgabe wurde inzwischen geändert. Bitte wähle noch einmal.</string>
+    <string name="link_other_vault">„Erst wenn … erledigt ist“ gilt nicht über Vaults hinweg.</string>
     <string name="link_channel_name">Jetzt möglich</string>
     <string name="link_channel_description">Wenn eine Aufgabe nicht mehr auf eine andere warten muss</string>
     <string name="settings_unblocked">„Jetzt möglich“ melden</string>

@@ -220,7 +220,8 @@ object MarkdownParser {
                 recurrence = parsed.meta.recurrence,
                 onCompletion = parsed.meta.onCompletion,
                 reminder = parsed.meta.reminder,
-                taskId = parsed.meta.id ?: blockIdRegex.find(parsed.mainText)?.let { "^" + it.groupValues[1] },
+                // Fields in front of a `^block-id` stay part of the text; the 🆔 counts there, too.
+                taskId = parsed.meta.id ?: taskIdOf(parsed.mainText) ?: blockIdRegex.find(parsed.mainText)?.let { "^" + it.groupValues[1] },
                 parentLine = parentLine,
                 isCancelled = mark == CANCELLED,
                 isInProgress = mark == IN_PROGRESS,

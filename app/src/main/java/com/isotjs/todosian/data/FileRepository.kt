@@ -190,6 +190,9 @@ interface FileRepository {
         place: TaskPlace? = null,
     ): Result<Unit>
 
+    /** The `🆔` of the open [todo], which gets one when it has none; fails when it is no longer there. */
+    suspend fun ensureTaskId(uri: Uri, todo: Todo, markers: TaskMarkers): Result<String> = Result.failure(UnsupportedOperationException())
+
     /**
      * Moves tasks of several notes, each with what is below it, to the end of [targetUri]. Those that
      * are there already or changed since they were read stay. Returns how many were moved.
@@ -722,6 +725,21 @@ class SafFileRepository(
                     recorder?.add(targetUri.toString(), targetLines, writtenTarget)
                     recorder?.add(sourceUri.toString(), sourceLines, writtenSource)
                     Unit
+                }
+            }
+        }
+    }
+
+    override suspend fun ensureTaskId(uri: Uri, todo: Todo, markers: TaskMarkers): Result<String> {
+        if (!isCategoryUri(uri)) return foreignUriError()
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                fileMutex.withLock {
+                    val lines = readLinesInternal(uri)
+                    val index = MarkdownParser.locateOpenTodo(lines, todo.text, todo.lineIndex, markers) ?: throw TodoLineChangedException()
+                    val (withId, id) = TaskIds.ensure(lines, index)
+                    if (withId != lines) writeLinesInternal(uri, withId)
+                    id
                 }
             }
         }

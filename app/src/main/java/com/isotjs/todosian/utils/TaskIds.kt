@@ -65,6 +65,22 @@ object TaskIds {
         return if (changedAny) result else after
     }
 
+    /**
+     * The `🆔` of the task at [lineIndex], for others to refer to: the one it has, else a new one
+     * written to its line. A `^block-id` does not count, as Obsidian Tasks does not know it, and has
+     * to stay at the very end.
+     */
+    fun ensure(lines: List<String>, lineIndex: Int, newId: () -> String = ::randomId): Pair<List<String>, String> {
+        val line = lines[lineIndex]
+        MarkdownParser.taskIdOf(line)?.let { return lines to it }
+        val taken = lines.mapNotNullTo(HashSet(), MarkdownParser::taskIdOf)
+        var id = newId()
+        while (id in taken) id = newId()
+        val blockId = blockIdAtEnd.find(line)?.value.orEmpty().trimEnd()
+        val body = line.trimEnd().removeSuffix(blockId)
+        return lines.toMutableList().apply { this[lineIndex] = withId(body, id) + blockId } to id
+    }
+
     private fun qualifies(line: String, mode: TaskIdMode): Boolean {
         if (!openTask.matches(line)) return false
         // A block id is a stable id too; the app uses it and adds no second one.

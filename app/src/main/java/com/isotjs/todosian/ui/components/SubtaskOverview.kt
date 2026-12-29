@@ -132,6 +132,8 @@ internal fun SubtaskOverviewDialog(
     /** Skips or gives up one of the tasks right away, which closes this screen. */
     onAction: ((Todo, TaskAction) -> Unit)? = null,
 ) {
+    // A task that is not in its note yet may still go to another vault.
+    val place = remember(noteUri, onEditParent == null) { noteUri?.takeIf { onEditParent == null }?.let { TaskPlaceInVault(fileRepository, it) } }
     var openStep by remember { mutableStateOf(initialStep) }
     var showDiscard by remember { mutableStateOf(false) }
     var firstDay by remember { mutableStateOf<LocalDate?>(null) }
@@ -177,6 +179,7 @@ internal fun SubtaskOverviewDialog(
                 onDone = ::done,
                 onShowNote = onShowNote,
                 onAction = onAction,
+                place = place,
             )
         } else {
             Overview(
@@ -221,6 +224,7 @@ internal fun SubtaskOverviewDialog(
                     onAction(parent, action)
                 }
             },
+            place = place,
         )
     }
 
@@ -623,6 +627,7 @@ private fun StepDetails(
     onDone: () -> Unit,
     onShowNote: ((Todo) -> Unit)?,
     onAction: ((Todo, TaskAction) -> Unit)?,
+    place: TaskPlaceInVault?,
 ) {
     val pager = rememberPagerState(initialPage = initialIndex) { state.steps.size }
     val scope = rememberCoroutineScope()
@@ -705,7 +710,7 @@ private fun StepDetails(
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier.weight(1f),
             ) { page ->
-                state.steps.getOrNull(page)?.let { step -> StepPage(step, state, settings, appSettingsRepository, isShown = pager.settledPage == page, onShowNote, onAction) }
+                state.steps.getOrNull(page)?.let { step -> StepPage(step, state, settings, appSettingsRepository, isShown = pager.settledPage == page, onShowNote, onAction, place) }
             }
         }
     }
@@ -755,6 +760,7 @@ private fun StepPage(
     isShown: Boolean,
     onShowNote: ((Todo) -> Unit)?,
     onAction: ((Todo, TaskAction) -> Unit)?,
+    place: TaskPlaceInVault?,
 ) {
     val aiCleanup = remember { AiCleanupState<String>() }
     val focusRequester = remember { FocusRequester() }
@@ -836,6 +842,15 @@ private fun StepPage(
                 onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },
                 useEmojisInUi = settings.tasksPluginUseEmojisInUi,
             )
+            if (place != null) {
+                WaitForEditor(
+                    place = place,
+                    todo = step.existing,
+                    meta = step.meta,
+                    onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },
+                    settings = settings,
+                )
+            }
             DateCheckHints(
                 meta = step.meta,
                 onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },

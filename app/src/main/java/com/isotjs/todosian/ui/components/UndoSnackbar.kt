@@ -63,7 +63,11 @@ private suspend fun offerTaskUndo(
     val undo = snackbarHostState.showSnackbar(
         message = listOfNotNull(
             resources.getString(undoMessage(entry.kind), label),
-            nowPossible(entry, fileRepository, settings)?.let { resources.getString(R.string.link_now_possible, it) },
+            if (entry.kind == UndoKind.MOVE) {
+                resources.getString(R.string.link_other_vault).takeIf { cutsLinks(entry, fileRepository, settings) }
+            } else {
+                nowPossible(entry, fileRepository, settings)?.let { resources.getString(R.string.link_now_possible, it) }
+            },
         ).joinToString("\n"),
         actionLabel = resources.getString(R.string.undo_action),
         duration = SnackbarDuration.Long,
@@ -85,6 +89,25 @@ private suspend fun offerTaskUndo(
     if (!report(redone.result, snackbarHostState, resources)) return
     redone.applied?.let(UndoHistory::redone)
     onApplied()
+}
+
+/** Whether [entry] took a task that waits for others, or that others wait for, to another vault. */
+private suspend fun cutsLinks(entry: UndoEntry, fileRepository: FileRepository, settings: AppSettings): Boolean {
+    if (!settings.enableTasksPluginSupport) return false
+    val markers = settings.toTaskMarkers()
+    val categories = fileRepository.getIndexedCategories(markers)
+    val vaultOf = categories.associate { it.uri.toString() to it.vault }
+    if (entry.changes.mapNotNull { vaultOf[it.uri] }.distinct().size < 2) return false
+    val before = entry.changes.flatMap { it.before }.toSet()
+    return entry.changes.any { change ->
+        val arrived = MarkdownParser.parse(change.after, markers).filter { !it.isDone && change.after[it.lineIndex] !in change.before }
+        // Only lines that were in one of the notes before; others are not what was moved.
+        arrived.filter { change.after[it.lineIndex].trimStart() in before.map(String::trimStart) }.any { moved ->
+            moved.dependsOn.isNotEmpty() || categories.any { list ->
+                list.vault != vaultOf[change.uri] && list.openTodos.any { moved.taskId != null && moved.taskId in it.dependsOn }
+            }
+        }
+    }
 }
 
 /** The tasks that no longer have to wait after [entry]; null when there are none. */

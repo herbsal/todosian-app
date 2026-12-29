@@ -87,6 +87,18 @@ class Dependencies(tasks: List<LinkedTask>) {
     fun canWaitFor(waiter: LinkedTask, blocker: LinkedTask): Boolean =
         waiter.vault == blocker.vault && waiter.key != blocker.key && !reaches(blocker, waiter.todo.taskId)
 
+    /**
+     * The open tasks [waiter] can wait for that have all the words of [query]: those of its own note
+     * first. Leaves out [without], e.g. the tasks above it, and those it waits for already.
+     */
+    fun choicesFor(waiter: LinkedTask, query: String, without: Set<TaskKey> = emptySet()): List<LinkedTask> {
+        val words = query.lowercase().split(' ').filter { it.isNotBlank() }
+        return open.filter { task ->
+            val text = task.todo.text.lowercase()
+            task.key !in without && words.all { it in text } && task.todo.taskId !in waiter.todo.dependsOn && canWaitFor(waiter, task)
+        }.sortedBy { it.note != waiter.note }
+    }
+
     /** What a view of due tasks shows, e.g. the daily focus. */
     fun focus(due: (LinkedTask) -> Boolean): FocusTasks = FocusTasks(this, due)
 
