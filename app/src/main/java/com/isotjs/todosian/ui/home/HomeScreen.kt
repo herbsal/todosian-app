@@ -160,6 +160,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.annotation.StringRes
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.ListRuleKind
+import com.isotjs.todosian.utils.TaskDecision
 import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
 
@@ -844,6 +845,11 @@ fun HomeScreen(
                     title = R.string.category_edit_todo_title,
                     initialStep = plan.openStep,
                     onShowNote = { preview = NotePreviewRequest(item.category.uri, it) },
+                    onAction = { todo, action ->
+                        editFamily = null
+                        if (todo.lineIndex == item.todo.lineIndex) decisionRound = decisionRound.copy(decided = decisionRound.decided + 1)
+                        viewModel.decide(item.category.uri, todo, TaskDecision.Act(action))
+                    },
                     onDismiss = { editFamily = null },
                     onDone = {
                         editFamily = null
@@ -868,6 +874,11 @@ fun HomeScreen(
                         editItem = null
                         if (!item.waitsAs(edit.text, edit.meta, settings)) decisionRound = decisionRound.copy(decided = decisionRound.decided + 1)
                         viewModel.edit(item.category.uri, item.todo, edit)
+                    },
+                    onAction = { action ->
+                        editItem = null
+                        decisionRound = decisionRound.copy(decided = decisionRound.decided + 1)
+                        viewModel.decide(item.category.uri, item.todo, TaskDecision.Act(action))
                     },
                 )
             }

@@ -2,6 +2,7 @@ package com.isotjs.todosian.ui.dailyfocus
 
 import com.isotjs.todosian.utils.toMeta
 import com.isotjs.todosian.utils.TaskTree
+import com.isotjs.todosian.utils.TaskAction
 import com.isotjs.todosian.utils.TaskCompletion
 import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.RelatedMoves
@@ -200,6 +201,12 @@ class DailyFocusViewModel(
     fun editSubtasks(task: DailyFocusTask, edit: SubtaskEdit) {
         editTaskLine(task, UndoKind.EDIT to (edit.parentText ?: task.todo.text)) { lines, _, markers ->
             SubtaskPlan.write(lines, task.todo, edit, enableTasksPluginSupport, markers)
+        }
+    }
+
+    fun act(task: DailyFocusTask, action: TaskAction) {
+        editTaskLine(task, action.undoKind to task.todo.text) { lines, index, markers ->
+            action.apply(lines, index, enableTasksPluginSupport, markers)
         }
     }
 

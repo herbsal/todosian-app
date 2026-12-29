@@ -38,6 +38,9 @@ object NewTaskAlerts {
     private const val KEY_SCOPE_PREFIX = "scope:"
     private const val KEY_UNREAD_PREFIX = "unread:"
     private const val KEY_OWN = "own_lines"
+
+    /** Goes up when the parser reads tasks it left out before. */
+    private const val READS = "r2"
     private const val OWN_KEEP_MILLIS = 3L * 24 * 60 * 60 * 1000
     private const val OWN_MAX = 500
     private const val CHANNEL_ID = "new_tasks"
@@ -81,10 +84,14 @@ object NewTaskAlerts {
         if (notes.isEmpty()) return emptyMap()
         val prefs = prefs(context)
         val hidden = scope.excluded.sorted() + scope.excludedNotes.sorted().map { "$it.md" }
-        val scopeId = "${scope.recursive}|${hidden.joinToString("|")}"
-        val seen = notes.mapNotNull { note -> prefs.getStringSet(KEY_SEEN_PREFIX + note.key, null)?.let { note.key to it.toSet() } }.toMap()
-        val unread = prefs.getStringSet(KEY_UNREAD_PREFIX + folder, emptySet()).orEmpty().toSet()
+        val scopeId = "$READS|${scope.recursive}|${hidden.joinToString("|")}"
         val lastScope = prefs.getString(KEY_SCOPE_PREFIX + folder, null)
+        // Seen by a version that read fewer kinds of tasks: what it missed is not new.
+        val comparable = lastScope?.startsWith("$READS|") == true
+        val seen = if (!comparable) emptyMap() else {
+            notes.mapNotNull { note -> prefs.getStringSet(KEY_SEEN_PREFIX + note.key, null)?.let { note.key to it.toSet() } }.toMap()
+        }
+        val unread = prefs.getStringSet(KEY_UNREAD_PREFIX + folder, emptySet()).orEmpty().toSet()
         val look = NewTasks.look(notes, seen, unread, known = lastScope == scopeId, ownLines = ownLines(context))
         prefs.edit {
             look.seen.forEach { (key, tasks) -> if (seen[key] != tasks) putStringSet(KEY_SEEN_PREFIX + key, tasks) }

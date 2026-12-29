@@ -13,7 +13,7 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 /** What an action did to a task, for the "undo" message and the history. */
-enum class UndoKind { CHECK, UNCHECK, EDIT, DELETE, MOVE, SNOOZE }
+enum class UndoKind { CHECK, UNCHECK, EDIT, DELETE, MOVE, SNOOZE, CANCEL, SKIP }
 
 /** One note before and after an action. Paths are the notes' URIs. */
 data class FileChange(val uri: String, val before: List<String>, val after: List<String>)

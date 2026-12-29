@@ -129,7 +129,7 @@ object SubtaskSuggestions {
     }
 
     private fun fromHistory(words: List<String>, history: List<TaskTree>): List<SubtaskSuggestion> =
-        history.flatMap { tree -> tree.todos.filter { it.isDone && tree.childrenOf(it).size > 1 }.map { tree to it } }
+        history.flatMap { tree -> tree.todos.filter { it.isDone && !it.isCancelled && tree.childrenOf(it).size > 1 }.map { tree to it } }
             .mapNotNull { (tree, todo) ->
                 val other = wordsOf(todo.text)
                 val shared = words.count { word -> other.any { sameWord(word, it) } }

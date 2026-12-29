@@ -83,6 +83,7 @@
     <string name="category_tasks_reminder_label">Erinnerung</string>
     <string name="category_tasks_start_label">Beginn</string>
     <string name="category_tasks_scheduled_label">Geplant</string>
+    <string name="category_tasks_cancelled_label">Abgebrochen</string>
     <string name="category_tasks_done_label">Erledigt</string>
     <string name="category_tasks_recurrence_label">Wiederholung</string>
 
@@ -652,6 +653,8 @@
     <string name="undo_deleted">Gelöscht: %1$s</string>
     <string name="undo_moved">Verschoben: %1$s</string>
     <string name="undo_snoozed">Später erinnern: %1$s</string>
+    <string name="undo_cancelled">Nicht mehr nötig: %1$s</string>
+    <string name="undo_skipped">Einmal übersprungen: %1$s</string>
     <string name="undo_action">Rückgängig</string>
     <string name="redo_action">Wiederholen</string>
     <string name="undo_done">Rückgängig gemacht: %1$s</string>
@@ -946,6 +949,17 @@
     <string name="subtasks_all_done">Alle Unteraufgaben erledigt. „%1$s“ auch?</string>
     <string name="subtasks_all_done_action">Abhaken</string>
     <string name="cd_subtask_of">Unteraufgabe von %1$s</string>
+    <string name="cancel_task">Nicht mehr nötig</string>
+    <string name="cancel_task_title">„%1$s“ nicht mehr nötig?</string>
+    <string name="cancel_task_repeats">Die Aufgabe wiederholt sich. Ist sie nicht mehr nötig, folgt kein nächster Termin.</string>
+    <string name="cancel_task_skip_instead">Nur überspringen → %1$s</string>
+    <string name="cancel_task_all">Alle %1$d nicht mehr nötig</string>
+    <string name="cancel_task_only">Nur die Hauptaufgabe</string>
+    <string name="cancel_task_confirm">Nicht mehr nötig</string>
+    <string name="task_cancelled">nicht mehr nötig</string>
+    <string name="cd_task_in_progress">In Arbeit</string>
+    <string name="skip_repetition_to">Überspringen → %1$s</string>
+    <string name="skip_repetition">Termin überspringen</string>
     <string name="complete_title">„%1$s“ erledigen</string>
     <plurals name="complete_open_subtasks">
         <item quantity="one">Noch %1$d Unteraufgabe offen</item>

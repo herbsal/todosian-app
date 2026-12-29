@@ -195,6 +195,7 @@ class HomeViewModel(
         val kind = when (decision) {
             is TaskDecision.Done -> UndoKind.CHECK
             TaskDecision.Delete -> UndoKind.DELETE
+            is TaskDecision.Act -> decision.action.undoKind
             is TaskDecision.MoveTo, is TaskDecision.Someday -> UndoKind.EDIT
         }
         writeDecision(categoryUri, todo, kind) { lines, tasksPlugin, markers ->

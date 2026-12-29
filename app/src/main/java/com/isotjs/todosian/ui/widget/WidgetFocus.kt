@@ -37,6 +37,8 @@ internal data class WidgetFocus(
         val daysAgo = ChronoUnit.DAYS.between(day, today)
         return when {
             daysAgo < 0 -> false
+            // Given up is not something achieved.
+            todo.isCancelled -> false
             todo.isDone -> daysAgo <= doneDays
             daysAgo == 0L -> this.today
             else -> daysAgo <= overdueDays
