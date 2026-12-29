@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -79,6 +80,7 @@ import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.FiberNew
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.CheckCircle
@@ -179,6 +181,7 @@ import com.isotjs.todosian.ui.components.DailyFocusRangeDialog
 import com.isotjs.todosian.ui.components.NumberWheelDialog
 import com.isotjs.todosian.ui.home.monthsUnit
 import com.isotjs.todosian.ui.home.somedayLabel
+import com.isotjs.todosian.utils.DailyQuestion
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.ui.components.ReminderHealthDialog
@@ -195,9 +198,11 @@ import com.isotjs.todosian.ui.components.SubtaskTemplatesDialog
 import com.isotjs.todosian.utils.TaskMarkers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import com.isotjs.todosian.data.settings.UnblockedAlerts
 import androidx.compose.material.icons.outlined.LockOpen
 
@@ -270,6 +275,10 @@ fun SettingsScreen(
     var showDailyFocusRangeDialog by remember { mutableStateOf(false) }
     var showTasksPluginOffDialog by remember { mutableStateOf(false) }
     var showDecisionDaysDialog by remember { mutableStateOf(false) }
+    var showQuestionTimeDialog by remember { mutableStateOf(false) }
+    var showQuestionCountDialog by remember { mutableStateOf(false) }
+    var showReviewTimeDialog by remember { mutableStateOf(false) }
+    var showReviewDayDialog by remember { mutableStateOf(false) }
     var showSomedayDialog by remember { mutableStateOf(false) }
     var showUntimedTimeDialog by remember { mutableStateOf(false) }
     var showReminderTimeDialog by remember { mutableStateOf(false) }
@@ -296,6 +305,7 @@ fun SettingsScreen(
     }
     var showMarkersSheet by remember { mutableStateOf(false) }
 
+    fun weekdayLabel(day: DayOfWeek) = day.getDisplayName(TextStyle.FULL_STANDALONE, resources.configuration.locales[0])
     fun timeLabel(hour: Int, minute: Int) = LocalTime.of(hour, minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
     if (showThemeDialog) {
@@ -599,6 +609,48 @@ fun SettingsScreen(
         )
     }
 
+    if (showQuestionTimeDialog) {
+        ReminderTimeDialog(
+            title = stringResource(R.string.question_title),
+            hour = settings.dailyQuestionHour,
+            minute = settings.dailyQuestionMinute,
+            onConfirm = { hour, minute -> appSettingsRepository.setDailyQuestionTime(hour, minute) },
+            onDismiss = { showQuestionTimeDialog = false },
+        )
+    }
+
+    if (showReviewTimeDialog) {
+        ReminderTimeDialog(
+            title = stringResource(R.string.week_review_title),
+            hour = settings.weekReviewHour,
+            minute = settings.weekReviewMinute,
+            onConfirm = { hour, minute -> appSettingsRepository.setWeekReviewTime(hour, minute) },
+            onDismiss = { showReviewTimeDialog = false },
+        )
+    }
+
+    if (showReviewDayDialog) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_week_review_day),
+            options = DayOfWeek.entries.map { ChoiceOption(it, weekdayLabel(it)) },
+            selected = settings.weekReviewDay,
+            onSelected = { appSettingsRepository.setWeekReviewDay(it) },
+            onDismiss = { showReviewDayDialog = false },
+        )
+    }
+
+    if (showQuestionCountDialog) {
+        NumberWheelDialog(
+            title = stringResource(R.string.settings_question_count),
+            text = stringResource(R.string.settings_question_count_text),
+            initial = settings.dailyQuestionCount,
+            range = 1..DailyQuestion.MAX_COUNT,
+            unit = { pluralStringResource(R.plurals.settings_question_count_unit, it) },
+            onConfirm = { appSettingsRepository.setDailyQuestionCount(it) },
+            onDismiss = { showQuestionCountDialog = false },
+        )
+    }
+
     if (showDecisionDaysDialog) {
         NumberWheelDialog(
             title = stringResource(R.string.settings_decision_days),
@@ -777,6 +829,17 @@ fun SettingsScreen(
                                     subtitle = stringResource(SettingsSection.FOCUS.summary),
                                     onClick = { section = SettingsSection.FOCUS },
                                 )
+
+                                if (settings.enableTasksPluginSupport) {
+                                    SettingsDivider()
+
+                                    SettingsNavRow(
+                                        icon = Icons.Filled.Flag,
+                                        title = stringResource(SettingsSection.KEEP_GOING.title),
+                                        subtitle = stringResource(SettingsSection.KEEP_GOING.summary),
+                                        onClick = { section = SettingsSection.KEEP_GOING },
+                                    )
+                                }
 
                                 SettingsDivider()
 
@@ -1215,6 +1278,67 @@ fun SettingsScreen(
                                             onClick = { section = SettingsSection.DECISION_LISTS },
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                    SettingsSection.KEEP_GOING -> {
+                        item {
+                            SettingsGroup(title = null) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.QuestionMark,
+                                    title = stringResource(R.string.question_title),
+                                    info = R.array.info_daily_question,
+                                    subtitle = stringResource(
+                                        R.string.settings_question_subtitle,
+                                        timeLabel(settings.dailyQuestionHour, settings.dailyQuestionMinute),
+                                    ),
+                                    checked = settings.dailyQuestionEnabled,
+                                    onCheckedChange = { appSettingsRepository.setDailyQuestionEnabled(it) },
+                                    onClick = { showQuestionTimeDialog = true },
+                                )
+
+                                if (settings.dailyQuestionEnabled) {
+                                    SettingsDivider()
+
+                                    SettingsNavRow(
+                                        icon = Icons.Filled.FormatListNumbered,
+                                        title = stringResource(R.string.settings_question_count),
+                                        subtitle = pluralStringResource(
+                                            R.plurals.settings_question_count_value,
+                                            settings.dailyQuestionCount,
+                                            settings.dailyQuestionCount,
+                                        ),
+                                        onClick = { showQuestionCountDialog = true },
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.DateRange,
+                                    title = stringResource(R.string.week_review_title),
+                                    info = R.array.info_week_review,
+                                    subtitle = stringResource(
+                                        R.string.settings_week_review_subtitle,
+                                        weekdayLabel(settings.weekReviewDay),
+                                        timeLabel(settings.weekReviewHour, settings.weekReviewMinute),
+                                    ),
+                                    checked = settings.weekReviewEnabled,
+                                    onCheckedChange = { appSettingsRepository.setWeekReviewEnabled(it) },
+                                    onClick = { showReviewTimeDialog = true },
+                                )
+
+                                if (settings.weekReviewEnabled) {
+                                    SettingsDivider()
+
+                                    SettingsNavRow(
+                                        icon = Icons.Filled.Today,
+                                        title = stringResource(R.string.settings_week_review_day),
+                                        subtitle = weekdayLabel(settings.weekReviewDay),
+                                        onClick = { showReviewDayDialog = true },
+                                    )
                                 }
                             }
                         }
@@ -2225,6 +2349,7 @@ private enum class SettingsSection(@StringRes val title: Int, @StringRes val sum
     VIEW(R.string.settings_section_view, R.string.settings_section_view_summary),
     FOCUS(R.string.settings_section_focus, R.string.settings_section_focus_summary),
     DECISION_LISTS(R.string.settings_decision_lists, R.string.settings_decision_lists_all),
+    KEEP_GOING(R.string.settings_section_keep_going, R.string.settings_section_keep_going_summary),
     CAPTURE(R.string.settings_section_capture, R.string.settings_section_capture_summary),
     REMINDERS(R.string.settings_section_reminders, R.string.settings_section_reminders_summary),
     REMINDER_EXCEPTIONS(R.string.settings_alert_exceptions, R.string.settings_alert_exceptions_none),

@@ -100,6 +100,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import com.isotjs.todosian.BuildConfig
 import com.isotjs.todosian.AddTaskRequest
+import com.isotjs.todosian.EditTaskRequest
 import com.isotjs.todosian.R
 import com.isotjs.todosian.ui.components.TaskFilterBar
 import com.isotjs.todosian.ui.components.rememberFilterBar
@@ -126,6 +127,7 @@ import com.isotjs.todosian.utils.SubtaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import com.isotjs.todosian.ui.dailyfocus.DailyFocusScreen
@@ -154,6 +156,10 @@ import com.isotjs.todosian.ui.components.TodosianLinearProgress
 import com.isotjs.todosian.ui.components.TodosianPullToRefreshBox
 import com.isotjs.todosian.ui.components.todosianFabShape
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -189,6 +195,13 @@ fun HomeScreen(
     onRequireOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
     quickAddRequest: AddTaskRequest? = null,
+    /** A task to show first in the tab "Needs a decision". */
+    decideRequest: EditTaskRequest? = null,
+    onDecideRequestTaken: () -> Unit = {},
+    /** Asks for the tab "Needs a decision". */
+    showDecisions: Boolean = false,
+    onDecisionsShown: () -> Unit = {},
+    onOpenWeekReview: () -> Unit = {},
 ) {
     val viewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(fileRepository, appSettingsRepository),
@@ -280,18 +293,41 @@ fun HomeScreen(
     /** The same with the tasks above and below it. */
     var editFamily by remember { mutableStateOf<Pair<DecisionItem, OpenSubtaskPlan>?>(null) }
     var decisionRound by rememberSaveable(shownVault?.toString()) { mutableStateOf(DecisionRound()) }
+    // The task of a tapped question of the day (list and text): asked about first.
+    var firstDecision by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(decideRequest) {
+        val request = decideRequest ?: return@LaunchedEffect
+        firstDecision = request.categoryUri to request.text
+        decisionRound = DecisionRound()
+        tab = HomeTab.DECIDE
+        onDecideRequestTaken()
+    }
+    LaunchedEffect(showDecisions) {
+        if (showDecisions) {
+            tab = HomeTab.DECIDE
+            onDecisionsShown()
+        }
+    }
+    LaunchedEffect(firstDecision) {
+        val list = firstDecision?.first ?: return@LaunchedEffect
+        // The question may come from a vault that is not shown.
+        val vault = snapshotFlow { uiState.categories }.mapNotNull { all -> all.firstOrNull { it.uri.toString() == list } }.first().vault
+        val shown = vaultSettings.selectedVault()
+        if (vault != null && shown != null && vault != shown) vaultSettings.select(null)
+    }
     // The chips show the views of the shown vault; with all vaults, views of the same name are one chip.
     val shownViews = remember(savedViews, shownVault) { SavedViews.forVault(savedViews, shownVault?.toString()) }
     val visibleCategories = remember(uiState.categories, shownVault) {
         uiState.categories.filter { shownVault == null || it.vault == null || it.vault == shownVault }
     }
     val rulesVersion by vaultSettings.rulesVersion.collectAsState()
-    val tasksToDecide = remember(visibleCategories, settings, uiState.deciding, decisionsShown, rulesVersion) {
+    val tasksToDecide = remember(visibleCategories, settings, uiState.deciding, decisionsShown, rulesVersion, firstDecision) {
         if (!decisionsShown) {
             emptyList()
         } else {
             decisionItems(visibleCategories, settings, rulesOf = { vaultSettings.listRules(ListRuleKind.DECISIONS, it) })
                 .filter { it.key !in uiState.deciding }
+                .sortedByDescending { firstDecision == it.category.uri.toString() to it.todo.text }
         }
     }
     // The list overview leaves out past quick-capture lists (e.g. last month's) once all their tasks are done.
@@ -806,6 +842,12 @@ fun HomeScreen(
         // The daily focus tab reads its tasks itself.
         if (shownTab != HomeTab.FOCUS) SideEffect { taskSelection.onChanged = { viewModel.refresh(showLoading = false) } }
         if (shownTab == HomeTab.FOCUS) {
+            if (settings.enableTasksPluginSupport) {
+                TextButton(onClick = onOpenWeekReview, modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp)) {
+                    Icon(Icons.Filled.DateRange, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                    Text(text = stringResource(R.string.week_review_title))
+                }
+            }
             DailyFocusScreen(
                 fileRepository = fileRepository,
                 appSettingsRepository = appSettingsRepository,
@@ -908,30 +950,33 @@ fun HomeScreen(
                     place = remember(item) { TaskPlaceInVault(fileRepository, item.category.uri) },
                 )
             }
-            DecisionTab(
-                items = tasksToDecide,
-                selection = taskSelection,
-                round = decisionRound,
-                onRoundChange = { decisionRound = it },
-                settings = settings,
-                tagDefinitionsOf = { tagDefinitionsByList[it.uri] },
-                tagDisplay = tagDisplay,
-                onDecide = { item, decision -> viewModel.decide(item.category.uri, item.todo, decision) },
-                onSplit = { item ->
-                    val definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY
-                    splitItem = item to SubtaskPlanState(settings).apply { load(item.todo, item.category.tree, definitions) }
-                },
-                onEdit = { item ->
-                    val definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY
-                    val family = OpenSubtaskPlan.forEdit(settings, item.todo, item.category.tree, definitions)
-                    if (family == null) editItem = item else editFamily = item to family
-                },
-                onOpenList = { onOpenCategory(it.uri) },
-                onShowNote = { preview = NotePreviewRequest(it.category.uri, it.todo) },
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = TodosianDimens.ScreenHorizontalPadding),
-            )
+            // A tapped question is shown on its card, also when the tab was left as a list.
+            key(firstDecision) {
+                DecisionTab(
+                    items = tasksToDecide,
+                    selection = taskSelection,
+                    round = decisionRound,
+                    onRoundChange = { decisionRound = it },
+                    settings = settings,
+                    tagDefinitionsOf = { tagDefinitionsByList[it.uri] },
+                    tagDisplay = tagDisplay,
+                    onDecide = { item, decision -> viewModel.decide(item.category.uri, item.todo, decision) },
+                    onSplit = { item ->
+                        val definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY
+                        splitItem = item to SubtaskPlanState(settings).apply { load(item.todo, item.category.tree, definitions) }
+                    },
+                    onEdit = { item ->
+                        val definitions = tagDefinitionsByList[item.category.uri] ?: TagDefinitions.EMPTY
+                        val family = OpenSubtaskPlan.forEdit(settings, item.todo, item.category.tree, definitions)
+                        if (family == null) editItem = item else editFamily = item to family
+                    },
+                    onOpenList = { onOpenCategory(it.uri) },
+                    onShowNote = { preview = NotePreviewRequest(it.category.uri, it.todo) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = TodosianDimens.ScreenHorizontalPadding),
+                )
+            }
             return@Column
         }
         val completer = rememberTaskCompleter()
@@ -1286,7 +1331,7 @@ private fun EmptyHomeState(
     )
 }
 
-private class HomeViewModelFactory(
+internal class HomeViewModelFactory(
     private val fileRepository: FileRepository,
     private val appSettingsRepository: AppSettingsRepository,
 ) : ViewModelProvider.Factory {
