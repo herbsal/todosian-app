@@ -1344,9 +1344,8 @@
     <string name="link_cut_title">„Erst wenn …“ gilt dort nicht</string>
     <string name="link_cut_message">„Erst wenn … erledigt ist“ gilt nicht über Vaults hinweg. Das betrifft:</string>
     <string name="link_cut_line">„%1$s“ wartet auf „%2$s“</string>
-    <string name="link_cut_keep_note">Behalten lohnt sich, wenn die anderen Aufgaben noch nachkommen.</string>
-    <string name="link_cut_remove">Verweis entfernen</string>
-    <string name="link_cut_keep">Verweis behalten</string>
+    <string name="link_cut_move">Verschieben und Verweis entfernen</string>
+    <string name="link_cut_copy">Ohne Verweis kopieren</string>
     <string name="link_delete_list">Aufgaben in anderen Listen warten auf Aufgaben in dieser. Sie warten dann nicht mehr:</string>
     <string name="link_change_vault_title">Vault wechseln?</string>
     <string name="link_change_vault_message">„Erst wenn … erledigt ist“ gilt nicht über Vaults hinweg. Im neuen Vault würde die Aufgabe nicht mehr auf die gewählten Aufgaben warten.</string>

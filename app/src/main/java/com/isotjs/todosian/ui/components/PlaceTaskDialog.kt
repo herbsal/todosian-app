@@ -140,11 +140,12 @@ internal fun PlaceTaskDialog(task: PlacedTask, onDismiss: () -> Unit, onPlaced: 
     askLinks?.let { links ->
         CutLinksDialog(
             links = links,
-            onAnswer = { remove ->
+            onConfirm = {
                 askLinks = null
-                content?.let { save(it, if (remove) links else CutLinks.NONE) }
+                content?.let { save(it, links) }
             },
             onDismiss = { askLinks = null },
+            copy = task.copy,
         )
     }
 

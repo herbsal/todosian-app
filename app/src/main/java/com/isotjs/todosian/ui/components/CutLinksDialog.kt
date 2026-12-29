@@ -4,11 +4,9 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -71,9 +69,9 @@ internal fun CutLinkLines(cuts: List<CutLink>) {
     if (cuts.size > MAX_LINES) Text(text = "…")
 }
 
-/** Asks what becomes of [links] before tasks go to another vault. */
+/** Asks before tasks go to another vault without their [links], which mean nothing there. */
 @Composable
-internal fun CutLinksDialog(links: CutLinks, onAnswer: (remove: Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun CutLinksDialog(links: CutLinks, onConfirm: () -> Unit, onDismiss: () -> Unit, copy: Boolean = false) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.link_cut_title)) },
@@ -81,15 +79,11 @@ internal fun CutLinksDialog(links: CutLinks, onAnswer: (remove: Boolean) -> Unit
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = stringResource(R.string.link_cut_message))
                 CutLinkLines(links.moved + links.left)
-                Text(text = stringResource(R.string.link_cut_keep_note), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = { onAnswer(true) }) { Text(text = stringResource(R.string.link_cut_remove)) }
-                TextButton(onClick = { onAnswer(false) }) { Text(text = stringResource(R.string.link_cut_keep)) }
-                TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.action_cancel)) }
-            }
+            TextButton(onClick = onConfirm) { Text(text = stringResource(if (copy) R.string.link_cut_copy else R.string.link_cut_move)) }
         },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.action_cancel)) } },
     )
 }

@@ -158,9 +158,9 @@ internal fun SelectionBar(
     askLinks?.let { (list, links) ->
         CutLinksDialog(
             links = links,
-            onAnswer = { remove ->
+            onConfirm = {
                 askLinks = null
-                moveTo(list, if (remove) links else CutLinks.NONE)
+                moveTo(list, links)
             },
             onDismiss = { askLinks = null },
         )
