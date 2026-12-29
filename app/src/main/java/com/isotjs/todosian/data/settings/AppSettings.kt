@@ -1,5 +1,6 @@
 package com.isotjs.todosian.data.settings
 
+import com.isotjs.todosian.utils.DailyQuestion
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.TaskMarkers
 import com.isotjs.todosian.utils.ai.AiPlanPart
@@ -73,6 +74,12 @@ data class AppSettings(
     val decisionOverdueDays: Int = DecisionTasks.DEFAULT_OVERDUE_DAYS,
     /** Months until a task put off to "someday" comes back; 0 = never. */
     val somedayMonths: Int = DecisionTasks.DEFAULT_SOMEDAY_MONTHS,
+    /** Ask about a few tasks that need a decision, once a day in a notification. */
+    val dailyQuestionEnabled: Boolean = true,
+    val dailyQuestionHour: Int = 20,
+    val dailyQuestionMinute: Int = 0,
+    /** At most this many questions a day. */
+    val dailyQuestionCount: Int = DailyQuestion.DEFAULT_COUNT,
     /** Which tags of a task go to its subtasks, see [com.isotjs.todosian.utils.SubtaskPlan.decodeChoices]. */
     val subtaskTagChoices: Set<String> = emptySet(),
     /** What the AI is asked for when a task is split. */

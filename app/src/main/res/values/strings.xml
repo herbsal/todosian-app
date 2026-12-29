@@ -1347,4 +1347,25 @@
     <string name="settings_unblocked">Report “Now possible”</string>
     <string name="settings_unblocked_always">Always</string>
     <string name="settings_unblocked_external">Only for changes made elsewhere</string>
+    <string name="settings_section_keep_going">Keep going</string>
+    <string name="settings_section_keep_going_summary">Helps with tasks that are left undone</string>
+    <string name="question_title">Question of the day</string>
+    <string name="question_channel_description">Asks about tasks that need a decision</string>
+    <string name="question_progress">Question %1$d of %2$d</string>
+    <string name="settings_question_subtitle">Daily at %1$s, answer in the notification</string>
+    <string name="settings_question_count">Questions per day</string>
+    <string name="settings_question_count_text">The next question follows once you have answered one.</string>
+    <plurals name="settings_question_count_value">
+        <item quantity="one">At most %1$d question</item>
+        <item quantity="other">At most %1$d questions</item>
+    </plurals>
+    <plurals name="settings_question_count_unit">
+        <item quantity="one">question</item>
+        <item quantity="other">questions</item>
+    </plurals>
+    <string-array name="info_daily_question">
+        <item>Asks once a day about tasks that were left undone. You answer right in the notification.</item>
+        <item>An unanswered task is asked about again after 7 days at the earliest.</item>
+        <item>You leave out lists under “Daily focus &amp; decisions” in “Lists that take part”.</item>
+    </string-array>
 </resources>

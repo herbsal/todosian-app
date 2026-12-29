@@ -7,6 +7,7 @@ import com.isotjs.todosian.data.SafFileRepository
 import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
+import com.isotjs.todosian.notifications.DailyAlarms
 import com.isotjs.todosian.notifications.DueReminderScheduler
 import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.sync.DeepCheckWorker
@@ -19,6 +20,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -63,6 +65,14 @@ class TodosianApplication : Application() {
                 .distinctUntilChanged()
                 .combine(VaultSettings.get(this@TodosianApplication).version) { values, version -> values to version }
                 .collect { TaskReminderScheduler.sync(applicationContext) }
+        }
+
+        appScope.launch {
+            appSettingsRepository.settings
+                .distinctUntilChangedBy {
+                    listOf(it.enableTasksPluginSupport, it.dailyQuestionEnabled, it.dailyQuestionHour, it.dailyQuestionMinute)
+                }
+                .collect { DailyAlarms.apply(applicationContext, it) }
         }
 
         appScope.launch {

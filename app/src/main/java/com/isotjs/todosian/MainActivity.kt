@@ -42,6 +42,8 @@ class MainActivity : ComponentActivity() {
 
     private val addTaskSignal = MutableStateFlow(AddTaskRequest(0L, null))
     private val editTaskSignal = MutableStateFlow<EditTaskRequest?>(null)
+    /** A tapped question of the day, to decide on in its tab; null once it is shown. */
+    private val decideSignal = MutableStateFlow<EditTaskRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,6 +84,7 @@ class MainActivity : ComponentActivity() {
                             addTaskSignal = addTaskSignal,
                             initialAddTaskRequest = initialAddTaskRequest,
                             editTaskSignal = editTaskSignal,
+                            decideSignal = decideSignal,
                         )
                     }
                 }
@@ -114,10 +117,12 @@ class MainActivity : ComponentActivity() {
         val editText = intent.getStringExtra(EXTRA_EDIT_TASK_TEXT)
         if (editCategory != null && editText != null) {
             val line = intent.getIntExtra(EXTRA_EDIT_TASK_LINE, -1)
-            editTaskSignal.value = EditTaskRequest((editTaskSignal.value?.tick ?: 0L) + 1L, editCategory, editText, line)
+            val signal = if (intent.getBooleanExtra(EXTRA_DECIDE, false)) decideSignal else editTaskSignal
+            signal.value = EditTaskRequest((signal.value?.tick ?: 0L) + 1L, editCategory, editText, line)
             intent.removeExtra(EXTRA_EDIT_TASK_CATEGORY)
             intent.removeExtra(EXTRA_EDIT_TASK_TEXT)
             intent.removeExtra(EXTRA_EDIT_TASK_LINE)
+            intent.removeExtra(EXTRA_DECIDE)
             return
         }
         val sharedText = if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
@@ -150,5 +155,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_EDIT_TASK_CATEGORY = "edit_task_category"
         const val EXTRA_EDIT_TASK_TEXT = "edit_task_text"
         const val EXTRA_EDIT_TASK_LINE = "edit_task_line"
+
+        /** With the EXTRA_EDIT_TASK extras: show the task in the tab "Needs a decision" instead. */
+        const val EXTRA_DECIDE = "decide"
     }
 }

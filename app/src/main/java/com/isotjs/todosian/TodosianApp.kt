@@ -28,6 +28,7 @@ import com.isotjs.todosian.ui.home.HomeScreen
 import com.isotjs.todosian.ui.onboarding.OnboardingScreen
 import com.isotjs.todosian.ui.settings.SettingsScreen
 import com.isotjs.todosian.ui.settings.VaultContentScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -38,6 +39,7 @@ fun TodosianApp(
     addTaskSignal: StateFlow<AddTaskRequest>,
     initialAddTaskRequest: AddTaskRequest,
     editTaskSignal: StateFlow<EditTaskRequest?>,
+    decideSignal: MutableStateFlow<EditTaskRequest?>,
 ) {
     val navController = rememberNavController()
     val addTaskRequest by addTaskSignal.collectAsStateWithLifecycle(initialValue = initialAddTaskRequest)
@@ -60,6 +62,13 @@ fun TodosianApp(
             navController.navigate(
                 Routes.category(request.categoryUri.toUri(), editText = request.text, editLine = request.lineIndex),
             )
+        }
+    }
+
+    val decideRequest by decideSignal.collectAsStateWithLifecycle()
+    LaunchedEffect(decideRequest) {
+        if (decideRequest != null && fileRepository.getFolderUri() != null && !navController.popBackStack(Routes.Home, inclusive = false)) {
+            navController.navigate(Routes.Home) { launchSingleTop = true }
         }
     }
 
@@ -171,6 +180,8 @@ fun TodosianApp(
                 onHideCategory = { category -> category.vault?.let { openVaultContent(it, category.pathInVault) } },
                 refreshSignal = refreshSignal,
                 quickAddRequest = addTaskRequest.takeIf { it.quick },
+                decideRequest = decideRequest,
+                onDecideRequestTaken = { decideSignal.value = null },
                 onRequireOnboarding = {
                     navController.navigate(Routes.Onboarding) {
                         popUpTo(Routes.Home) { inclusive = true }

@@ -1347,4 +1347,25 @@
     <string name="settings_unblocked">„Jetzt möglich“ melden</string>
     <string name="settings_unblocked_always">Immer</string>
     <string name="settings_unblocked_external">Nur bei Änderungen von außen</string>
+    <string name="settings_section_keep_going">Dranbleiben</string>
+    <string name="settings_section_keep_going_summary">Hilft bei Aufgaben, die liegen bleiben</string>
+    <string name="question_title">Frage des Tages</string>
+    <string name="question_channel_description">Fragt nach Aufgaben, die eine Entscheidung brauchen</string>
+    <string name="question_progress">Frage %1$d von %2$d</string>
+    <string name="settings_question_subtitle">Täglich um %1$s, Antwort direkt in der Meldung</string>
+    <string name="settings_question_count">Fragen am Tag</string>
+    <string name="settings_question_count_text">Die nächste Frage kommt, sobald du eine beantwortet hast.</string>
+    <plurals name="settings_question_count_value">
+        <item quantity="one">Höchstens %1$d Frage</item>
+        <item quantity="other">Höchstens %1$d Fragen</item>
+    </plurals>
+    <plurals name="settings_question_count_unit">
+        <item quantity="one">Frage</item>
+        <item quantity="other">Fragen</item>
+    </plurals>
+    <string-array name="info_daily_question">
+        <item>Fragt einmal am Tag nach Aufgaben, die liegen geblieben sind. Du antwortest direkt in der Meldung.</item>
+        <item>Eine Aufgabe ohne Antwort kommt frühestens nach 7 Tagen wieder.</item>
+        <item>Listen schließt du unter „Tagesfokus &amp; Entscheiden“ bei „Beteiligte Listen“ aus.</item>
+    </string-array>
 </resources>
