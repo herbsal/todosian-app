@@ -262,7 +262,7 @@
     <string name="folder_watch_channel_description">Shown while Todosian watches your note folders for changes.</string>
     <string name="folder_watch_notification_title">Watching your notes</string>
     <string name="folder_watch_notification_text">Reminders follow changes from other apps right away.</string>
-    <string name="settings_reminder_profiles">People and profiles</string>
+    <string name="settings_reminder_profiles">Reminder profiles</string>
     <string name="settings_reminder_profiles_enabled">Reminders from profiles</string>
     <string name="settings_reminder_profiles_enabled_subtitle">Extra reminders by tag, chosen per folder below.</string>
     <string name="settings_reminder_profiles_none">None</string>
@@ -365,7 +365,7 @@
     <string name="keyword_editor_help_4">Everything is stored as notes in the Todosian folder of the vault. Edit them here or in Obsidian: the app changes only the lines you edit.</string>
     <string name="keyword_editor_help_profile_1">A profile adds reminders to every open task with one of its tags.</string>
     <string name="keyword_editor_help_profile_2">The task needs a date (due, else scheduled, else start). A ⏰ on the task always wins.</string>
-    <string name="keyword_editor_help_profile_3">Each device picks its own profile per folder in Settings → Reminders → Advanced → People and profiles.</string>
+    <string name="keyword_editor_help_profile_3">Each device picks its own profile per folder in Settings → Reminders → Advanced → Reminder profiles.</string>
     <string name="keyword_editor_no_folder">Choose a folder first.</string>
     <string name="keyword_editor_save_failed">Could not save the note.</string>
     <string name="keyword_editor_keywords">Tags</string>
@@ -1015,8 +1015,8 @@
     <string name="settings_alert_exceptions">Exceptions</string>
     <string name="settings_alert_exceptions_none">None, all lists may notify</string>
     <string name="settings_reminder_advanced">Advanced</string>
-    <string name="settings_reminder_advanced_summary">Repeat, people, profiles, deleted notes</string>
-    <string name="settings_reminder_people_profiles_subtitle">Whose tasks notify, extra reminders by tag</string>
+    <string name="settings_reminder_advanced_summary">Repeat, profiles, deleted notes</string>
+    <string name="settings_reminder_people_profiles_subtitle">Extra reminders by tag</string>
     <string name="alert_exceptions_hint">Tap on the right to switch the level. “Only ⏰”: no message for new tasks, reminders still come. Applies to this device only.</string>
     <string name="alert_exceptions_search">Find a list or folder</string>
     <string name="alert_exceptions_search_clear">Clear search</string>
@@ -1239,11 +1239,6 @@
         <item>Applies to ⏰ and to profiles, not to tasks without a time.</item>
         <item>A profile can have its own setting.</item>
     </string-array>
-    <string-array name="info_people_profiles">
-        <item>People: whose tasks remind you on this phone.</item>
-        <item>Profile: extra reminders by tag, e.g. one day before at 18:00.</item>
-        <item>You choose both per vault.</item>
-    </string-array>
     <string-array name="info_folder_watch">
         <item>Every 15 minutes: saves battery, new reminders arrive a little later.</item>
         <item>Instantly: reacts within seconds, needs “All files access” and shows a silent permanent notification.</item>
@@ -1356,6 +1351,92 @@
     <string name="settings_unblocked">Report “Now possible”</string>
     <string name="settings_unblocked_always">Always</string>
     <string name="settings_unblocked_external">Only for changes made elsewhere</string>
+
+    <!-- People: who uses this device, assigning and taking tasks -->
+    <string name="claim_take">I’ll take it</string>
+    <string name="claim_choose">Take …</string>
+    <string name="claim_choose_title">What will you take?</string>
+    <string name="claim_done_title">You’re taking it</string>
+    <string name="claim_ask_title">Already on it: %1$s</string>
+    <string name="claim_ask_several">Someone is already on some of these tasks</string>
+    <string name="claim_replace">Replace</string>
+    <string name="claim_join">Join</string>
+    <string name="claim_gone_title">The task has changed since</string>
+    <string name="claim_failed_title">Could not save</string>
+    <string name="claim_retry">Try again</string>
+    <string name="notification_taken_title">%1$s is taking it</string>
+    <string name="notification_taken_line">%1$s is taking: %2$s</string>
+    <string name="notification_taken_many_title">Taken in %1$s</string>
+    <string name="settings_section_people">People</string>
+    <string name="settings_section_people_summary">Who you are, assigning and taking tasks</string>
+    <string name="people_me">I am</string>
+    <string name="people_me_in">In “%1$s” I am</string>
+    <string name="people_me_none">Not chosen</string>
+    <string name="people_edit">Edit people</string>
+    <string name="people_none_yet">No people yet</string>
+    <string name="people_capture">When adding tasks</string>
+    <string name="people_recognize_me">Recognize “who me”</string>
+    <string name="people_recognize_me_subtitle">Becomes your person tag</string>
+    <string name="people_assign_me">Assign new tasks to me</string>
+    <string name="people_assign_me_nobody">First choose who you are here</string>
+    <string name="people_others">Tasks from others</string>
+    <string name="people_claim_in_alerts">“I’ll take it” in notifications</string>
+    <string name="people_claim_in_alerts_subtitle">For new tasks</string>
+    <string name="people_tell_taken">Tell me who takes a task</string>
+    <string name="people_tell_taken_subtitle">Otherwise only a visible notification changes</string>
+    <string name="people_auto_chip">👤 %1$s (automatic)</string>
+    <string name="people_who_title">Who are you?</string>
+    <string name="people_who_text">Then the app understands “who me”, and you can take tasks directly.</string>
+    <string name="people_who_later">Not now</string>
+    <string name="people_who_choose">Choose</string>
+    <string name="people_who_empty">There are no people in your vaults yet.</string>
+    <string name="people_add">Add a person</string>
+    <string name="people_add_name">Name</string>
+    <string name="people_add_hint">Goes into the tag note, so your other devices know them too.</string>
+    <string name="people_add_failed">That did not work. Maybe the person exists already.</string>
+    <string name="people_group_name">Person</string>
+    <string name="settings_person_scope_mine">Only mine and without a person</string>
+    <plurals name="claim_take_count">
+        <item quantity="one">Take %1$d task</item>
+        <item quantity="other">Take %1$d tasks</item>
+    </plurals>
+    <plurals name="claim_done_count">
+        <item quantity="one">You’re taking %1$d task</item>
+        <item quantity="other">You’re taking %1$d tasks</item>
+    </plurals>
+    <string-array name="info_people_me">
+        <item>Applies on this device only, in every vault that knows the person.</item>
+        <item>You choose from the tags of the group with 👤 or a name like “Person” in the tag note.</item>
+        <item>If you go by another name in a vault, it gets a row of its own.</item>
+    </string-array>
+    <string-array name="info_people_recognize">
+        <item>“Take out the trash who me” gets your person tag.</item>
+        <item>The note holds your name, never “me”. So it is right on every device and in Obsidian.</item>
+        <item>“me” alone stays plain text.</item>
+    </string-array>
+    <string-array name="info_people_assign">
+        <item>New tasks that name no one get your person tag in this vault.</item>
+        <item>When adding a task you see it below the text and can remove it there.</item>
+        <item>Switched off they stay free, and others can take them.</item>
+    </string-array>
+    <string-array name="info_people_claim">
+        <item>One tap puts you on the task in the note without opening the app.</item>
+        <item>If someone is on the task already, the app asks: replace or join.</item>
+        <item>With several new tasks you choose which ones you take.</item>
+    </string-array>
+    <string-array name="info_people_tell_taken">
+        <item>About new tasks you were notified of in the last 3 days.</item>
+        <item>Switched off, only a notification that is still visible says who takes it, without a sound.</item>
+    </string-array>
+    <string-array name="info_people_scope">
+        <item>Whose tasks remind you on this device, for each vault.</item>
+        <item>Also applies to ⏰ and to the notification of new tasks.</item>
+    </string-array>
+    <string-array name="info_profiles">
+        <item>Extra reminders by tag, for example one day before at 18:00.</item>
+        <item>You choose the profile for each vault, for this device only.</item>
+    </string-array>
+
     <string name="settings_section_keep_going">Keep going</string>
     <string name="settings_section_keep_going_summary">Helps with tasks that are left undone</string>
     <string name="question_title">Question of the day</string>
