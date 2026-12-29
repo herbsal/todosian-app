@@ -356,7 +356,7 @@ object TaskReminderScheduler {
     }
 
     /** An alarm on time where Android allows it, else as close as it gets. */
-    private fun wakeAt(alarmManager: AlarmManager, triggerMillis: Long, pendingIntent: PendingIntent) {
+    internal fun wakeAt(alarmManager: AlarmManager, triggerMillis: Long, pendingIntent: PendingIntent) {
         val canBeExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         try {
             if (canBeExact) {

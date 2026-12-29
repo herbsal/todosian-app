@@ -1347,4 +1347,40 @@
     <string name="settings_unblocked">Report “Now possible”</string>
     <string name="settings_unblocked_always">Always</string>
     <string name="settings_unblocked_external">Only for changes made elsewhere</string>
+    <string name="settings_section_keep_going">Keep going</string>
+    <string name="settings_section_keep_going_summary">Helps with tasks that are left undone</string>
+    <string name="question_title">Question of the day</string>
+    <string name="question_channel_description">Asks about tasks that need a decision</string>
+    <string name="question_progress">Question %1$d of %2$d</string>
+    <string name="settings_question_subtitle">Daily at %1$s, answer in the notification</string>
+    <string name="settings_question_count">Questions per day</string>
+    <string name="settings_question_count_text">The next question follows once you have answered one.</string>
+    <plurals name="settings_question_count_value">
+        <item quantity="one">At most %1$d question</item>
+        <item quantity="other">At most %1$d questions</item>
+    </plurals>
+    <plurals name="settings_question_count_unit">
+        <item quantity="one">question</item>
+        <item quantity="other">questions</item>
+    </plurals>
+    <string-array name="info_daily_question">
+        <item>Asks once a day about tasks that were left undone. You answer right in the notification.</item>
+        <item>An unanswered task is asked about again after 7 days at the earliest.</item>
+        <item>You leave out lists under “Daily focus &amp; decisions” in “Lists that take part”.</item>
+    </string-array>
+    <string name="week_review_title">Weekly review</string>
+    <string name="week_review_counts">%1$d done, %2$d left over, %3$d next week</string>
+    <string name="week_review_done">Done</string>
+    <string name="week_review_left">Left over</string>
+    <string name="week_review_ahead">Next seven days</string>
+    <string name="week_review_empty_title">A quiet week</string>
+    <string name="week_review_empty_subtitle">Nothing finished, left over or planned.</string>
+    <string name="settings_week_review_subtitle">%1$s at %2$s</string>
+    <string name="settings_week_review_day">Day of the review</string>
+    <string name="settings_week_review_info">Shows once a week what you finished, what was left over and what comes next</string>
+    <string-array name="info_week_review">
+        <item>Shows what you finished, what was left over and what comes up next week.</item>
+        <item>You can also open it at any time from the daily focus.</item>
+        <item>If the week was empty and nothing is ahead, no notification comes.</item>
+    </string-array>
 </resources>
