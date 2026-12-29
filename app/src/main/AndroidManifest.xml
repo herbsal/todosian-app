@@ -89,6 +89,19 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Todosian.Translucent" />
 
+        <!-- "Take …" in a notification with several new tasks. -->
+        <activity
+            android:name=".notifications.ClaimActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Todosian.Translucent.Sheet" />
+
+        <receiver
+            android:name=".notifications.TaskClaimReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <receiver
             android:name=".notifications.DueReminderReceiver"
             android:enabled="true"

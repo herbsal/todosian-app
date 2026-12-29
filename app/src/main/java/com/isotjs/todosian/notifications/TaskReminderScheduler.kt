@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
+import com.isotjs.todosian.data.PeopleSettings
 import com.isotjs.todosian.data.PreferencesManager
 import com.isotjs.todosian.data.VaultSettings
 import com.isotjs.todosian.data.VaultSync
@@ -27,6 +28,7 @@ import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.SeenNote
 import com.isotjs.todosian.utils.SeenTask
 import com.isotjs.todosian.utils.TagDefinitionParser
+import com.isotjs.todosian.utils.People
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
@@ -170,6 +172,7 @@ object TaskReminderScheduler {
         NewTaskAlerts.carryOver(context, renames)
         carryOverListRules(vaultSettings, folders, renames)
         val news = mutableListOf<NewTaskNews>()
+        val taken = mutableListOf<TakenNews>()
         val trees = looks.values.flatten().associate { it.entry.ref.toString() to TaskTree(MarkdownParser.parse(it.lines, markers)) }
         val linked = if (!settings.enableTasksPluginSupport) emptyList() else {
             looks.flatMap { (folder, notes) ->
@@ -194,7 +197,9 @@ object TaskReminderScheduler {
             val profile = if (settings.profileRemindersEnabled) loadProfile(context, preferences, folder) else null
             val personScope = preferences.getPersonScope(folder)
             // Always read: notifications show the tags as symbols, as in the app.
-            val definitions = loadTagDefinitions(context, folder)
+            val people = PeopleSettings.get(context)
+            val definitions = people.apply(folder, loadTagDefinitions(context, folder))
+            val me = definitions.me
             val display = { text: String -> TagDisplay.plainText(text, definitions, tagDisplay) }
             val fromNotes = notes.flatMap { synced ->
                 val file = synced.entry
@@ -206,7 +211,7 @@ object TaskReminderScheduler {
                 val allOpen = tree.todos.filter { !it.isDone }
                 watched += SeenNote(
                     key = fileKey,
-                    open = readLines?.let { allOpen.map { todo -> SeenTask(todo.text, lines.getOrElse(todo.lineIndex) { todo.text }) } },
+                    open = readLines?.let { allOpen.map { todo -> seenTask(todo, lines, definitions) } },
                 )
                 if (rules.levelOf(file.relativePath) != AlertLevel.NONE) {
                     possible += unblocked[fileKey].orEmpty().filter { personScope?.allows(it.todo.text, definitions) ?: true }
@@ -255,18 +260,39 @@ object TaskReminderScheduler {
             // Every note is looked at, also a quiet one, so allowing it later tells nothing old.
             runCatching {
                 val paths = notes.associate { it.entry.ref.toString() to it.entry.relativePath }
-                NewTaskAlerts.look(context, folder, vaultSettings.scope(folder), watched).forEach { (fileKey, tasks) ->
+                val told = { path: String -> settings.newTaskAlertsEnabled && rules.levelOf(path) == AlertLevel.ALL }
+                val newsOf = { fileKey: String, path: String, tasks: List<SeenTask> ->
+                    NewTaskNews(
+                        fileKey = fileKey,
+                        listName = path.substringAfterLast('/'),
+                        tasks = tasks.map { NewTask(it, display(it.text)) },
+                        canClaim = me != null && people.claimInAlerts,
+                    )
+                }
+                val looked = NewTaskAlerts.look(context, folder, vaultSettings.scope(folder), watched, definitions)
+                // Before the new ones are told: taking over is about what was told earlier.
+                NewTaskAlerts.takenByOthers(context, watched, me?.primaryTag?.lowercase()).forEach { (fileKey, change) ->
+                    val path = paths[fileKey]?.takeIf(told) ?: return@forEach
+                    taken += TakenNews(
+                        remaining = newsOf(fileKey, path, change.remaining),
+                        taken = change.taken.map { task ->
+                            val names = definitions.people.filter { it.primaryTag.lowercase() in task.by }.joinToString(", ") { it.label }
+                            names to display(task.task.base)
+                        },
+                        aloud = people.tellWhenTaken,
+                    )
+                }
+                looked.forEach { (fileKey, tasks) ->
                     val path = paths.getValue(fileKey)
                     val mine = tasks.filter { personScope?.allows(it.text, definitions) ?: true }
-                    if (settings.newTaskAlertsEnabled && mine.isNotEmpty() && rules.levelOf(path) == AlertLevel.ALL) {
-                        news += NewTaskNews(fileKey, path.substringAfterLast('/'), mine.map { it.text to display(it.text) })
-                    }
+                    if (mine.isNotEmpty() && told(path)) news += newsOf(fileKey, path, mine)
                 }
             }.onFailure { Log.w(TAG, "Checking for new tasks failed", it) }
             fromNotes
         }
 
         NewTaskAlerts.retainFolders(context, folders)
+        NewTaskAlerts.showTaken(context, taken)
         NewTaskAlerts.announce(context, news)
         UnblockedTaskAlerts.announce(context, possible)
         val prefs = statePrefs(context)
@@ -330,6 +356,17 @@ object TaskReminderScheduler {
             ListRuleKind.entries.forEach { kind -> vaultSettings.changeListRules(kind, folder) { it.renamed(oldPath, newPath) } }
             vaultSettings.onNoteMoved(folder, oldPath, newPath)
         }
+    }
+
+    private fun seenTask(todo: Todo, lines: List<String>, definitions: TagDefinitions): SeenTask {
+        val people = People.assigned(todo.text, definitions)
+        return SeenTask(
+            text = todo.text,
+            line = lines.getOrElse(todo.lineIndex) { todo.text },
+            base = People.without(todo.text, definitions),
+            people = people.mapTo(HashSet()) { it.primaryTag.lowercase() },
+            mine = definitions.me in people,
+        )
     }
 
     /** The reminder profile chosen on this device for [folder], or null. */
