@@ -48,7 +48,7 @@ object DailyQuestionNotifier {
     private const val TAG = "DailyQuestionNotifier"
     private const val CHANNEL_ID = "daily_question"
     private const val EVENING_CHANNEL_ID = "evening_message"
-    private const val NOTIFICATION_ID = 5002
+    private const val NOTIFICATION_ID = 5004
     private const val EXTRA_KEY = "key"
     private const val EXTRA_ANSWER = "answer"
 
