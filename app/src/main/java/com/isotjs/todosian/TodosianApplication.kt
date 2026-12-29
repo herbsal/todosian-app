@@ -70,7 +70,10 @@ class TodosianApplication : Application() {
         appScope.launch {
             appSettingsRepository.settings
                 .distinctUntilChangedBy {
-                    listOf(it.enableTasksPluginSupport, it.dailyQuestionEnabled, it.dailyQuestionHour, it.dailyQuestionMinute)
+                    listOf(
+                        it.enableTasksPluginSupport, it.dailyQuestionEnabled, it.dailyQuestionHour, it.dailyQuestionMinute,
+                        it.weekReviewEnabled, it.weekReviewDay, it.weekReviewHour, it.weekReviewMinute,
+                    )
                 }
                 .collect { DailyAlarms.apply(applicationContext, it) }
         }

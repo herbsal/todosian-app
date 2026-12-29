@@ -4,6 +4,7 @@ import com.isotjs.todosian.utils.DailyQuestion
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.TaskMarkers
 import com.isotjs.todosian.utils.ai.AiPlanPart
+import java.time.DayOfWeek
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -80,6 +81,11 @@ data class AppSettings(
     val dailyQuestionMinute: Int = 0,
     /** At most this many questions a day. */
     val dailyQuestionCount: Int = DailyQuestion.DEFAULT_COUNT,
+    /** Look back and ahead once a week, in a notification that opens the review. */
+    val weekReviewEnabled: Boolean = true,
+    val weekReviewDay: DayOfWeek = DayOfWeek.SUNDAY,
+    val weekReviewHour: Int = 18,
+    val weekReviewMinute: Int = 0,
     /** Which tags of a task go to its subtasks, see [com.isotjs.todosian.utils.SubtaskPlan.decodeChoices]. */
     val subtaskTagChoices: Set<String> = emptySet(),
     /** What the AI is asked for when a task is split. */

@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
     /** A tapped question of the day, to decide on in its tab; null once it is shown. */
     private val decideSignal = MutableStateFlow<EditTaskRequest?>(null)
 
+    /** The tapped weekly review, until it is shown. */
+    private val weekReviewSignal = MutableStateFlow(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -85,6 +88,7 @@ class MainActivity : ComponentActivity() {
                             initialAddTaskRequest = initialAddTaskRequest,
                             editTaskSignal = editTaskSignal,
                             decideSignal = decideSignal,
+                            weekReviewSignal = weekReviewSignal,
                         )
                     }
                 }
@@ -113,6 +117,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.getBooleanExtra(EXTRA_WEEK_REVIEW, false)) {
+            weekReviewSignal.value = true
+            intent.removeExtra(EXTRA_WEEK_REVIEW)
+            return
+        }
         val editCategory = intent.getStringExtra(EXTRA_EDIT_TASK_CATEGORY)?.takeIf { it.isNotBlank() }
         val editText = intent.getStringExtra(EXTRA_EDIT_TASK_TEXT)
         if (editCategory != null && editText != null) {
@@ -158,5 +167,6 @@ class MainActivity : ComponentActivity() {
 
         /** With the EXTRA_EDIT_TASK extras: show the task in the tab "Needs a decision" instead. */
         const val EXTRA_DECIDE = "decide"
+        const val EXTRA_WEEK_REVIEW = "week_review"
     }
 }

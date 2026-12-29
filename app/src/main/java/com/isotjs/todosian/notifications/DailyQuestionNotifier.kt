@@ -26,7 +26,6 @@ import com.isotjs.todosian.utils.DecisionReason
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.utils.QuestionAnswer
-import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.utils.TodoDates
@@ -60,7 +59,7 @@ object DailyQuestionNotifier {
     // One answer after the other: a second tap on the same question finds it answered.
     private val mutex = Mutex()
 
-    private class Look(val settings: AppSettings, val items: List<DecisionItem>, val definitions: Map<Uri, TagDefinitions>)
+    private class Look(val settings: AppSettings, val items: List<DecisionItem>, val mine: MyTasks)
 
     /** Asks the first question of today. */
     suspend fun start(context: Context) = mutex.withLock {
@@ -115,14 +114,9 @@ object DailyQuestionNotifier {
     private suspend fun look(context: Context, app: TodosianApplication, settings: AppSettings): Look? {
         val categories = app.fileRepository.getCategories(settings.toTaskMarkers()).getOrNull() ?: return null
         val vaultSettings = VaultSettings.get(context)
-        val definitions = categories.mapNotNull { it.vault }.distinct()
-            .associateWith { TaskReminderScheduler.loadTagDefinitions(context, it) }
+        val mine = MyTasks.load(context, app.preferencesManager, categories)
         val items = decisionItems(categories, settings, rulesOf = { vaultSettings.listRules(ListRuleKind.DECISIONS, it) })
-        val mine = items.filter { item ->
-            val vault = item.category.vault ?: return@filter true
-            app.preferencesManager.getPersonScope(vault)?.allows(item.todo.text, definitions[vault] ?: TagDefinitions.EMPTY) ?: true
-        }
-        return Look(settings, mine, definitions)
+        return Look(settings, items.filter { mine.has(it.category, it.todo) }, mine)
     }
 
     private fun openQuestions(context: Context, look: Look): List<DecisionItem> =
@@ -145,8 +139,7 @@ object DailyQuestionNotifier {
             putInt(KEY_TOTAL, total)
         }
 
-        val definitions = item.category.vault?.let(look.definitions::get) ?: TagDefinitions.EMPTY
-        val title = TagDisplay.plainText(item.todo.text, definitions, TagDisplaySettings.decode(look.settings.tagDisplay))
+        val title = TagDisplay.plainText(item.todo.text, look.mine.definitionsOf(item.category), TagDisplaySettings.decode(look.settings.tagDisplay))
         val body = "${age(context, item, today)} · ${item.category.pathInVault.substringAfterLast('/')}"
         createChannelIfNeeded(context)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)

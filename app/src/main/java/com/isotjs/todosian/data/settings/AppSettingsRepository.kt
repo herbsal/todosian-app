@@ -10,6 +10,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import java.time.DayOfWeek
 
 interface AppSettingsRepository {
     val settings: Flow<AppSettings>
@@ -112,6 +113,12 @@ interface AppSettingsRepository {
     fun setDailyQuestionTime(hour: Int, minute: Int) {}
 
     fun setDailyQuestionCount(count: Int) {}
+
+    fun setWeekReviewEnabled(enabled: Boolean) {}
+
+    fun setWeekReviewDay(day: DayOfWeek) {}
+
+    fun setWeekReviewTime(hour: Int, minute: Int) {}
 
     fun setSubtaskTagChoices(choices: Set<String>) {}
     fun setAiPlanParts(parts: Set<AiPlanPart>) {}
@@ -351,6 +358,21 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putInt(KEY_DAILY_QUESTION_COUNT, count) }
     }
 
+    override fun setWeekReviewEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_WEEK_REVIEW, enabled) }
+    }
+
+    override fun setWeekReviewDay(day: DayOfWeek) {
+        prefs.edit { putInt(KEY_WEEK_REVIEW_DAY, day.value) }
+    }
+
+    override fun setWeekReviewTime(hour: Int, minute: Int) {
+        prefs.edit {
+            putInt(KEY_WEEK_REVIEW_HOUR, hour)
+            putInt(KEY_WEEK_REVIEW_MINUTE, minute)
+        }
+    }
+
     override fun setSomedayMonths(months: Int) {
         prefs.edit { putInt(KEY_SOMEDAY_MONTHS, months) }
     }
@@ -463,6 +485,10 @@ class SharedPrefsAppSettingsRepository(
             dailyQuestionHour = prefs.getInt(KEY_DAILY_QUESTION_HOUR, 20),
             dailyQuestionMinute = prefs.getInt(KEY_DAILY_QUESTION_MINUTE, 0),
             dailyQuestionCount = prefs.getInt(KEY_DAILY_QUESTION_COUNT, DailyQuestion.DEFAULT_COUNT),
+            weekReviewEnabled = prefs.getBoolean(KEY_WEEK_REVIEW, true),
+            weekReviewDay = DayOfWeek.of(prefs.getInt(KEY_WEEK_REVIEW_DAY, DayOfWeek.SUNDAY.value).coerceIn(1, 7)),
+            weekReviewHour = prefs.getInt(KEY_WEEK_REVIEW_HOUR, 18),
+            weekReviewMinute = prefs.getInt(KEY_WEEK_REVIEW_MINUTE, 0),
             aiPlanParts = prefs.getStringSet(KEY_AI_PLAN_PARTS, null)
                 ?.let { names -> AiPlanPart.entries.filterTo(LinkedHashSet()) { it.name in names } } ?: AiPlanPart.entries.toSet(),
             subtaskTagChoices = prefs.getStringSet(KEY_SUBTASK_TAG_CHOICES, emptySet()).orEmpty().toSet(),
@@ -540,6 +566,10 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_DAILY_QUESTION_HOUR = "daily_question_hour"
         private const val KEY_DAILY_QUESTION_MINUTE = "daily_question_minute"
         private const val KEY_DAILY_QUESTION_COUNT = "daily_question_count"
+        private const val KEY_WEEK_REVIEW = "week_review_enabled"
+        private const val KEY_WEEK_REVIEW_DAY = "week_review_day"
+        private const val KEY_WEEK_REVIEW_HOUR = "week_review_hour"
+        private const val KEY_WEEK_REVIEW_MINUTE = "week_review_minute"
         private const val KEY_SOMEDAY_MONTHS = "someday_months"
         private const val KEY_AI_PLAN_PARTS = "ai_plan_parts"
         private const val KEY_SUBTASK_TAG_CHOICES = "subtask_tag_choices"

@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -195,9 +196,11 @@ import com.isotjs.todosian.ui.components.SubtaskTemplatesDialog
 import com.isotjs.todosian.utils.TaskMarkers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import com.isotjs.todosian.data.settings.UnblockedAlerts
 import androidx.compose.material.icons.outlined.LockOpen
 
@@ -272,6 +275,8 @@ fun SettingsScreen(
     var showDecisionDaysDialog by remember { mutableStateOf(false) }
     var showQuestionTimeDialog by remember { mutableStateOf(false) }
     var showQuestionCountDialog by remember { mutableStateOf(false) }
+    var showReviewTimeDialog by remember { mutableStateOf(false) }
+    var showReviewDayDialog by remember { mutableStateOf(false) }
     var showSomedayDialog by remember { mutableStateOf(false) }
     var showUntimedTimeDialog by remember { mutableStateOf(false) }
     var showReminderTimeDialog by remember { mutableStateOf(false) }
@@ -298,6 +303,7 @@ fun SettingsScreen(
     }
     var showMarkersSheet by remember { mutableStateOf(false) }
 
+    fun weekdayLabel(day: DayOfWeek) = day.getDisplayName(TextStyle.FULL_STANDALONE, resources.configuration.locales[0])
     fun timeLabel(hour: Int, minute: Int) = LocalTime.of(hour, minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
     if (showThemeDialog) {
@@ -608,6 +614,26 @@ fun SettingsScreen(
             minute = settings.dailyQuestionMinute,
             onConfirm = { hour, minute -> appSettingsRepository.setDailyQuestionTime(hour, minute) },
             onDismiss = { showQuestionTimeDialog = false },
+        )
+    }
+
+    if (showReviewTimeDialog) {
+        ReminderTimeDialog(
+            title = stringResource(R.string.week_review_title),
+            hour = settings.weekReviewHour,
+            minute = settings.weekReviewMinute,
+            onConfirm = { hour, minute -> appSettingsRepository.setWeekReviewTime(hour, minute) },
+            onDismiss = { showReviewTimeDialog = false },
+        )
+    }
+
+    if (showReviewDayDialog) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_week_review_day),
+            options = DayOfWeek.entries.map { ChoiceOption(it, weekdayLabel(it)) },
+            selected = settings.weekReviewDay,
+            onSelected = { appSettingsRepository.setWeekReviewDay(it) },
+            onDismiss = { showReviewDayDialog = false },
         )
     }
 
@@ -1273,6 +1299,34 @@ fun SettingsScreen(
                                             settings.dailyQuestionCount,
                                         ),
                                         onClick = { showQuestionCountDialog = true },
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.DateRange,
+                                    title = stringResource(R.string.week_review_title),
+                                    info = R.array.info_week_review,
+                                    subtitle = stringResource(
+                                        R.string.settings_week_review_subtitle,
+                                        weekdayLabel(settings.weekReviewDay),
+                                        timeLabel(settings.weekReviewHour, settings.weekReviewMinute),
+                                    ),
+                                    checked = settings.weekReviewEnabled,
+                                    onCheckedChange = { appSettingsRepository.setWeekReviewEnabled(it) },
+                                    onClick = { showReviewTimeDialog = true },
+                                )
+
+                                if (settings.weekReviewEnabled) {
+                                    SettingsDivider()
+
+                                    SettingsNavRow(
+                                        icon = Icons.Filled.Today,
+                                        title = stringResource(R.string.settings_week_review_day),
+                                        subtitle = weekdayLabel(settings.weekReviewDay),
+                                        onClick = { showReviewDayDialog = true },
                                     )
                                 }
                             }

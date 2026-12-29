@@ -10,6 +10,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
@@ -28,6 +30,7 @@ import com.isotjs.todosian.ui.home.HomeScreen
 import com.isotjs.todosian.ui.onboarding.OnboardingScreen
 import com.isotjs.todosian.ui.settings.SettingsScreen
 import com.isotjs.todosian.ui.settings.VaultContentScreen
+import com.isotjs.todosian.ui.weekreview.WeekReviewScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -40,6 +43,7 @@ fun TodosianApp(
     initialAddTaskRequest: AddTaskRequest,
     editTaskSignal: StateFlow<EditTaskRequest?>,
     decideSignal: MutableStateFlow<EditTaskRequest?>,
+    weekReviewSignal: MutableStateFlow<Boolean>,
 ) {
     val navController = rememberNavController()
     val addTaskRequest by addTaskSignal.collectAsStateWithLifecycle(initialValue = initialAddTaskRequest)
@@ -71,6 +75,16 @@ fun TodosianApp(
             navController.navigate(Routes.Home) { launchSingleTop = true }
         }
     }
+
+    val weekReviewRequested by weekReviewSignal.collectAsStateWithLifecycle()
+    LaunchedEffect(weekReviewRequested) {
+        if (weekReviewRequested && fileRepository.getFolderUri() != null) {
+            navController.navigate(Routes.WeekReview) { launchSingleTop = true }
+            weekReviewSignal.value = false
+        }
+    }
+    // Set by the weekly review: the home screen opens the tab "Needs a decision".
+    var showDecisions by remember { mutableStateOf(false) }
 
     LaunchedEffect(addTaskRequest) {
         val request = addTaskRequest
@@ -182,6 +196,9 @@ fun TodosianApp(
                 quickAddRequest = addTaskRequest.takeIf { it.quick },
                 decideRequest = decideRequest,
                 onDecideRequestTaken = { decideSignal.value = null },
+                showDecisions = showDecisions,
+                onDecisionsShown = { showDecisions = false },
+                onOpenWeekReview = { navController.navigate(Routes.WeekReview) { launchSingleTop = true } },
                 onRequireOnboarding = {
                     navController.navigate(Routes.Onboarding) {
                         popUpTo(Routes.Home) { inclusive = true }
@@ -305,6 +322,25 @@ fun TodosianApp(
             )
         }
 
+        composable(Routes.WeekReview) {
+            val settings by appSettingsRepository.settings.collectAsStateWithLifecycle(initialValue = appSettingsRepository.current)
+            WeekReviewScreen(
+                fileRepository = fileRepository,
+                appSettingsRepository = appSettingsRepository,
+                preferencesManager = preferencesManager,
+                onBack = { navController.popBackStack() },
+                onEditTask = { category, todo ->
+                    navController.navigate(Routes.category(category.uri, editText = todo.text, editLine = todo.lineIndex))
+                },
+                onDecide = if (!settings.showDecisions || !settings.enableTasksPluginSupport) null else {
+                    {
+                        showDecisions = true
+                        if (!navController.popBackStack(Routes.Home, inclusive = false)) navController.navigate(Routes.Home)
+                    }
+                },
+            )
+        }
+
         composable(Routes.DailyFocus) {
             DailyFocusScreen(
                 fileRepository = fileRepository,
@@ -346,6 +382,7 @@ object Routes {
     const val Home = "home"
     const val Settings = "settings"
     const val DailyFocus = "daily_focus"
+    const val WeekReview = "week_review"
     const val ARG_TEXT = "text"
     const val AddTask = "add_task?$ARG_TEXT={$ARG_TEXT}"
 

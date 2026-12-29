@@ -1368,4 +1368,19 @@
         <item>Eine Aufgabe ohne Antwort kommt frühestens nach 7 Tagen wieder.</item>
         <item>Listen schließt du unter „Tagesfokus &amp; Entscheiden“ bei „Beteiligte Listen“ aus.</item>
     </string-array>
+    <string name="week_review_title">Wochenrückblick</string>
+    <string name="week_review_counts">%1$d geschafft, %2$d liegen geblieben, %3$d nächste Woche</string>
+    <string name="week_review_done">Geschafft</string>
+    <string name="week_review_left">Liegen geblieben</string>
+    <string name="week_review_ahead">Nächste sieben Tage</string>
+    <string name="week_review_empty_title">Eine ruhige Woche</string>
+    <string name="week_review_empty_subtitle">Nichts geschafft, liegen geblieben oder geplant.</string>
+    <string name="settings_week_review_subtitle">%1$s um %2$s</string>
+    <string name="settings_week_review_day">Tag des Rückblicks</string>
+    <string name="settings_week_review_info">Zeigt einmal in der Woche, was geschafft ist, was liegen blieb und was kommt</string>
+    <string-array name="info_week_review">
+        <item>Zeigt, was du geschafft hast, was liegen blieb und was nächste Woche ansteht.</item>
+        <item>Du kannst ihn auch jederzeit über den Tagesfokus öffnen.</item>
+        <item>War die Woche leer und steht nichts an, kommt keine Meldung.</item>
+    </string-array>
 </resources>

@@ -14,20 +14,34 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.time.temporal.TemporalAdjusters
 
 /** The alarms of the messages under "Keep going" in the settings, each at its own time. */
 object DailyAlarms {
     const val ACTION_QUESTION = "com.isotjs.todosian.action.DAILY_QUESTION"
+    const val ACTION_WEEK_REVIEW = "com.isotjs.todosian.action.WEEK_REVIEW"
 
     /** Sets or cancels the alarms as [settings] ask for. */
     fun apply(context: Context, settings: AppSettings) {
         val question = settings.dailyQuestionEnabled && settings.enableTasksPluginSupport
-        set(context, ACTION_QUESTION, question, settings.dailyQuestionHour, settings.dailyQuestionMinute)
+        set(context, ACTION_QUESTION, question, nextTrigger(settings.dailyQuestionHour, settings.dailyQuestionMinute))
         if (!question) DailyQuestionNotifier.cancel(context)
+        val review = settings.weekReviewEnabled && settings.enableTasksPluginSupport
+        set(context, ACTION_WEEK_REVIEW, review, nextTrigger(settings.weekReviewHour, settings.weekReviewMinute, settings.weekReviewDay))
+        if (!review) WeekReviewNotifier.cancel(context)
     }
 
-    private fun set(context: Context, action: String, enabled: Boolean, hour: Int, minute: Int) {
+    /** The next time it is [hour]:[minute], on a [day] when given. */
+    fun nextTrigger(hour: Int, minute: Int, day: DayOfWeek? = null, now: ZonedDateTime = ZonedDateTime.now()): ZonedDateTime {
+        val date = if (day == null) now.toLocalDate() else now.toLocalDate().with(TemporalAdjusters.nextOrSame(day))
+        fun at(date: LocalDate) = date.atTime(hour, minute).atZone(now.zone)
+        return at(date).takeIf { it > now } ?: at(date.plusDays(if (day == null) 1 else 7))
+    }
+
+    private fun set(context: Context, action: String, enabled: Boolean, at: ZonedDateTime) {
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         val intent = PendingIntent.getBroadcast(
             context,
@@ -36,7 +50,7 @@ object DailyAlarms {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         if (enabled) {
-            TaskReminderScheduler.wakeAt(alarmManager, DueReminderScheduler.nextTriggerMillis(hour, minute, ZonedDateTime.now()), intent)
+            TaskReminderScheduler.wakeAt(alarmManager, at.toInstant().toEpochMilli(), intent)
         } else {
             alarmManager.cancel(intent)
         }
@@ -54,6 +68,7 @@ class DailyAlarmReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     DailyAlarms.ACTION_QUESTION -> DailyQuestionNotifier.start(appContext)
+                    DailyAlarms.ACTION_WEEK_REVIEW -> WeekReviewNotifier.show(appContext)
                     DailyQuestionNotifier.ACTION_ANSWER -> DailyQuestionNotifier.answer(appContext, intent)
                 }
             } catch (e: Exception) {

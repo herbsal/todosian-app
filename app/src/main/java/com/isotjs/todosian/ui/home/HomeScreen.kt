@@ -126,6 +126,7 @@ import com.isotjs.todosian.utils.SubtaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import com.isotjs.todosian.ui.dailyfocus.DailyFocusScreen
@@ -196,6 +197,10 @@ fun HomeScreen(
     /** A task to show first in the tab "Needs a decision". */
     decideRequest: EditTaskRequest? = null,
     onDecideRequestTaken: () -> Unit = {},
+    /** Asks for the tab "Needs a decision". */
+    showDecisions: Boolean = false,
+    onDecisionsShown: () -> Unit = {},
+    onOpenWeekReview: () -> Unit = {},
 ) {
     val viewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(fileRepository, appSettingsRepository),
@@ -295,6 +300,12 @@ fun HomeScreen(
         decisionRound = DecisionRound()
         tab = HomeTab.DECIDE
         onDecideRequestTaken()
+    }
+    LaunchedEffect(showDecisions) {
+        if (showDecisions) {
+            tab = HomeTab.DECIDE
+            onDecisionsShown()
+        }
     }
     LaunchedEffect(firstDecision) {
         val list = firstDecision?.first ?: return@LaunchedEffect
@@ -824,6 +835,12 @@ fun HomeScreen(
         // The daily focus tab reads its tasks itself.
         if (shownTab != HomeTab.FOCUS) SideEffect { taskSelection.onChanged = { viewModel.refresh(showLoading = false) } }
         if (shownTab == HomeTab.FOCUS) {
+            if (settings.enableTasksPluginSupport) {
+                TextButton(onClick = onOpenWeekReview, modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp)) {
+                    Icon(Icons.Filled.DateRange, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                    Text(text = stringResource(R.string.week_review_title))
+                }
+            }
             DailyFocusScreen(
                 fileRepository = fileRepository,
                 appSettingsRepository = appSettingsRepository,
@@ -1307,7 +1324,7 @@ private fun EmptyHomeState(
     )
 }
 
-private class HomeViewModelFactory(
+internal class HomeViewModelFactory(
     private val fileRepository: FileRepository,
     private val appSettingsRepository: AppSettingsRepository,
 ) : ViewModelProvider.Factory {
