@@ -1336,7 +1336,16 @@
     <string name="link_missing">Aufgabe nicht gefunden</string>
     <string name="link_waiting_for_this">Darauf wartet: %1$s</string>
     <string name="link_failed">Die Aufgabe wurde inzwischen geändert. Bitte wähle noch einmal.</string>
-    <string name="link_other_vault">„Erst wenn … erledigt ist“ gilt nicht über Vaults hinweg.</string>
+    <string name="link_cut_title">„Erst wenn …“ gilt dort nicht</string>
+    <string name="link_cut_message">„Erst wenn … erledigt ist“ gilt nicht über Vaults hinweg. Das betrifft:</string>
+    <string name="link_cut_line">„%1$s“ wartet auf „%2$s“</string>
+    <string name="link_cut_move">Verschieben und Verweis entfernen</string>
+    <string name="link_cut_copy">Ohne Verweis kopieren</string>
+    <string name="link_delete_list">Aufgaben in anderen Listen warten auf Aufgaben in dieser. Sie warten dann nicht mehr:</string>
+    <string name="link_change_vault_title">Vault wechseln?</string>
+    <string name="link_change_vault_message">„Erst wenn … erledigt ist“ gilt nicht über Vaults hinweg. Im neuen Vault würde die Aufgabe nicht mehr auf die gewählten Aufgaben warten.</string>
+    <string name="link_change_vault_confirm">Wechseln, nicht warten</string>
+    <string name="link_change_vault_stay">Vault behalten</string>
     <string name="link_channel_name">Jetzt möglich</string>
     <string name="link_channel_description">Wenn eine Aufgabe nicht mehr auf eine andere warten muss</string>
     <string name="settings_unblocked">„Jetzt möglich“ melden</string>

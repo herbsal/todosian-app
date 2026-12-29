@@ -461,6 +461,8 @@ object MarkdownParser {
         lineIndex: Int,
         targetLines: List<String>,
         gap: Int? = null,
+        /** Tasks the copy does not wait for, see [CutLinks]. */
+        withoutLinksTo: Set<String> = emptySet(),
     ): Pair<List<String>, List<String>>? {
         if (lineIndex !in sourceLines.indices) return null
         val line = sourceLines[lineIndex]
@@ -468,7 +470,7 @@ object MarkdownParser {
 
         // A copy is a new task: it must not share the 🆔 of the original.
         val places = NotePlaces(targetLines)
-        return sourceLines to places.inserted(gap ?: places.blocks.size, listOf(withoutTaskId(line).trimStart()))
+        return sourceLines to places.inserted(gap ?: places.blocks.size, listOf(withoutDependencies(withoutTaskId(line), withoutLinksTo).trimStart()))
     }
 
     /**
@@ -526,6 +528,15 @@ object MarkdownParser {
         }
 
         return lines.toMutableList().apply { this[lineIndex] = newLine }
+    }
+
+    /** [line] no longer waiting (`⛔`) for the tasks with these [ids]. */
+    fun withoutDependencies(line: String, ids: Set<String>): String {
+        if (ids.isEmpty() || DEPENDS_ON_MARKER !in line) return line
+        return line.replace(Regex("""\s$DEPENDS_ON_MARKER\x{FE0F}?\s*([A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*)(?=\s|$)""")) { match ->
+            val left = match.groupValues[1].split(',').map { it.trim() }.filterNot { it in ids }
+            if (left.isEmpty()) "" else " $DEPENDS_ON_MARKER ${left.joinToString(",")}"
+        }
     }
 
     /** [line] without its `🆔` field; other lines are returned unchanged. */

@@ -59,13 +59,13 @@ private const val MAX_CHOICES = 100
 
 /**
  * "Only after … is done": the tasks this one waits for, with a search to add more, and those that
- * wait for it. Shows nothing until the lists were read or when the note is in none of the vaults.
+ * wait for it. Shows nothing when the note is in none of the vaults.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WaitForEditor(
     place: TaskPlaceInVault,
-    /** The task as it is in its note; null for a new subtask. */
+    /** The task as it is in its note; null for a new one. */
     todo: Todo?,
     meta: MarkdownParser.TasksMeta,
     onMetaChange: (MarkdownParser.TasksMeta) -> Unit,
@@ -79,21 +79,24 @@ internal fun WaitForEditor(
     // The id is written first; by then other fields may have been changed.
     val currentMeta by rememberUpdatedState(meta)
     val changeMeta by rememberUpdatedState(onMetaChange)
-    val categories by produceState(emptyList<Category>(), place.noteUri, reads) {
+    val read by produceState<List<Category>?>(null, reads) {
         value = place.fileRepository.getIndexedCategories(settings.toTaskMarkers())
     }
-    val own = categories.firstOrNull { it.uri == place.noteUri } ?: return
+    // The chip is there while the lists are read, so the sheet does not grow as it slides in.
+    val categories = read.orEmpty()
+    val own = categories.firstOrNull { it.uri == place.noteUri }
+    if (read != null && own == null) return
     val links = remember(categories) { categories.dependencies(tasksPlugin = true) }
-    val byId = remember(categories, own.vault) {
-        categories.filter { it.vault == own.vault }.flatMap { it.todos }
+    val byId = remember(categories, own?.vault) {
+        categories.filter { it.vault == own?.vault }.flatMap { it.todos }
             // The next task of a repeating one may still have the id of the one that is done.
             .sortedBy { it.isDone }
             .filter { it.taskId != null }.distinctBy { it.taskId }.associateBy { it.taskId.orEmpty() }
     }
-    val inNote = todo?.let { edited -> own.todos.filter { it.text == edited.text }.minByOrNull { kotlin.math.abs(it.lineIndex - edited.lineIndex) } }
+    val inNote = todo?.let { edited -> own?.todos.orEmpty().filter { it.text == edited.text }.minByOrNull { kotlin.math.abs(it.lineIndex - edited.lineIndex) } }
     val waitsFor = meta.dependsOn.orEmpty()
-    val waiter = own.linked((inNote ?: Todo(id = "", text = "", isDone = false, lineIndex = -1)).copy(dependsOn = waitsFor))
-    val waiters = inNote?.let { links.waitersOf(TaskKey(waiter.note, it.lineIndex)) }.orEmpty()
+    val waiter = own?.linked((inNote ?: Todo(id = "", text = "", isDone = false, lineIndex = -1)).copy(dependsOn = waitsFor))
+    val waiters = if (inNote == null || waiter == null) emptyList() else links.waitersOf(TaskKey(waiter.note, inNote.lineIndex))
 
     fun choose(task: LinkedTask) {
         choosing = false
@@ -109,7 +112,7 @@ internal fun WaitForEditor(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             waitsFor.forEach { id ->
                 val blocker = byId[id]
-                val label = blocker?.let { shortLabel(it.text) } ?: stringResource(R.string.link_missing)
+                val label = blocker?.let { shortLabel(it.text) } ?: if (read == null) "…" else stringResource(R.string.link_missing)
                 SetMetaChip(
                     label = if (blocker?.isDone == false) stringResource(R.string.link_waits_for, label) else label,
                     emoji = if (blocker?.isDone == true) "✅" else "⛔",
@@ -137,7 +140,7 @@ internal fun WaitForEditor(
         }
     }
 
-    if (choosing) {
+    if (choosing && own != null && waiter != null) {
         // A task is done after its subtasks, so none of these can wait for it.
         val above = inNote?.let { own.tree.ancestorsOf(it) }.orEmpty().mapTo(HashSet()) { TaskKey(waiter.note, it.lineIndex) }
         WaitForSheet(

@@ -70,6 +70,7 @@ import com.isotjs.todosian.utils.BatchChange
 import com.isotjs.todosian.utils.BatchEdit
 import com.isotjs.todosian.utils.ClaimMode
 import com.isotjs.todosian.utils.CompletionOptions
+import com.isotjs.todosian.utils.CutLinks
 import com.isotjs.todosian.utils.OpenSubtasks
 import com.isotjs.todosian.utils.People
 import com.isotjs.todosian.utils.SkipRepetition
@@ -106,6 +107,7 @@ internal fun SelectionBar(
     val resources = LocalResources.current
     var step by remember { mutableStateOf<SelectionStep?>(null) }
     var writing by remember { mutableStateOf(false) }
+    var askLinks by remember { mutableStateOf<Pair<Category, CutLinks>?>(null) }
     val items = selection.items.toList()
     val open = items.filterNot { it.todo.isDone }
 
@@ -142,6 +144,32 @@ internal fun SelectionBar(
         }
     }
 
+    fun moveTo(list: Category, unlink: CutLinks) = write(UndoKind.MOVE) { byNote ->
+        val markers = settings.toTaskMarkers()
+        // The tasks as they read once their links are gone.
+        val cut = unlink.moved.associate { (it.waiter.note to BatchEdit.contentOf(it.waiter.todo)) to it.ids }
+        val selected = byNote.mapValues { (uri, todos) ->
+            todos.map { todo -> todo.copy(dependsOn = todo.dependsOn - cut[uri.toString() to BatchEdit.contentOf(todo)].orEmpty()) }
+        }
+        runCatching {
+            removeLinks(fileRepository, unlink.moved, markers)
+            fileRepository.moveTodos(selected, list.uri, markers).getOrThrow().also { moved ->
+                if (moved > 0) removeLinks(fileRepository, unlink.left, markers)
+            }
+        }.getOrDefault(0)
+    }
+
+    askLinks?.let { (list, links) ->
+        CutLinksDialog(
+            links = links,
+            onConfirm = {
+                askLinks = null
+                moveTo(list, links)
+            },
+            onDismiss = { askLinks = null },
+        )
+    }
+
     fun decide(kind: UndoKind, decision: TaskDecision) = apply(kind) { BatchChange.Decide(decision) }
 
     // Who I am and who is on the tasks, by the tags of each vault.
@@ -175,7 +203,11 @@ internal fun SelectionBar(
             settings = settings,
             fileRepository = fileRepository,
             onChoose = { list ->
-                write(UndoKind.MOVE) { fileRepository.moveTodos(it, list.uri, settings.toTaskMarkers()).getOrDefault(0) }
+                step = null
+                scope.launch {
+                    val links = findCutLinks(fileRepository, settings, items.groupBy({ it.listUri }, { it.todo }), list.uri)
+                    if (links.isEmpty) moveTo(list, links) else askLinks = list to links
+                }
             },
             onDismiss = dismiss,
         )

@@ -1,6 +1,7 @@
 package com.isotjs.todosian.ui.home
 
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.ui.components.CutLinkLines
 import com.isotjs.todosian.ui.components.LocalDependencies
 import com.isotjs.todosian.ui.components.LocalTaskSelection
 import com.isotjs.todosian.ui.components.SelectionBar
@@ -105,6 +106,7 @@ import com.isotjs.todosian.R
 import com.isotjs.todosian.ui.components.TaskFilterBar
 import com.isotjs.todosian.ui.components.rememberFilterBar
 import com.isotjs.todosian.ui.components.rememberSavedViews
+import com.isotjs.todosian.utils.CutLinks
 import com.isotjs.todosian.utils.FilterSelection
 import com.isotjs.todosian.utils.SavedViews
 import java.time.LocalDate
@@ -178,6 +180,7 @@ import com.isotjs.todosian.utils.TaskDecision
 import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
 import com.isotjs.todosian.data.model.dependencies
+import com.isotjs.todosian.data.model.linked
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -556,14 +559,26 @@ fun HomeScreen(
     }
 
     if (deleteTarget != null) {
+        val freed = remember(deleteTarget, uiState.categories, settings.enableTasksPluginSupport) {
+            val note = deleteTarget?.uri?.toString()
+            if (note == null || !settings.enableTasksPluginSupport) emptyList() else {
+                CutLinks.whenDeleting(note, uiState.categories.flatMap { list -> list.todos.map { list.linked(it) } })
+            }
+        }
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text(text = stringResource(R.string.home_delete_category_title)) },
             text = {
-                Text(
-                    text = stringResource(R.string.home_delete_category_body),
-                    textAlign = TextAlign.Start,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.home_delete_category_body),
+                        textAlign = TextAlign.Start,
+                    )
+                    if (freed.isNotEmpty()) {
+                        Text(text = stringResource(R.string.link_delete_list))
+                        CutLinkLines(freed)
+                    }
+                }
             },
             confirmButton = {
                 TextButton(

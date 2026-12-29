@@ -158,6 +158,8 @@ fun AddTaskSheet(
     var chosenList by remember { mutableStateOf<Category?>(null) }
     var saving by remember { mutableStateOf(false) }
     var askDiscard by remember { mutableStateOf(false) }
+    // The vault to change to, while asking what becomes of the tasks this one waits for.
+    var askVault by remember { mutableStateOf<Uri?>(null) }
     var discardRequested by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -421,6 +423,29 @@ fun AddTaskSheet(
         )
     }
 
+    fun changeVault(picked: Uri?) {
+        pickedVault = picked
+        chosenList = null
+    }
+
+    askVault?.let { picked ->
+        AlertDialog(
+            onDismissRequest = { askVault = null },
+            title = { Text(text = stringResource(R.string.link_change_vault_title)) },
+            text = { Text(text = stringResource(R.string.link_change_vault_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askVault = null
+                    meta = meta.copy(dependsOn = null)
+                    changeVault(picked)
+                }) { Text(text = stringResource(R.string.link_change_vault_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askVault = null }) { Text(text = stringResource(R.string.link_change_vault_stay)) }
+            },
+        )
+    }
+
     val pullDistance = with(LocalDensity.current) { PULL_UP_DISTANCE.toPx() }
     val expand = { expanded = true }
     ModalBottomSheet(
@@ -571,8 +596,8 @@ fun AddTaskSheet(
                 vaults = vaults,
                 vault = currentVault,
                 onVaultChange = { picked ->
-                    pickedVault = picked
-                    chosenList = null
+                    // Links do not reach into another vault.
+                    if (picked != currentVault && !meta.dependsOn.isNullOrEmpty()) askVault = picked else changeVault(picked)
                 },
                 lists = vaultLists,
                 target = target,
@@ -655,6 +680,16 @@ fun AddTaskSheet(
                         },
                         useEmojisInUi = settings.tasksPluginUseEmojisInUi,
                     )
+                    // For a list still to be created, any list of the vault stands for it.
+                    if (tagsFrom != null) {
+                        WaitForEditor(
+                            place = remember(tagsFrom) { TaskPlaceInVault(fileRepository, tagsFrom) },
+                            todo = null,
+                            meta = meta,
+                            onMetaChange = { meta = it },
+                            settings = settings,
+                        )
+                    }
                 }
             }
 
