@@ -57,24 +57,12 @@ object DueReminderNotifier {
         val appContext = context.applicationContext
 
         val settings = SharedPrefsAppSettingsRepository(appContext).settings.first()
-        if (!settings.enableTasksPluginSupport || !settings.dailyOverviewEnabled) return false
+        // The evening message has the overview in it, see [summary].
+        if (!settings.enableTasksPluginSupport || !settings.dailyOverviewEnabled || settings.eveningMessage) return false
 
         if (!canPostNotifications(appContext)) return false
 
-        val preferences = PreferencesManager(appContext)
-        val folderUri = preferences.getFolderUri()
-            ?: return false
-        val extraFolderUris = preferences.getExtraFolderUris().filter { it != folderUri }
-
-        val dueSoon = runCatching {
-            loadDueSoonTodos(
-                appContext,
-                folderUri,
-                extraFolderUris,
-                settings,
-            )
-        }
-            .getOrElse { return false }
+        val dueSoon = dueSoon(appContext, settings) ?: return false
 
         if (dueSoon.isEmpty()) {
             cancel(appContext)
@@ -98,6 +86,20 @@ object DueReminderNotifier {
         )
         saveSentToday(appContext, signature)
         return true
+    }
+
+    /** The overview in one line, for the evening message; null when nothing is due soon. */
+    fun summary(context: Context, settings: AppSettings): String? {
+        val count = dueSoon(context.applicationContext, settings)?.size?.takeIf { it > 0 } ?: return null
+        return context.resources.getQuantityString(R.plurals.notification_due_title, count, count)
+    }
+
+    /** The tasks to tell about; null when the folders cannot be read. */
+    private fun dueSoon(appContext: Context, settings: AppSettings): List<DueTodo>? {
+        val preferences = PreferencesManager(appContext)
+        val folderUri = preferences.getFolderUri() ?: return null
+        val extraFolderUris = preferences.getExtraFolderUris().filter { it != folderUri }
+        return runCatching { loadDueSoonTodos(appContext, folderUri, extraFolderUris, settings) }.getOrNull()
     }
 
     @SuppressLint("MissingPermission")

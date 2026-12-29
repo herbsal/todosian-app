@@ -22,16 +22,19 @@ import java.time.temporal.TemporalAdjusters
 /** The alarms of the messages under "Keep going" in the settings, each at its own time. */
 object DailyAlarms {
     const val ACTION_QUESTION = "com.isotjs.todosian.action.DAILY_QUESTION"
+    const val ACTION_EVENING = "com.isotjs.todosian.action.EVENING_MESSAGE"
     const val ACTION_WEEK_REVIEW = "com.isotjs.todosian.action.WEEK_REVIEW"
 
     /** Sets or cancels the alarms as [settings] ask for. */
     fun apply(context: Context, settings: AppSettings) {
         val question = settings.dailyQuestionEnabled && settings.enableTasksPluginSupport
-        set(context, ACTION_QUESTION, question, nextTrigger(settings.dailyQuestionHour, settings.dailyQuestionMinute))
-        if (!question) DailyQuestionNotifier.cancel(context)
         val review = settings.weekReviewEnabled && settings.enableTasksPluginSupport
-        set(context, ACTION_WEEK_REVIEW, review, nextTrigger(settings.weekReviewHour, settings.weekReviewMinute, settings.weekReviewDay))
-        if (!review) WeekReviewNotifier.cancel(context)
+        val evening = settings.eveningMessage && settings.enableTasksPluginSupport && (question || review || settings.dailyOverviewEnabled)
+        set(context, ACTION_EVENING, evening, nextTrigger(settings.eveningHour, settings.eveningMinute))
+        set(context, ACTION_QUESTION, question && !evening, nextTrigger(settings.dailyQuestionHour, settings.dailyQuestionMinute))
+        if (!question && !evening) DailyQuestionNotifier.cancel(context)
+        set(context, ACTION_WEEK_REVIEW, review && !evening, nextTrigger(settings.weekReviewHour, settings.weekReviewMinute, settings.weekReviewDay))
+        if (!review || evening) WeekReviewNotifier.cancel(context)
     }
 
     /** The next time it is [hour]:[minute], on a [day] when given. */
@@ -68,6 +71,7 @@ class DailyAlarmReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     DailyAlarms.ACTION_QUESTION -> DailyQuestionNotifier.start(appContext)
+                    DailyAlarms.ACTION_EVENING -> DailyQuestionNotifier.startEvening(appContext)
                     DailyAlarms.ACTION_WEEK_REVIEW -> WeekReviewNotifier.show(appContext)
                     DailyQuestionNotifier.ACTION_ANSWER -> DailyQuestionNotifier.answer(appContext, intent)
                 }

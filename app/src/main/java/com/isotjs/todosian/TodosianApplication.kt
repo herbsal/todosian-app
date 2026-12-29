@@ -73,6 +73,7 @@ class TodosianApplication : Application() {
                     listOf(
                         it.enableTasksPluginSupport, it.dailyQuestionEnabled, it.dailyQuestionHour, it.dailyQuestionMinute,
                         it.weekReviewEnabled, it.weekReviewDay, it.weekReviewHour, it.weekReviewMinute,
+                        it.eveningMessage, it.eveningHour, it.eveningMinute, it.dailyOverviewEnabled,
                     )
                 }
                 .collect { DailyAlarms.apply(applicationContext, it) }

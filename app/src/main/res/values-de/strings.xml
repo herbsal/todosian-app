@@ -1473,4 +1473,15 @@
         <item>Du kannst ihn auch jederzeit über den Tagesfokus öffnen.</item>
         <item>War die Woche leer und steht nichts an, kommt keine Meldung.</item>
     </string-array>
+    <string name="evening_message_title">Abendmeldung</string>
+    <string name="evening_message_channel_description">Frage des Tages, tägliche Übersicht und Wochenrückblick in einem</string>
+    <string name="settings_evening_message">Eine Meldung am Abend</string>
+    <string name="settings_evening_message_on">Täglich um %1$s, alles in einer</string>
+    <string name="settings_evening_message_off">Aus, jede Meldung kommt einzeln</string>
+    <string name="settings_in_evening_message">Teil der Abendmeldung</string>
+    <string-array name="info_evening_message">
+        <item>Frage des Tages, tägliche Übersicht und an seinem Tag der Wochenrückblick kommen in einer Meldung.</item>
+        <item>Was du unten oder unter „Erinnerungen“ ausschaltest, fehlt darin.</item>
+        <item>Erinnerungen an einzelne Aufgaben kommen weiter zu ihrer Zeit.</item>
+    </string-array>
 </resources>
