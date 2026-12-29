@@ -829,7 +829,7 @@ class SafFileRepository(
             val note = findTagNote(appContext, folder, getFolderUri())
             val lines = note?.let { readLinesInternal(it) }.orEmpty()
             rememberTagNote(folder, lines)
-            TagDefinitionParser.parse(lines)
+            peopleSettings.apply(folder, TagDefinitionParser.parse(lines))
         }.onFailure { Log.w(TAG, "Reading the keyword note failed", it) }
             .getOrElse { cachedTagDefinitions(noteUri) ?: TagDefinitions.EMPTY }
     }
@@ -837,11 +837,13 @@ class SafFileRepository(
     override fun cachedTagDefinitions(noteUri: Uri?): TagDefinitions? {
         val folder = tagFolderOf(noteUri) ?: return null
         val key = folder.toString()
-        tagCache[key]?.let { return it }
+        tagCache[key]?.let { return peopleSettings.apply(folder, it) }
         // After a restart: the copy of the tag note from the last read (a few hundred bytes).
         val lines = runCatching { tagCacheFile(key).takeIf { it.exists() }?.readLines() }.getOrNull() ?: return null
-        return TagDefinitionParser.parse(lines).also { tagCache[key] = it }
+        return peopleSettings.apply(folder, TagDefinitionParser.parse(lines).also { tagCache[key] = it })
     }
+
+    private val peopleSettings by lazy { PeopleSettings.get(appContext) }
 
     private val tagCache = java.util.concurrent.ConcurrentHashMap<String, TagDefinitions>()
 

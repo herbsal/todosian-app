@@ -86,7 +86,8 @@ object BatchEdit {
     /** The task without what depends on where it stands, or an id it may have got since. */
     fun contentOf(todo: Todo): Todo = todo.copy(id = "", lineIndex = 0, taskId = null, parentLine = null)
 
-    private fun withTags(text: String, change: BatchChange.Tags): String {
+    /** [text] with the tags of [change] set and taken off. */
+    internal fun withTags(text: String, change: BatchChange.Tags): String {
         // An Obsidian block id only works at the end of the text.
         val blockId = Regex("""\s\^[A-Za-z0-9-]+\s*$""").find(text)?.value.orEmpty()
         val cleared = change.remove.fold(text.removeSuffix(blockId)) { acc, term ->

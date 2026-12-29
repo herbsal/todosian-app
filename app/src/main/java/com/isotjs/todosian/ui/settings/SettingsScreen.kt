@@ -10,6 +10,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import com.isotjs.todosian.utils.PersonScope
+import com.isotjs.todosian.utils.TagTerm
 import androidx.compose.material.icons.filled.FilterList
 import com.isotjs.todosian.utils.FilterBarSettings
 import com.isotjs.todosian.utils.TagDefinitionParser
@@ -85,6 +86,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
@@ -847,6 +849,15 @@ fun SettingsScreen(
                                     subtitle = stringResource(SettingsSection.TAGS.summary),
                                     onClick = { section = SettingsSection.TAGS },
                                 )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.Filled.People,
+                                    title = stringResource(SettingsSection.PEOPLE.title),
+                                    subtitle = stringResource(SettingsSection.PEOPLE.summary),
+                                    onClick = { section = SettingsSection.PEOPLE },
+                                )
                             }
                         }
                         item {
@@ -1362,6 +1373,16 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    SettingsSection.PEOPLE -> {
+                        item {
+                            PeopleSection(
+                                fileRepository = fileRepository,
+                                preferencesManager = preferencesManager,
+                                onEditPeople = { showKeywordEditor = true },
+                                editorOpen = showKeywordEditor,
+                            )
+                        }
+                    }
                     SettingsSection.CAPTURE -> {
                         item {
                             SettingsGroup(title = stringResource(R.string.capture_target_title), info = R.array.info_capture_target) {
@@ -1543,7 +1564,7 @@ fun SettingsScreen(
                                 SettingsNavRow(
                                     icon = Icons.Filled.NotificationsActive,
                                     title = stringResource(R.string.settings_reminder_profiles),
-                                    info = R.array.info_people_profiles,
+                                    info = R.array.info_profiles,
                                     subtitle = stringResource(R.string.settings_reminder_people_profiles_subtitle),
                                     onClick = { showReminderProfilesDialog = true },
                                 )
@@ -1586,7 +1607,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsGroup(
+internal fun SettingsGroup(
     title: String?,
     modifier: Modifier = Modifier,
     @ArrayRes info: Int? = null,
@@ -1652,7 +1673,7 @@ private fun FolderWatchRow(mode: FolderWatchMode, hasAllFilesAccess: Boolean, on
 
 /** A row with a switch; with [onClick] a tap next to the switch opens more about it. */
 @Composable
-private fun SettingsSwitchRow(
+internal fun SettingsSwitchRow(
     icon: ImageVector,
     title: String,
     checked: Boolean,
@@ -1683,7 +1704,7 @@ private fun SettingsSwitchRow(
 }
 
 @Composable
-private fun SettingsNavRow(
+internal fun SettingsNavRow(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
@@ -1736,7 +1757,7 @@ private fun SettingsInfoRow(icon: ImageVector, title: String, subtitle: String) 
 }
 
 @Composable
-private fun SettingsDivider() {
+internal fun SettingsDivider() {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 }
 
@@ -2097,7 +2118,7 @@ private fun TagDisplayModeRow(title: String, mode: TagDisplayMode, onModeChange:
     }
 }
 
-private data class FolderProfiles(val uri: Uri, val name: String, val profiles: List<String>, val definitions: TagDefinitions)
+private data class FolderProfiles(val uri: Uri, val name: String, val profiles: List<String>)
 
 /**
  * Main switch for profile reminders, and the profile per folder. The choice is stored on this
@@ -2118,27 +2139,10 @@ private fun ReminderProfilesDialog(
                 uri = uri,
                 name = fileRepository.getFolderDisplayName(uri).getOrNull() ?: uri.toString(),
                 profiles = fileRepository.getReminderProfileNames(uri),
-                definitions = TagDefinitionParser.parse(fileRepository.readTagNote(uri)),
             )
         }
     }
     var selection by remember { mutableStateOf<Map<Uri, String?>>(emptyMap()) }
-    var personScopes by remember { mutableStateOf<Map<Uri, PersonScope?>>(emptyMap()) }
-    var personFolder by remember { mutableStateOf<FolderProfiles?>(null) }
-
-    personFolder?.let { folder ->
-        PersonScopeDialog(
-            definitions = folder.definitions,
-            initial = if (folder.uri in personScopes) personScopes[folder.uri] else preferencesManager.getPersonScope(folder.uri),
-            onDismiss = { personFolder = null },
-            onSave = { scope ->
-                preferencesManager.savePersonScope(folder.uri, scope)
-                personScopes = personScopes + (folder.uri to scope)
-                personFolder = null
-                TaskReminderScheduler.requestSync(context)
-            },
-        )
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2170,28 +2174,6 @@ private fun ReminderProfilesDialog(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
                     )
-                    val scope = if (folder.uri in personScopes) personScopes[folder.uri] else preferencesManager.getPersonScope(folder.uri)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button) { personFolder = folder }
-                            .padding(vertical = 8.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = stringResource(R.string.settings_person_scope))
-                            Text(
-                                text = personScopeSummary(scope, folder.definitions),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     if (folder.profiles.isEmpty()) {
                         Text(
                             text = stringResource(R.string.settings_reminder_profiles_empty),
@@ -2235,7 +2217,7 @@ private fun ReminderProfilesDialog(
 }
 
 @Composable
-private fun personScopeSummary(scope: PersonScope?, definitions: TagDefinitions): String {
+internal fun personScopeSummary(scope: PersonScope?, definitions: TagDefinitions): String {
     if (scope == null) return stringResource(R.string.settings_person_scope_all)
     val labels = definitions.groups.firstOrNull { it.name.equals(scope.group, ignoreCase = true) }?.terms
         ?.filter { it.primaryTag.lowercase() in scope.persons }?.map { it.label }.orEmpty()
@@ -2248,8 +2230,9 @@ private fun personScopeSummary(scope: PersonScope?, definitions: TagDefinitions)
  * e.g. only my own, my own and unassigned ones, or any choice.
  */
 @Composable
-private fun PersonScopeDialog(
+internal fun PersonScopeDialog(
     definitions: TagDefinitions,
+    me: TagTerm?,
     initial: PersonScope?,
     onDismiss: () -> Unit,
     onSave: (PersonScope?) -> Unit,
@@ -2276,6 +2259,12 @@ private fun PersonScopeDialog(
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 12.dp),
                     )
+                }
+                val myGroup = me?.let { mine -> groups.firstOrNull { mine in it.terms } }
+                if (me != null && myGroup != null) {
+                    TextButton(onClick = { onSave(PersonScope(myGroup.name.orEmpty(), setOf(me.primaryTag.lowercase()), true)) }) {
+                        Text(text = stringResource(R.string.settings_person_scope_mine))
+                    }
                 }
                 Text(
                     text = stringResource(R.string.settings_person_scope_group),
@@ -2365,6 +2354,7 @@ private enum class SettingsSection(@StringRes val title: Int, @StringRes val sum
     REMINDERS(R.string.settings_section_reminders, R.string.settings_section_reminders_summary),
     REMINDER_EXCEPTIONS(R.string.settings_alert_exceptions, R.string.settings_alert_exceptions_none),
     REMINDER_ADVANCED(R.string.settings_reminder_advanced, R.string.settings_reminder_advanced_summary),
+    PEOPLE(R.string.settings_section_people, R.string.settings_section_people_summary),
     TAGS(R.string.settings_section_tags, R.string.settings_section_tags_summary),
     AI(R.string.settings_section_ai, R.string.settings_section_ai_summary),
     SYNC(R.string.settings_section_sync, R.string.settings_section_sync_summary),

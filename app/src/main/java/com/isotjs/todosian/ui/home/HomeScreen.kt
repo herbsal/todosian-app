@@ -116,6 +116,7 @@ import com.isotjs.todosian.ui.components.ReminderWarningCard
 import com.isotjs.todosian.ui.components.rememberReminderIssues
 import com.isotjs.todosian.notifications.TaskReminderScheduler
 import com.isotjs.todosian.ui.components.rememberTagDefinitions
+import com.isotjs.todosian.ui.settings.WhoAreYouHint
 import com.isotjs.todosian.ui.components.TodoSortMenu
 import com.isotjs.todosian.ui.components.sortGroupNames
 import com.isotjs.todosian.data.VaultSync
@@ -832,6 +833,12 @@ fun HomeScreen(
                     .padding(bottom = 12.dp),
             )
         }
+        WhoAreYouHint(
+            fileRepository = fileRepository,
+            modifier = Modifier
+                .padding(horizontal = TodosianDimens.ScreenHorizontalPadding)
+                .padding(bottom = 12.dp),
+        )
         // The daily focus tab reads its tasks itself.
         if (shownTab != HomeTab.FOCUS) SideEffect { taskSelection.onChanged = { viewModel.refresh(showLoading = false) } }
         if (shownTab == HomeTab.FOCUS) {

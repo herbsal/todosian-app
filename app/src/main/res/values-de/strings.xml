@@ -262,7 +262,7 @@
     <string name="folder_watch_channel_description">Erscheint, solange Todosian deine Notizordner auf Änderungen überwacht.</string>
     <string name="folder_watch_notification_title">Notizen werden überwacht</string>
     <string name="folder_watch_notification_text">Erinnerungen folgen Änderungen anderer Apps sofort.</string>
-    <string name="settings_reminder_profiles">Personen und Profile</string>
+    <string name="settings_reminder_profiles">Erinnerungsprofile</string>
     <string name="settings_reminder_profiles_enabled">Erinnerungen aus Profilen</string>
     <string name="settings_reminder_profiles_enabled_subtitle">Zusätzliche Erinnerungen je Tag, unten pro Ordner gewählt.</string>
     <string name="settings_reminder_profiles_none">Keines</string>
@@ -365,7 +365,7 @@
     <string name="keyword_editor_help_4">Alles liegt als Notiz im Ordner Todosian des Vaults. Du kannst sie hier oder in Obsidian ändern: Die App ändert nur die Zeilen, die du bearbeitest.</string>
     <string name="keyword_editor_help_profile_1">Ein Profil ergänzt Erinnerungen für jede offene Aufgabe mit einem seiner Tags.</string>
     <string name="keyword_editor_help_profile_2">Die Aufgabe braucht ein Datum (fällig, sonst geplant, sonst Start). Ein ⏰ an der Aufgabe hat immer Vorrang.</string>
-    <string name="keyword_editor_help_profile_3">Jedes Gerät wählt sein Profil pro Ordner selbst unter Einstellungen → Erinnerungen → Erweitert → Personen und Profile.</string>
+    <string name="keyword_editor_help_profile_3">Jedes Gerät wählt sein Profil pro Ordner selbst unter Einstellungen → Erinnerungen → Erweitert → Erinnerungsprofile.</string>
     <string name="keyword_editor_no_folder">Wähle zuerst einen Ordner.</string>
     <string name="keyword_editor_save_failed">Die Notiz konnte nicht gespeichert werden.</string>
     <string name="keyword_editor_keywords">Tags</string>
@@ -1015,8 +1015,8 @@
     <string name="settings_alert_exceptions">Ausnahmen</string>
     <string name="settings_alert_exceptions_none">Keine, alle Listen melden sich</string>
     <string name="settings_reminder_advanced">Erweitert</string>
-    <string name="settings_reminder_advanced_summary">Erneut erinnern, Personen, Profile, gelöschte Notizen</string>
-    <string name="settings_reminder_people_profiles_subtitle">Wessen Aufgaben sich melden, zusätzliche Erinnerungen je Tag</string>
+    <string name="settings_reminder_advanced_summary">Erneut erinnern, Profile, gelöschte Notizen</string>
+    <string name="settings_reminder_people_profiles_subtitle">Zusätzliche Erinnerungen je Tag</string>
     <string name="alert_exceptions_hint">Tippe rechts, um die Stufe zu wechseln. „Nur ⏰“: keine Meldung bei neuen Aufgaben, Erinnerungen kommen weiter. Gilt nur auf diesem Gerät.</string>
     <string name="alert_exceptions_search">Liste oder Ordner suchen</string>
     <string name="alert_exceptions_search_clear">Suche leeren</string>
@@ -1239,11 +1239,6 @@
         <item>Gilt für ⏰ und für Profile, nicht für Aufgaben ohne Uhrzeit.</item>
         <item>Ein Profil kann eine eigene Stufe haben.</item>
     </string-array>
-    <string-array name="info_people_profiles">
-        <item>Personen: wessen Aufgaben dich auf diesem Handy erinnern.</item>
-        <item>Profil: zusätzliche Erinnerungen je Tag, zum Beispiel einen Tag vorher um 18:00.</item>
-        <item>Beides wählst du je Vault.</item>
-    </string-array>
     <string-array name="info_folder_watch">
         <item>Alle 15 Minuten: sparsam, neue Erinnerungen kommen etwas später an.</item>
         <item>Sofort: reagiert in Sekunden, braucht „Zugriff auf alle Dateien“ und zeigt eine stumme Dauermeldung.</item>
@@ -1347,6 +1342,92 @@
     <string name="settings_unblocked">„Jetzt möglich“ melden</string>
     <string name="settings_unblocked_always">Immer</string>
     <string name="settings_unblocked_external">Nur bei Änderungen von außen</string>
+
+    <!-- People: who uses this device, assigning and taking tasks -->
+    <string name="claim_take">Übernehme ich</string>
+    <string name="claim_choose">Übernehmen …</string>
+    <string name="claim_choose_title">Was übernimmst du?</string>
+    <string name="claim_done_title">Du übernimmst</string>
+    <string name="claim_ask_title">Schon eingetragen: %1$s</string>
+    <string name="claim_ask_several">An einigen Aufgaben steht schon jemand</string>
+    <string name="claim_replace">Ersetzen</string>
+    <string name="claim_join">Dazukommen</string>
+    <string name="claim_gone_title">Aufgabe wurde inzwischen geändert</string>
+    <string name="claim_failed_title">Konnte nicht gespeichert werden</string>
+    <string name="claim_retry">Noch einmal</string>
+    <string name="notification_taken_title">%1$s übernimmt</string>
+    <string name="notification_taken_line">%1$s übernimmt: %2$s</string>
+    <string name="notification_taken_many_title">Übernommen in %1$s</string>
+    <string name="settings_section_people">Personen</string>
+    <string name="settings_section_people_summary">Wer du bist, Zuweisen und Übernehmen</string>
+    <string name="people_me">Ich bin</string>
+    <string name="people_me_in">In „%1$s“ bin ich</string>
+    <string name="people_me_none">Nicht gewählt</string>
+    <string name="people_edit">Personen bearbeiten</string>
+    <string name="people_none_yet">Noch keine Personen</string>
+    <string name="people_capture">Beim Erfassen</string>
+    <string name="people_recognize_me">„wer ich“ erkennen</string>
+    <string name="people_recognize_me_subtitle">Wird zu deinem Personen-Tag</string>
+    <string name="people_assign_me">Neue Aufgaben mir zuweisen</string>
+    <string name="people_assign_me_nobody">Wähle zuerst, wer du hier bist</string>
+    <string name="people_others">Aufgaben von anderen</string>
+    <string name="people_claim_in_alerts">„Übernehme ich“ in Meldungen</string>
+    <string name="people_claim_in_alerts_subtitle">Bei neuen Aufgaben</string>
+    <string name="people_tell_taken">Melden, wer übernimmt</string>
+    <string name="people_tell_taken_subtitle">Sonst ändert sich nur die sichtbare Meldung</string>
+    <string name="people_auto_chip">👤 %1$s (automatisch)</string>
+    <string name="people_who_title">Wer bist du?</string>
+    <string name="people_who_text">Dann erkennt die App „wer ich“, und du kannst Aufgaben direkt übernehmen.</string>
+    <string name="people_who_later">Nicht jetzt</string>
+    <string name="people_who_choose">Auswählen</string>
+    <string name="people_who_empty">In deinen Vaults gibt es noch keine Personen.</string>
+    <string name="people_add">Person anlegen</string>
+    <string name="people_add_name">Name</string>
+    <string name="people_add_hint">Kommt in die Tags-Notiz und ist damit auch auf den anderen Geräten da.</string>
+    <string name="people_add_failed">Das hat nicht geklappt. Vielleicht gibt es die Person schon.</string>
+    <string name="people_group_name">Wer</string>
+    <string name="settings_person_scope_mine">Nur meine und ohne Person</string>
+    <plurals name="claim_take_count">
+        <item quantity="one">%1$d Aufgabe übernehmen</item>
+        <item quantity="other">%1$d Aufgaben übernehmen</item>
+    </plurals>
+    <plurals name="claim_done_count">
+        <item quantity="one">Du übernimmst %1$d Aufgabe</item>
+        <item quantity="other">Du übernimmst %1$d Aufgaben</item>
+    </plurals>
+    <string-array name="info_people_me">
+        <item>Gilt nur auf diesem Handy und in jedem Vault, der die Person kennt.</item>
+        <item>Zur Wahl stehen die Tags der Gruppe mit 👤 oder einem Namen wie „Wer“ aus der Tags-Notiz.</item>
+        <item>Heißt du in einem Vault anders, erscheint dafür eine eigene Zeile.</item>
+    </string-array>
+    <string-array name="info_people_recognize">
+        <item>„Müll rausbringen wer ich“ bekommt deinen Personen-Tag.</item>
+        <item>In der Notiz steht dein Name, nie „ich“. So stimmt es auf jedem Handy und in Obsidian.</item>
+        <item>„ich“ allein bleibt normaler Text.</item>
+    </string-array>
+    <string-array name="info_people_assign">
+        <item>Neue Aufgaben ohne genannte Person bekommen in diesem Vault deinen Personen-Tag.</item>
+        <item>Beim Erfassen siehst du das als Feld unter dem Text und kannst es dort entfernen.</item>
+        <item>Ausgeschaltet bleiben sie frei, und andere können sie übernehmen.</item>
+    </string-array>
+    <string-array name="info_people_claim">
+        <item>Ein Tipp trägt dich in der Notiz ein, ohne die App zu öffnen.</item>
+        <item>Steht schon jemand an der Aufgabe, fragt die App: ersetzen oder dazukommen.</item>
+        <item>Bei mehreren neuen Aufgaben wählst du aus, welche du übernimmst.</item>
+    </string-array>
+    <string-array name="info_people_tell_taken">
+        <item>Betrifft neue Aufgaben, die dir in den letzten 3 Tagen gemeldet wurden.</item>
+        <item>Ausgeschaltet steht nur in einer noch sichtbaren Meldung, wer übernimmt, ohne Ton.</item>
+    </string-array>
+    <string-array name="info_people_scope">
+        <item>Wessen Aufgaben dich auf diesem Handy erinnern, je Vault.</item>
+        <item>Gilt auch für ⏰ und für die Meldung neuer Aufgaben.</item>
+    </string-array>
+    <string-array name="info_profiles">
+        <item>Zusätzliche Erinnerungen je Tag, zum Beispiel einen Tag vorher um 18:00.</item>
+        <item>Das Profil wählst du je Vault, nur für dieses Handy.</item>
+    </string-array>
+
     <string name="settings_section_keep_going">Dranbleiben</string>
     <string name="settings_section_keep_going_summary">Hilft bei Aufgaben, die liegen bleiben</string>
     <string name="question_title">Frage des Tages</string>

@@ -41,9 +41,12 @@ data class TagGroup(val name: String?, val terms: List<TagTerm>, val icon: Strin
     }
 }
 
-/** The keywords a folder defines in its keyword note. */
-data class TagDefinitions(val groups: List<TagGroup>) {
+/** The keywords a folder defines in its keyword note; [me] is the person using this device, if chosen. */
+data class TagDefinitions(val groups: List<TagGroup>, val me: TagTerm? = null) {
     val isEmpty: Boolean get() = groups.all { it.terms.isEmpty() }
+
+    /** Everyone a task can be assigned to. */
+    val people: List<TagTerm> by lazy { groups.filter { it.isPerson }.flatMap { it.terms }.distinctBy { it.primaryTag.lowercase() } }
 
     fun termFor(tag: String): TagTerm? = groups.firstNotNullOfOrNull { group -> group.terms.firstOrNull { it.matches(tag) } }
 
