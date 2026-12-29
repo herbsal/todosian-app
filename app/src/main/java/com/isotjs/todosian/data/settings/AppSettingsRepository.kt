@@ -1,5 +1,7 @@
 package com.isotjs.todosian.data.settings
 
+import com.isotjs.todosian.notifications.FocusTimer
+import com.isotjs.todosian.utils.PostponeCount
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -123,6 +125,12 @@ interface AppSettingsRepository {
     fun setEveningMessage(enabled: Boolean) {}
 
     fun setEveningTime(hour: Int, minute: Int) {}
+
+    fun setPostponeQuestionEnabled(enabled: Boolean) {}
+
+    fun setPostponeThreshold(times: Int) {}
+
+    fun setFocusTimerMinutes(minutes: Int) {}
 
     fun setSubtaskTagChoices(choices: Set<String>) {}
     fun setAiPlanParts(parts: Set<AiPlanPart>) {}
@@ -381,6 +389,18 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putBoolean(KEY_EVENING_MESSAGE, enabled) }
     }
 
+    override fun setPostponeQuestionEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_POSTPONE_QUESTION, enabled) }
+    }
+
+    override fun setPostponeThreshold(times: Int) {
+        prefs.edit { putInt(KEY_POSTPONE_THRESHOLD, times) }
+    }
+
+    override fun setFocusTimerMinutes(minutes: Int) {
+        prefs.edit { putInt(KEY_FOCUS_TIMER_MINUTES, minutes) }
+    }
+
     override fun setEveningTime(hour: Int, minute: Int) {
         prefs.edit {
             putInt(KEY_EVENING_HOUR, hour)
@@ -505,6 +525,9 @@ class SharedPrefsAppSettingsRepository(
             weekReviewHour = prefs.getInt(KEY_WEEK_REVIEW_HOUR, 18),
             weekReviewMinute = prefs.getInt(KEY_WEEK_REVIEW_MINUTE, 0),
             eveningMessage = prefs.getBoolean(KEY_EVENING_MESSAGE, false),
+            postponeQuestionEnabled = prefs.getBoolean(KEY_POSTPONE_QUESTION, true),
+            postponeThreshold = prefs.getInt(KEY_POSTPONE_THRESHOLD, PostponeCount.DEFAULT_THRESHOLD),
+            focusTimerMinutes = prefs.getInt(KEY_FOCUS_TIMER_MINUTES, FocusTimer.DEFAULT_MINUTES),
             eveningHour = prefs.getInt(KEY_EVENING_HOUR, 19),
             eveningMinute = prefs.getInt(KEY_EVENING_MINUTE, 0),
             aiPlanParts = prefs.getStringSet(KEY_AI_PLAN_PARTS, null)
@@ -589,6 +612,9 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_WEEK_REVIEW_HOUR = "week_review_hour"
         private const val KEY_WEEK_REVIEW_MINUTE = "week_review_minute"
         private const val KEY_EVENING_MESSAGE = "evening_message"
+        private const val KEY_POSTPONE_QUESTION = "postpone_question_enabled"
+        private const val KEY_POSTPONE_THRESHOLD = "postpone_threshold"
+        private const val KEY_FOCUS_TIMER_MINUTES = "focus_timer_minutes"
         private const val KEY_EVENING_HOUR = "evening_hour"
         private const val KEY_EVENING_MINUTE = "evening_minute"
         private const val KEY_SOMEDAY_MONTHS = "someday_months"

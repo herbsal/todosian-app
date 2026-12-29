@@ -190,7 +190,14 @@ object TaskReminderScheduler {
                 .onFailure { Log.w(TAG, "Checking for tasks set free failed", it) }
                 .getOrDefault(emptyList()).groupBy { it.note }
         }
+        // Needs all notes too: a task missing for a moment would lose its count.
+        val putOff = if (!allRead || !settings.enableTasksPluginSupport) emptyMap() else {
+            runCatching { PostponeQuestions.look(context, linked, settings, renames) }
+                .onFailure { Log.w(TAG, "Counting tasks put off failed", it) }
+                .getOrDefault(emptyList()).groupBy { it.first.note }
+        }
         val possible = mutableListOf<Pair<LinkedTask, String>>()
+        val questions = mutableListOf<PostponeQuestions.Question>()
         val candidates = looks.flatMap { (folder, notes) ->
             val rules = vaultSettings.alertRules(folder)
             val watched = mutableListOf<SeenNote>()
@@ -217,6 +224,11 @@ object TaskReminderScheduler {
                     possible += unblocked[fileKey].orEmpty().filter { personScope?.allows(it.todo.text, definitions) ?: true }
                         .map { it to display(it.todo.text) }
                 }
+                questions += putOff[fileKey].orEmpty().filter { (task, _) -> personScope?.allows(task.todo.text, definitions) ?: true }
+                    .map { (task, count) ->
+                        val ref = TaskRef(fileKey, task.todo.text, task.todo.lineIndex, task.todo.taskId, display(task.todo.text))
+                        PostponeQuestions.Question(ref, count, quiet = rules.levelOf(file.relativePath) == AlertLevel.NONE)
+                    }
                 if (!settings.timedRemindersEnabled || rules.levelOf(file.relativePath) == AlertLevel.NONE) return@flatMap emptyList()
                 // Only tasks of the people chosen on this device remind, also those with ⏰.
                 val open = allOpen.filter { todo -> personScope?.allows(todo.text, definitions) ?: true }
@@ -295,6 +307,7 @@ object TaskReminderScheduler {
         NewTaskAlerts.showTaken(context, taken)
         NewTaskAlerts.announce(context, news)
         UnblockedTaskAlerts.announce(context, possible)
+        PostponeQuestions.ask(context, questions)
         val prefs = statePrefs(context)
         // "Already shown" also stays with a task whose text was fixed.
         val notified = TaskReminderPlanner.carryOverNotified(readNotified(prefs), candidates, renames)

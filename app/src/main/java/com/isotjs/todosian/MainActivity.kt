@@ -22,7 +22,11 @@ import com.isotjs.todosian.ui.components.vaultColorsOf
 import androidx.compose.runtime.CompositionLocalProvider
 import com.isotjs.todosian.data.settings.ThemeMode
 import com.isotjs.todosian.ui.widget.WidgetRefresher
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.isotjs.todosian.notifications.PostponeQuestions
 import com.isotjs.todosian.notifications.TaskReminderScheduler
+import com.isotjs.todosian.ui.postpone.PostponeActivity
 import com.isotjs.todosian.utils.SharedText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +57,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         handleIntent(intent)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                PostponeQuestions.requests.collect { startActivity(PostponeActivity.intent(this@MainActivity, it)) }
+            }
+        }
 
         val preferencesManager = (application as TodosianApplication).preferencesManager
         val fileRepository = (application as TodosianApplication).fileRepository

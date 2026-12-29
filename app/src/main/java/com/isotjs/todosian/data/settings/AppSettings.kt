@@ -1,5 +1,7 @@
 package com.isotjs.todosian.data.settings
 
+import com.isotjs.todosian.notifications.FocusTimer
+import com.isotjs.todosian.utils.PostponeCount
 import com.isotjs.todosian.utils.DailyQuestion
 import com.isotjs.todosian.utils.DecisionTasks
 import com.isotjs.todosian.utils.TaskMarkers
@@ -88,6 +90,10 @@ data class AppSettings(
     val weekReviewMinute: Int = 0,
     /** Question of the day, daily overview and weekly review come together, at the time below. */
     val eveningMessage: Boolean = false,
+    /** Ask what is in the way once a task was put off [postponeThreshold] times. */
+    val postponeQuestionEnabled: Boolean = true,
+    val postponeThreshold: Int = PostponeCount.DEFAULT_THRESHOLD,
+    val focusTimerMinutes: Int = FocusTimer.DEFAULT_MINUTES,
     val eveningHour: Int = 19,
     val eveningMinute: Int = 0,
     /** Which tags of a task go to its subtasks, see [com.isotjs.todosian.utils.SubtaskPlan.decodeChoices]. */
