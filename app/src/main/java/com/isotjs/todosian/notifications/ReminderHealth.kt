@@ -66,7 +66,8 @@ object ReminderHealth {
 
     private fun packageUri(context: Context): Uri = Uri.fromParts("package", context.packageName, null)
 
-    private fun notificationsAllowed(context: Context): Boolean {
+    /** Whether the app may show notifications at all. */
+    fun notificationsAllowed(context: Context): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
         return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
