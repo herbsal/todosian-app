@@ -1383,4 +1383,15 @@
         <item>You can also open it at any time from the daily focus.</item>
         <item>If the week was empty and nothing is ahead, no notification comes.</item>
     </string-array>
+    <string name="evening_message_title">Evening message</string>
+    <string name="evening_message_channel_description">Question of the day, daily overview and weekly review in one</string>
+    <string name="settings_evening_message">One message in the evening</string>
+    <string name="settings_evening_message_on">Daily at %1$s, all in one</string>
+    <string name="settings_evening_message_off">Off, each message comes on its own</string>
+    <string name="settings_in_evening_message">Part of the evening message</string>
+    <string-array name="info_evening_message">
+        <item>Question of the day, daily overview and, on its day, the weekly review come in one notification.</item>
+        <item>What you switch off below or under “Reminders” is left out of it.</item>
+        <item>Reminders for single tasks still come at their own time.</item>
+    </string-array>
 </resources>

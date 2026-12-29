@@ -15,6 +15,7 @@ import com.isotjs.todosian.R
 import com.isotjs.todosian.TodosianApplication
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.utils.WeekReview
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -38,30 +39,28 @@ object WeekReviewNotifier {
         val app = context.applicationContext as? TodosianApplication ?: return
         val settings = app.appSettingsRepository.settings.first()
         if (!settings.weekReviewEnabled || !settings.enableTasksPluginSupport || !ReminderHealth.notificationsAllowed(context)) return
-        val categories = app.fileRepository.getCategories(settings.toTaskMarkers()).getOrNull() ?: return
+        post(context, counts(context, app, settings) ?: return)
+    }
+
+    /** The three numbers; null when all are zero. */
+    suspend fun counts(context: Context, app: TodosianApplication, settings: AppSettings): String? {
+        val categories = app.fileRepository.getCategories(settings.toTaskMarkers()).getOrNull() ?: return null
         val review = reviewOf(categories, MyTasks.load(context, app.preferencesManager, categories))
-        if (review.isEmpty) return
-        post(context, context.getString(R.string.week_review_counts, review.done.size, review.leftOver.size, review.aheadCount))
+        if (review.isEmpty) return null
+        return context.getString(R.string.week_review_counts, review.done.size, review.leftOver.size, review.aheadCount)
     }
 
     fun cancel(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
 
     @SuppressLint("MissingPermission")
     private fun post(context: Context, text: String) {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            data = Uri.parse("todosian-week://open")
-            putExtra(MainActivity.EXTRA_WEEK_REVIEW, true)
-        }
         createChannelIfNeeded(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.week_review_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(
-                PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
-            )
+            .setContentIntent(openIntent(context))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
@@ -70,6 +69,16 @@ object WeekReviewNotifier {
         } catch (e: SecurityException) {
             Log.w(TAG, "Not allowed to show the weekly review", e)
         }
+    }
+
+    /** Opens the page of the review. */
+    fun openIntent(context: Context): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            data = Uri.parse("todosian-week://open")
+            putExtra(MainActivity.EXTRA_WEEK_REVIEW, true)
+        }
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun createChannelIfNeeded(context: Context) {

@@ -276,6 +276,7 @@ fun SettingsScreen(
     var showQuestionTimeDialog by remember { mutableStateOf(false) }
     var showQuestionCountDialog by remember { mutableStateOf(false) }
     var showReviewTimeDialog by remember { mutableStateOf(false) }
+    var showEveningTimeDialog by remember { mutableStateOf(false) }
     var showReviewDayDialog by remember { mutableStateOf(false) }
     var showSomedayDialog by remember { mutableStateOf(false) }
     var showUntimedTimeDialog by remember { mutableStateOf(false) }
@@ -614,6 +615,16 @@ fun SettingsScreen(
             minute = settings.dailyQuestionMinute,
             onConfirm = { hour, minute -> appSettingsRepository.setDailyQuestionTime(hour, minute) },
             onDismiss = { showQuestionTimeDialog = false },
+        )
+    }
+
+    if (showEveningTimeDialog) {
+        ReminderTimeDialog(
+            title = stringResource(R.string.evening_message_title),
+            hour = settings.eveningHour,
+            minute = settings.eveningMinute,
+            onConfirm = { hour, minute -> appSettingsRepository.setEveningTime(hour, minute) },
+            onDismiss = { showEveningTimeDialog = false },
         )
     }
 
@@ -1275,16 +1286,35 @@ fun SettingsScreen(
                         item {
                             SettingsGroup(title = null) {
                                 SettingsSwitchRow(
+                                    icon = Icons.Filled.NotificationsActive,
+                                    title = stringResource(R.string.settings_evening_message),
+                                    info = R.array.info_evening_message,
+                                    subtitle = if (settings.eveningMessage) {
+                                        stringResource(R.string.settings_evening_message_on, timeLabel(settings.eveningHour, settings.eveningMinute))
+                                    } else {
+                                        stringResource(R.string.settings_evening_message_off)
+                                    },
+                                    checked = settings.eveningMessage,
+                                    onCheckedChange = { appSettingsRepository.setEveningMessage(it) },
+                                    onClick = if (settings.eveningMessage) ({ showEveningTimeDialog = true }) else null,
+                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsSwitchRow(
                                     icon = Icons.Filled.QuestionMark,
                                     title = stringResource(R.string.question_title),
                                     info = R.array.info_daily_question,
-                                    subtitle = stringResource(
-                                        R.string.settings_question_subtitle,
-                                        timeLabel(settings.dailyQuestionHour, settings.dailyQuestionMinute),
-                                    ),
+                                    subtitle = if (settings.eveningMessage) stringResource(R.string.settings_in_evening_message) else {
+                                        stringResource(
+                                            R.string.settings_question_subtitle,
+                                            timeLabel(settings.dailyQuestionHour, settings.dailyQuestionMinute),
+                                        )
+                                    },
                                     checked = settings.dailyQuestionEnabled,
                                     onCheckedChange = { appSettingsRepository.setDailyQuestionEnabled(it) },
-                                    onClick = { showQuestionTimeDialog = true },
+                                    onClick = if (settings.eveningMessage) null else ({ showQuestionTimeDialog = true }),
                                 )
 
                                 if (settings.dailyQuestionEnabled) {
@@ -1309,14 +1339,16 @@ fun SettingsScreen(
                                     icon = Icons.Filled.DateRange,
                                     title = stringResource(R.string.week_review_title),
                                     info = R.array.info_week_review,
-                                    subtitle = stringResource(
-                                        R.string.settings_week_review_subtitle,
-                                        weekdayLabel(settings.weekReviewDay),
-                                        timeLabel(settings.weekReviewHour, settings.weekReviewMinute),
-                                    ),
+                                    subtitle = if (settings.eveningMessage) stringResource(R.string.settings_in_evening_message) else {
+                                        stringResource(
+                                            R.string.settings_week_review_subtitle,
+                                            weekdayLabel(settings.weekReviewDay),
+                                            timeLabel(settings.weekReviewHour, settings.weekReviewMinute),
+                                        )
+                                    },
                                     checked = settings.weekReviewEnabled,
                                     onCheckedChange = { appSettingsRepository.setWeekReviewEnabled(it) },
-                                    onClick = { showReviewTimeDialog = true },
+                                    onClick = if (settings.eveningMessage) null else ({ showReviewTimeDialog = true }),
                                 )
 
                                 if (settings.weekReviewEnabled) {
@@ -1472,13 +1504,18 @@ fun SettingsScreen(
                                         icon = Icons.Filled.Schedule,
                                         title = stringResource(R.string.settings_daily_overview),
                                         info = R.array.info_daily_overview,
-                                        subtitle = stringResource(R.string.settings_daily_overview_subtitle, timeLabel(settings.reminderTimeHour, settings.reminderTimeMinute)),
+                                        subtitle = if (settings.eveningMessage) stringResource(R.string.settings_in_evening_message) else {
+                                            stringResource(
+                                                R.string.settings_daily_overview_subtitle,
+                                                timeLabel(settings.reminderTimeHour, settings.reminderTimeMinute),
+                                            )
+                                        },
                                         checked = settings.dailyOverviewEnabled,
                                         onCheckedChange = {
                                             appSettingsRepository.setDailyOverviewEnabled(it)
                                             if (!it) DueReminderNotifier.cancel(context)
                                         },
-                                        onClick = { showReminderTimeDialog = true },
+                                        onClick = if (settings.eveningMessage) null else ({ showReminderTimeDialog = true }),
                                     )
                                 }
                             }

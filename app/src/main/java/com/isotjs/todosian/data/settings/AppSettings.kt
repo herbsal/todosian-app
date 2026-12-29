@@ -86,6 +86,10 @@ data class AppSettings(
     val weekReviewDay: DayOfWeek = DayOfWeek.SUNDAY,
     val weekReviewHour: Int = 18,
     val weekReviewMinute: Int = 0,
+    /** Question of the day, daily overview and weekly review come together, at the time below. */
+    val eveningMessage: Boolean = false,
+    val eveningHour: Int = 19,
+    val eveningMinute: Int = 0,
     /** Which tags of a task go to its subtasks, see [com.isotjs.todosian.utils.SubtaskPlan.decodeChoices]. */
     val subtaskTagChoices: Set<String> = emptySet(),
     /** What the AI is asked for when a task is split. */

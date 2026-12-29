@@ -40,12 +40,14 @@ import java.time.temporal.ChronoUnit
 /**
  * The question of the day: asks about tasks from the "Needs a decision" tab, one at a time. The
  * answer is written into the note right from the notification, then the next question follows.
+ * As the evening message it also has the daily overview and, once a week, the weekly review.
  */
 object DailyQuestionNotifier {
     const val ACTION_ANSWER = "com.isotjs.todosian.action.DAILY_QUESTION_ANSWER"
 
     private const val TAG = "DailyQuestionNotifier"
     private const val CHANNEL_ID = "daily_question"
+    private const val EVENING_CHANNEL_ID = "evening_message"
     private const val NOTIFICATION_ID = 5002
     private const val EXTRA_KEY = "key"
     private const val EXTRA_ANSWER = "answer"
@@ -55,6 +57,9 @@ object DailyQuestionNotifier {
     private const val KEY_CURRENT = "current"
     private const val KEY_NUMBER = "number"
     private const val KEY_TOTAL = "total"
+    /** The other lines of the evening message, and whether the weekly review is one of them. */
+    private const val KEY_SUMMARY = "summary"
+    private const val KEY_HAS_REVIEW = "has_review"
 
     // One answer after the other: a second tap on the same question finds it answered.
     private val mutex = Mutex()
@@ -70,7 +75,25 @@ object DailyQuestionNotifier {
         if (!settings.dailyQuestionEnabled || !settings.enableTasksPluginSupport || !ReminderHealth.notificationsAllowed(context)) return@withLock
         val look = look(context, app, settings) ?: return@withLock
         val open = openQuestions(context, look)
-        ask(context, look, open.firstOrNull(), number = 1, total = minOf(settings.dailyQuestionCount, open.size))
+        ask(context, settings, look, open.firstOrNull(), number = 1, total = minOf(settings.dailyQuestionCount, open.size))
+    }
+
+    /** Shows the evening message: the first question of today with the other news below it. */
+    suspend fun startEvening(context: Context) = mutex.withLock {
+        cancel(context)
+        val app = context.applicationContext as? TodosianApplication ?: return@withLock
+        val settings = app.appSettingsRepository.settings.first()
+        if (!settings.eveningMessage || !settings.enableTasksPluginSupport || !ReminderHealth.notificationsAllowed(context)) return@withLock
+        val overview = if (settings.dailyOverviewEnabled) DueReminderNotifier.summary(context, settings) else null
+        val reviewToday = settings.weekReviewEnabled && LocalDate.now().dayOfWeek == settings.weekReviewDay
+        val review = if (reviewToday) WeekReviewNotifier.counts(context, app, settings) else null
+        prefs(context).edit {
+            putString(KEY_SUMMARY, listOfNotNull(overview, review?.let { "${context.getString(R.string.week_review_title)}: $it" }).joinToString("\n"))
+            putBoolean(KEY_HAS_REVIEW, review != null)
+        }
+        val look = if (settings.dailyQuestionEnabled) look(context, app, settings) else null
+        val open = look?.let { openQuestions(context, it) }.orEmpty()
+        ask(context, settings, look, open.firstOrNull(), number = 1, total = minOf(settings.dailyQuestionCount, open.size))
     }
 
     /** Writes the answer of a button and asks the next question. */
@@ -101,12 +124,16 @@ object DailyQuestionNotifier {
         val number = prefs.getInt(KEY_NUMBER, 1)
         val total = prefs.getInt(KEY_TOTAL, 1)
         val after = if (number < total) look(context, app, settings) else null
-        ask(context, after, after?.let { openQuestions(context, it).firstOrNull() }, number + 1, total)
+        ask(context, settings, after, after?.let { openQuestions(context, it).firstOrNull() }, number + 1, total)
         TaskReminderScheduler.sync(context)
     }
 
     fun cancel(context: Context) {
-        prefs(context).edit { remove(KEY_CURRENT) }
+        prefs(context).edit {
+            remove(KEY_CURRENT)
+            remove(KEY_SUMMARY)
+            remove(KEY_HAS_REVIEW)
+        }
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 
@@ -124,9 +151,9 @@ object DailyQuestionNotifier {
 
     private fun keyOf(item: DecisionItem): String = DailyQuestion.keyOf(item.category.uri.toString(), item.todo.text)
 
-    private fun ask(context: Context, look: Look?, item: DecisionItem?, number: Int, total: Int) {
+    private fun ask(context: Context, settings: AppSettings, look: Look?, item: DecisionItem?, number: Int, total: Int) {
         if (look == null || item == null || number > total) {
-            cancel(context)
+            showSummary(context, settings)
             return
         }
         val today = LocalDate.now()
@@ -141,13 +168,13 @@ object DailyQuestionNotifier {
 
         val title = TagDisplay.plainText(item.todo.text, look.mine.definitionsOf(item.category), TagDisplaySettings.decode(look.settings.tagDisplay))
         val body = "${age(context, item, today)} · ${item.category.pathInVault.substringAfterLast('/')}"
-        createChannelIfNeeded(context)
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val summary = prefs(context).getString(KEY_SUMMARY, null).orEmpty()
+        val builder = NotificationCompat.Builder(context, channel(context, settings))
             .setSmallIcon(R.drawable.ic_notification)
             .setSubText(context.getString(R.string.question_progress, number, total))
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(body))
+            .setStyle(NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(if (summary.isEmpty()) body else "$body\n\n$summary"))
             .setContentIntent(openIntent(context, look.settings, item))
             // Only the first question makes a sound.
             .setOnlyAlertOnce(true)
@@ -156,6 +183,34 @@ object DailyQuestionNotifier {
         DailyQuestion.answersFor(item.todo, today, LocalTime.now()).forEach { answer ->
             builder.addAction(0, context.getString(labelOf(answer)), answerIntent(context, key, answer))
         }
+        post(context, builder)
+    }
+
+    /** What is left of the evening message without a question; otherwise the notification goes. */
+    private fun showSummary(context: Context, settings: AppSettings) {
+        val summary = prefs(context).getString(KEY_SUMMARY, null).orEmpty()
+        if (summary.isEmpty()) {
+            cancel(context)
+            return
+        }
+        prefs(context).edit { remove(KEY_CURRENT) }
+        val open = if (prefs(context).getBoolean(KEY_HAS_REVIEW, false)) WeekReviewNotifier.openIntent(context) else {
+            PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+        val builder = NotificationCompat.Builder(context, channel(context, settings))
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.evening_message_title))
+            .setContentText(summary.lineSequence().last())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
+            .setContentIntent(open)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
         post(context, builder)
     }
 
@@ -223,12 +278,20 @@ object DailyQuestionNotifier {
         }
     }
 
-    private fun createChannelIfNeeded(context: Context) {
+    /** The category in the Android settings, created when it is first needed. */
+    private fun channel(context: Context, settings: AppSettings): String {
+        val (id, name, description) = if (settings.eveningMessage) {
+            Triple(EVENING_CHANNEL_ID, R.string.evening_message_title, R.string.evening_message_channel_description)
+        } else {
+            Triple(CHANNEL_ID, R.string.question_title, R.string.question_channel_description)
+        }
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.question_title), NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = context.getString(R.string.question_channel_description) },
-        )
+        if (manager.getNotificationChannel(id) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(id, context.getString(name), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { this.description = context.getString(description) },
+            )
+        }
+        return id
     }
 }

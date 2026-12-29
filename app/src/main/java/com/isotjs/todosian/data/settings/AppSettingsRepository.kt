@@ -120,6 +120,10 @@ interface AppSettingsRepository {
 
     fun setWeekReviewTime(hour: Int, minute: Int) {}
 
+    fun setEveningMessage(enabled: Boolean) {}
+
+    fun setEveningTime(hour: Int, minute: Int) {}
+
     fun setSubtaskTagChoices(choices: Set<String>) {}
     fun setAiPlanParts(parts: Set<AiPlanPart>) {}
 
@@ -373,6 +377,17 @@ class SharedPrefsAppSettingsRepository(
         }
     }
 
+    override fun setEveningMessage(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_EVENING_MESSAGE, enabled) }
+    }
+
+    override fun setEveningTime(hour: Int, minute: Int) {
+        prefs.edit {
+            putInt(KEY_EVENING_HOUR, hour)
+            putInt(KEY_EVENING_MINUTE, minute)
+        }
+    }
+
     override fun setSomedayMonths(months: Int) {
         prefs.edit { putInt(KEY_SOMEDAY_MONTHS, months) }
     }
@@ -489,6 +504,9 @@ class SharedPrefsAppSettingsRepository(
             weekReviewDay = DayOfWeek.of(prefs.getInt(KEY_WEEK_REVIEW_DAY, DayOfWeek.SUNDAY.value).coerceIn(1, 7)),
             weekReviewHour = prefs.getInt(KEY_WEEK_REVIEW_HOUR, 18),
             weekReviewMinute = prefs.getInt(KEY_WEEK_REVIEW_MINUTE, 0),
+            eveningMessage = prefs.getBoolean(KEY_EVENING_MESSAGE, false),
+            eveningHour = prefs.getInt(KEY_EVENING_HOUR, 19),
+            eveningMinute = prefs.getInt(KEY_EVENING_MINUTE, 0),
             aiPlanParts = prefs.getStringSet(KEY_AI_PLAN_PARTS, null)
                 ?.let { names -> AiPlanPart.entries.filterTo(LinkedHashSet()) { it.name in names } } ?: AiPlanPart.entries.toSet(),
             subtaskTagChoices = prefs.getStringSet(KEY_SUBTASK_TAG_CHOICES, emptySet()).orEmpty().toSet(),
@@ -570,6 +588,9 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_WEEK_REVIEW_DAY = "week_review_day"
         private const val KEY_WEEK_REVIEW_HOUR = "week_review_hour"
         private const val KEY_WEEK_REVIEW_MINUTE = "week_review_minute"
+        private const val KEY_EVENING_MESSAGE = "evening_message"
+        private const val KEY_EVENING_HOUR = "evening_hour"
+        private const val KEY_EVENING_MINUTE = "evening_minute"
         private const val KEY_SOMEDAY_MONTHS = "someday_months"
         private const val KEY_AI_PLAN_PARTS = "ai_plan_parts"
         private const val KEY_SUBTASK_TAG_CHOICES = "subtask_tag_choices"
