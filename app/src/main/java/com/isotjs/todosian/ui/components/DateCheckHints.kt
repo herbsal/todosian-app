@@ -114,7 +114,7 @@ fun DateCheckHints(
 }
 
 @Composable
-private fun HintCard(text: String, action: @Composable () -> Unit) {
+internal fun HintCard(text: String, action: @Composable () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -129,7 +129,7 @@ private fun HintCard(text: String, action: @Composable () -> Unit) {
 }
 
 @Composable
-private fun FixChip(label: String, onClick: () -> Unit) {
+internal fun FixChip(label: String, onClick: () -> Unit) {
     AssistChip(onClick = onClick, label = { Text(text = label) })
 }
 

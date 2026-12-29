@@ -851,6 +851,13 @@ private fun StepPage(
                     settings = settings,
                 )
             }
+            RoutineHistoryCard(
+                todo = step.existing,
+                tree = state.tree,
+                meta = step.meta,
+                onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },
+                settings = settings,
+            )
             DateCheckHints(
                 meta = step.meta,
                 onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },

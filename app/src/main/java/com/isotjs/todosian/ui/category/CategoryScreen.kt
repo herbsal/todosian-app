@@ -16,6 +16,8 @@ import com.isotjs.todosian.ui.components.TaskPlaceInVault
 import com.isotjs.todosian.ui.components.TaskSelection
 import com.isotjs.todosian.ui.components.WaitForEditor
 import com.isotjs.todosian.ui.components.linkNote
+import com.isotjs.todosian.ui.components.RoutineHistoryCard
+import com.isotjs.todosian.ui.components.lastDoneOf
 import com.isotjs.todosian.ui.components.rememberDependencies
 import com.isotjs.todosian.ui.components.subtaskBadge
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
@@ -540,6 +542,7 @@ fun CategoryScreen(
                             settings = settings,
                         )
                     }
+                    RoutineHistoryCard(todo = mode.todo, tree = sheetTree, meta = sheetMeta, onMetaChange = { sheetMeta = it }, settings = settings)
                     DateCheckHints(
                         meta = sheetMeta,
                         onMetaChange = { sheetMeta = it },
@@ -903,6 +906,7 @@ fun CategoryScreen(
                             place = row.place,
                             badge = subtaskBadge(todo, tree),
                             note = linkNote(blockers, links.waitersOf(task.key).size),
+                            lastDone = lastDoneOf(todo, tree, settings),
                             hint = if (settings.enableTasksPluginSupport) DateChecks.rowHint(todo, tree, LocalDate.now()) else null,
                             dimmed = row.isContext || blockers.isNotEmpty(),
                             selected = if (taskSelection.active) itemOf(todo) in taskSelection else null,

@@ -1,6 +1,7 @@
 package com.isotjs.todosian.utils
 
 import com.isotjs.todosian.data.model.Todo
+import java.time.LocalDate
 
 /** How far the subtasks of a task are; [open] also counts repeating ones, [done] and [total] do not. */
 data class SubtaskProgress(val done: Int, val total: Int, val open: Int) {
@@ -13,6 +14,9 @@ class TaskTree(todos: List<Todo>) {
     val todos: List<Todo> = todos.sortedBy { it.lineIndex }
     private val byLine = this.todos.associateBy { it.lineIndex }
     private val children = this.todos.filter { it.parentLine != null }.groupBy { it.parentLine }
+
+    /** See [RoutineHistory.daysByText]. */
+    internal val doneDays: Map<String, List<LocalDate>> by lazy { RoutineHistory.daysByText(this.todos) }
 
     /** Task blocks: every task that is not a subtask. */
     val roots: List<Todo> get() = todos.filter { parentOf(it) == null }

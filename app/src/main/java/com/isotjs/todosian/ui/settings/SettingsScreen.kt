@@ -96,6 +96,8 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterListOff
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Today
 import com.isotjs.todosian.notifications.FocusTimer
@@ -1434,6 +1436,29 @@ fun SettingsScreen(
                                         onClick = { showFocusTimerDialog = true },
                                     )
                                 }
+                            }
+                        }
+                        item {
+                            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.History,
+                                    title = stringResource(R.string.settings_last_done),
+                                    info = R.array.info_last_done,
+                                    subtitle = stringResource(R.string.settings_last_done_subtitle),
+                                    checked = settings.lastDoneShown,
+                                    onCheckedChange = { appSettingsRepository.setLastDoneShown(it) },
+                                )
+
+                                SettingsDivider()
+
+                                SettingsSwitchRow(
+                                    icon = Icons.Filled.Repeat,
+                                    title = stringResource(R.string.settings_suggest_interval),
+                                    info = R.array.info_suggest_interval,
+                                    subtitle = stringResource(R.string.settings_suggest_interval_subtitle),
+                                    checked = settings.suggestInterval,
+                                    onCheckedChange = { appSettingsRepository.setSuggestInterval(it) },
+                                )
                             }
                         }
                     }

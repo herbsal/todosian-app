@@ -1550,4 +1550,37 @@
         <item>Nur anfangen zählt. Danach entscheidest du, ob du weitermachst.</item>
         <item>Der Timer läuft als Benachrichtigung weiter, auch wenn du die App schließt.</item>
     </string-array>
+    <string name="last_done_today">zuletzt heute</string>
+    <string name="last_done_yesterday">zuletzt gestern</string>
+    <plurals name="last_done_days">
+        <item quantity="one">zuletzt vor %1$d Tag</item>
+        <item quantity="other">zuletzt vor %1$d Tagen</item>
+    </plurals>
+    <plurals name="last_done_weeks">
+        <item quantity="one">zuletzt vor %1$d Woche</item>
+        <item quantity="other">zuletzt vor %1$d Wochen</item>
+    </plurals>
+    <plurals name="last_done_months">
+        <item quantity="one">zuletzt vor %1$d Monat</item>
+        <item quantity="other">zuletzt vor %1$d Monaten</item>
+    </plurals>
+    <plurals name="last_done_years">
+        <item quantity="one">zuletzt vor %1$d Jahr</item>
+        <item quantity="other">zuletzt vor %1$d Jahren</item>
+    </plurals>
+    <string name="interval_suggestion">Dein echter Rhythmus ist etwa: %1$s</string>
+    <string name="interval_suggestion_apply">Wiederholung anpassen</string>
+    <string name="settings_last_done">Wann zuletzt?</string>
+    <string name="settings_last_done_subtitle">Zeigt bei Routinen das letzte Mal</string>
+    <string-array name="info_last_done">
+        <item>Bei Aufgaben mit Wiederholung steht, wann du sie zuletzt erledigt hast. Beim Bearbeiten siehst du die letzten fünf Male.</item>
+        <item>Grundlage sind die erledigten Zeilen mit ✅ in derselben Liste. Löschst du sie, kennt die App diese Male nicht mehr.</item>
+    </string-array>
+    <string name="settings_suggest_interval">Abstand vorschlagen</string>
+    <string name="settings_suggest_interval_subtitle">Wenn dein Rhythmus von der Wiederholung abweicht</string>
+    <string-array name="info_suggest_interval">
+        <item>Schlägt beim Bearbeiten eine andere Wiederholung vor, wenn dein echter Rhythmus um mehr als ein Viertel abweicht.</item>
+        <item>Dafür muss die Aufgabe mindestens viermal erledigt sein.</item>
+        <item>Geändert wird nur, wenn du auf den Vorschlag tippst und speicherst.</item>
+    </string-array>
 </resources>

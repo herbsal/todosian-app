@@ -147,6 +147,8 @@ fun TodoRow(
     /** Only there to show what a subtask belongs to. */
     dimmed: Boolean = false,
     note: RowNote? = null,
+    /** When a repeating task was last done. */
+    lastDone: LocalDate? = null,
     /** While tasks are being selected: whether this one is. A tap calls [onSelect] and nothing else works. */
     selected: Boolean? = null,
     onSelect: () -> Unit = {},
@@ -273,6 +275,7 @@ fun TodoRow(
                             badges = otherBadges,
                         ) + listOfNotNull(
                             hint?.let { TodoMetaItem(text = dateHintLabel(it), tone = MetaTone.URGENT) },
+                            lastDone?.let { TodoMetaItem(text = lastDoneLabel(it, LocalDate.now())) },
                             note?.let { TodoMetaItem(text = it.text, tone = if (it.urgent) MetaTone.URGENT else MetaTone.NORMAL) },
                             if (todo.isCancelled) TodoMetaItem(text = stringResource(R.string.task_cancelled)) else null,
                         )

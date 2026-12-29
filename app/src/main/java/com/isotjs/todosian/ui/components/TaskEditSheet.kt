@@ -241,6 +241,7 @@ internal fun TaskEditFields(
         if (place != null && todo?.isDone != true) {
             WaitForEditor(place = place, todo = todo, meta = meta, onMetaChange = onMetaChange, settings = settings)
         }
+        RoutineHistoryCard(todo = todo, tree = tree, meta = meta, onMetaChange = onMetaChange, settings = settings)
         DateCheckHints(
             meta = meta,
             onMetaChange = onMetaChange,

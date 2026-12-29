@@ -1550,4 +1550,37 @@
         <item>Only starting counts. Afterwards you decide whether to go on.</item>
         <item>The timer keeps running as a notification, even when you close the app.</item>
     </string-array>
+    <string name="last_done_today">last done today</string>
+    <string name="last_done_yesterday">last done yesterday</string>
+    <plurals name="last_done_days">
+        <item quantity="one">last done %1$d day ago</item>
+        <item quantity="other">last done %1$d days ago</item>
+    </plurals>
+    <plurals name="last_done_weeks">
+        <item quantity="one">last done %1$d week ago</item>
+        <item quantity="other">last done %1$d weeks ago</item>
+    </plurals>
+    <plurals name="last_done_months">
+        <item quantity="one">last done %1$d month ago</item>
+        <item quantity="other">last done %1$d months ago</item>
+    </plurals>
+    <plurals name="last_done_years">
+        <item quantity="one">last done %1$d year ago</item>
+        <item quantity="other">last done %1$d years ago</item>
+    </plurals>
+    <string name="interval_suggestion">Your real rhythm is about: %1$s</string>
+    <string name="interval_suggestion_apply">Change the repetition</string>
+    <string name="settings_last_done">When was it last?</string>
+    <string name="settings_last_done_subtitle">Shows the last time for routines</string>
+    <string-array name="info_last_done">
+        <item>Repeating tasks show when you last did them. When editing one, you see the last five times.</item>
+        <item>This comes from the finished lines with ✅ in the same list. Once you delete them, the app no longer knows about those times.</item>
+    </string-array>
+    <string name="settings_suggest_interval">Suggest an interval</string>
+    <string name="settings_suggest_interval_subtitle">When your rhythm differs from the repetition</string>
+    <string-array name="info_suggest_interval">
+        <item>Suggests another repetition while editing when your real rhythm differs by more than a quarter.</item>
+        <item>The task has to be done at least four times for that.</item>
+        <item>Nothing changes unless you tap the suggestion and save.</item>
+    </string-array>
 </resources>
