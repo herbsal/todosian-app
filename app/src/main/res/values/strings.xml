@@ -1341,11 +1341,16 @@
     <string name="link_missing">Task not found</string>
     <string name="link_waiting_for_this">Waiting for this: %1$s</string>
     <string name="link_failed">The task was changed in the meantime. Please choose again.</string>
+    <string name="link_cut_title">“Only after …” ends there</string>
+    <string name="link_cut_message">“Only after … is done” does not reach into another vault. This concerns:</string>
+    <string name="link_cut_line">“%1$s” waits for “%2$s”</string>
+    <string name="link_cut_keep_note">Keeping the link is useful when the other tasks follow later.</string>
+    <string name="link_cut_remove">Remove link</string>
+    <string name="link_cut_keep">Keep link</string>
     <string name="link_change_vault_title">Change vault?</string>
     <string name="link_change_vault_message">“Only after … is done” does not reach into another vault. In the new vault the task would no longer wait for the chosen tasks.</string>
     <string name="link_change_vault_confirm">Change and don’t wait</string>
     <string name="link_change_vault_stay">Keep vault</string>
-    <string name="link_other_vault">“Only after … is done” does not reach into another vault.</string>
     <string name="link_channel_name">Now possible</string>
     <string name="link_channel_description">When a task no longer has to wait for another one</string>
     <string name="settings_unblocked">Report “Now possible”</string>

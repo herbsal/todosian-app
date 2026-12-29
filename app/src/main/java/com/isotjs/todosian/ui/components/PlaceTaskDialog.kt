@@ -60,6 +60,7 @@ import com.isotjs.todosian.data.NoteChangedException
 import com.isotjs.todosian.data.TodoLineChangedException
 import com.isotjs.todosian.data.undo.UndoKind
 import com.isotjs.todosian.data.undo.recordUndo
+import com.isotjs.todosian.utils.CutLinks
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.NoteBlockKind
 import com.isotjs.todosian.utils.NotePlaces
@@ -96,6 +97,7 @@ internal fun PlaceTaskDialog(task: PlacedTask, onDismiss: () -> Unit, onPlaced: 
     var message by remember { mutableStateOf<Int?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
+    var askLinks by remember { mutableStateOf<CutLinks?>(null) }
 
     LaunchedEffect(task, attempt) {
         content = null
@@ -104,14 +106,25 @@ internal fun PlaceTaskDialog(task: PlacedTask, onDismiss: () -> Unit, onPlaced: 
             .onFailure { message = if (it is TodoLineChangedException) R.string.place_task_gone else R.string.preview_unreadable }
     }
 
-    fun save(shown: PlaceTaskContent) {
+    /** [answered]: the links to remove, once asked. */
+    fun save(shown: PlaceTaskContent, answered: CutLinks? = null) {
         if (task.staysInNote && shown.state.gap == shown.state.places.current) {
             onDismiss()
             return
         }
         saving = true
         scope.launch {
-            val result = withContext(NonCancellable) { write(repository, task, shown) }
+            val settings = app.appSettingsRepository.current
+            if (answered == null && !task.staysInNote) {
+                val todo = MarkdownParser.parse(listOf(task.line), settings.toTaskMarkers()).firstOrNull()?.copy(lineIndex = task.lineIndex)
+                val links = findCutLinks(repository, settings, mapOf(task.source to listOfNotNull(todo)), task.target, task.copy)
+                if (!links.isEmpty) {
+                    saving = false
+                    askLinks = links
+                    return@launch
+                }
+            }
+            val result = withContext(NonCancellable) { write(repository, task, shown, answered ?: CutLinks.NONE, settings.toTaskMarkers()) }
             saving = false
             when (result.exceptionOrNull()) {
                 null -> onPlaced()
@@ -122,6 +135,17 @@ internal fun PlaceTaskDialog(task: PlacedTask, onDismiss: () -> Unit, onPlaced: 
                 else -> message = R.string.error_write_failed
             }
         }
+    }
+
+    askLinks?.let { links ->
+        CutLinksDialog(
+            links = links,
+            onAnswer = { remove ->
+                askLinks = null
+                content?.let { save(it, if (remove) links else CutLinks.NONE) }
+            },
+            onDismiss = { askLinks = null },
+        )
     }
 
     Dialog(
@@ -370,16 +394,32 @@ private suspend fun load(repository: FileRepository, task: PlacedTask, markers: 
     )
 }
 
-private suspend fun write(repository: FileRepository, task: PlacedTask, content: PlaceTaskContent): Result<Unit> {
+private suspend fun write(
+    repository: FileRepository,
+    task: PlacedTask,
+    content: PlaceTaskContent,
+    unlink: CutLinks,
+    markers: TaskMarkers,
+): Result<Unit> {
     val state = content.state
     val place = TaskPlace(state.lines, state.gap)
     return when {
         task.staysInNote -> recordUndo(UndoKind.MOVE, content.label) {
             repository.updateLines(task.source) { lines -> if (lines == state.lines) state.places.moved(state.gap) else null }
         }.mapCatching { if (it == null) throw NoteChangedException() }
-        task.copy -> repository.copyTodoLine(task.source, task.target, task.lineIndex, task.line, place)
+        task.copy -> repository.copyTodoLine(task.source, task.target, task.lineIndex, task.line, place, unlink.moved.flatMapTo(HashSet()) { it.ids })
         else -> recordUndo(UndoKind.MOVE, content.label) {
-            repository.moveTodoLine(task.source, task.target, task.lineIndex, task.line, place)
+            if (unlink.isEmpty) repository.moveTodoLine(task.source, task.target, task.lineIndex, task.line, place) else {
+                runCatching {
+                    val index = MarkdownParser.locateTodoLine(repository.readLines(task.source).getOrThrow(), task.lineIndex, task.line)
+                        ?: throw TodoLineChangedException()
+                    removeLinks(repository, unlink.moved, markers)
+                    // No line was added or removed, but the task's own may read differently now.
+                    val line = repository.readLines(task.source).getOrThrow().getOrNull(index) ?: throw TodoLineChangedException()
+                    repository.moveTodoLine(task.source, task.target, index, line, place).getOrThrow()
+                    removeLinks(repository, unlink.left, markers)
+                }
+            }
         }
     }
 }

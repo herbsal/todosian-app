@@ -211,6 +211,8 @@ interface FileRepository {
         lineIndex: Int,
         expectedLine: String,
         place: TaskPlace? = null,
+        /** Tasks the copy does not wait for. */
+        withoutLinksTo: Set<String> = emptySet(),
     ): Result<Unit>
 
     fun hasPersistedReadWritePermission(uri: Uri): Boolean
@@ -776,6 +778,7 @@ class SafFileRepository(
         lineIndex: Int,
         expectedLine: String,
         place: TaskPlace?,
+        withoutLinksTo: Set<String>,
     ): Result<Unit> {
         if (!isCategoryUri(sourceUri) || !isCategoryUri(targetUri)) return foreignUriError()
         return withContext(Dispatchers.IO) {
@@ -791,6 +794,7 @@ class SafFileRepository(
                         lineIndex = currentIndex,
                         targetLines = targetLines,
                         gap = place?.gap,
+                        withoutLinksTo = withoutLinksTo,
                     ) ?: throw TodoLineChangedException()
 
                     writeLinesInternal(targetUri, updated.second)
