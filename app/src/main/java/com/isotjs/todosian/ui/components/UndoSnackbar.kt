@@ -23,8 +23,13 @@ import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.undo.UndoEntry
 import com.isotjs.todosian.data.undo.UndoHistory
 import com.isotjs.todosian.data.undo.UndoKind
+import com.isotjs.todosian.data.undo.UndoOutcome
 import com.isotjs.todosian.data.undo.UndoResult
+import com.isotjs.todosian.data.undo.undoWhatFits
 import kotlinx.coroutines.flow.collectLatest
+import com.isotjs.todosian.utils.UnblockedTasks
+import com.isotjs.todosian.data.model.dependencies
+import com.isotjs.todosian.data.model.linked
 
 /**
  * After each action on a task (check, edit, delete, move) a message with "Undo" for about ten
@@ -53,26 +58,72 @@ private suspend fun offerTaskUndo(
     resources: Resources,
     onApplied: () -> Unit,
 ) {
-    if (entry.kind == UndoKind.CHECK && offerParent(entry, snackbarHostState, fileRepository, settings, resources, onApplied)) return
+    if (entry.kind == UndoKind.CHECK && !entry.isBatch && offerParent(entry, snackbarHostState, fileRepository, settings, resources, onApplied)) return
     val label = shortLabel(entry.label)
     val undo = snackbarHostState.showSnackbar(
-        message = resources.getString(undoMessage(entry.kind), label),
+        message = listOfNotNull(
+            resources.getString(undoMessage(entry.kind), label),
+            if (entry.kind == UndoKind.MOVE) {
+                resources.getString(R.string.link_other_vault).takeIf { cutsLinks(entry, fileRepository, settings) }
+            } else {
+                nowPossible(entry, fileRepository, settings)?.let { resources.getString(R.string.link_now_possible, it) }
+            },
+        ).joinToString("\n"),
         actionLabel = resources.getString(R.string.undo_action),
         duration = SnackbarDuration.Long,
     )
     if (undo != SnackbarResult.ActionPerformed) return
-    if (!report(fileRepository.applyUndo(entry, forward = false), snackbarHostState, resources)) return
-    UndoHistory.undone(entry)
+    val undone = undoWhatFits(entry) { fileRepository.applyUndo(it, forward = false) }
+    val taken = undone.applied
+    if (!report(undone.result, snackbarHostState, resources) || taken == null) return
+    UndoHistory.undone(taken)
     onApplied()
     val redo = snackbarHostState.showSnackbar(
-        message = resources.getString(R.string.undo_done, label),
+        message = undone.leftNames(fileRepository)?.let { resources.getString(R.string.undo_partly, it) }
+            ?: resources.getString(R.string.undo_done, label),
         actionLabel = resources.getString(R.string.redo_action),
         duration = SnackbarDuration.Long,
     )
     if (redo != SnackbarResult.ActionPerformed) return
-    if (!report(fileRepository.applyUndo(entry, forward = true), snackbarHostState, resources)) return
-    UndoHistory.redone(entry)
+    val redone = undoWhatFits(taken) { fileRepository.applyUndo(it, forward = true) }
+    if (!report(redone.result, snackbarHostState, resources)) return
+    redone.applied?.let(UndoHistory::redone)
     onApplied()
+}
+
+/** Whether [entry] took a task that waits for others, or that others wait for, to another vault. */
+private suspend fun cutsLinks(entry: UndoEntry, fileRepository: FileRepository, settings: AppSettings): Boolean {
+    if (!settings.enableTasksPluginSupport) return false
+    val markers = settings.toTaskMarkers()
+    val categories = fileRepository.getIndexedCategories(markers)
+    val vaultOf = categories.associate { it.uri.toString() to it.vault }
+    if (entry.changes.mapNotNull { vaultOf[it.uri] }.distinct().size < 2) return false
+    val before = entry.changes.flatMap { it.before }.toSet()
+    return entry.changes.any { change ->
+        val arrived = MarkdownParser.parse(change.after, markers).filter { !it.isDone && change.after[it.lineIndex] !in change.before }
+        // Only lines that were in one of the notes before; others are not what was moved.
+        arrived.filter { change.after[it.lineIndex].trimStart() in before.map(String::trimStart) }.any { moved ->
+            moved.dependsOn.isNotEmpty() || categories.any { list ->
+                list.vault != vaultOf[change.uri] && list.openTodos.any { moved.taskId != null && moved.taskId in it.dependsOn }
+            }
+        }
+    }
+}
+
+/** The tasks that no longer have to wait after [entry]; null when there are none. */
+private suspend fun nowPossible(entry: UndoEntry, fileRepository: FileRepository, settings: AppSettings): String? {
+    if (!settings.enableTasksPluginSupport) return null
+    val closed = entry.changes.flatMapTo(HashSet()) { UnblockedTasks.closedIds(it.before, it.after) }
+    if (closed.isEmpty()) return null
+    val categories = fileRepository.getIndexedCategories(settings.toTaskMarkers())
+    val links = categories.dependencies(tasksPlugin = true)
+    val vaults = categories.filter { category -> entry.changes.any { it.uri == category.uri.toString() } }.map { it.vault }
+    return categories.filter { it.vault in vaults }
+        .flatMap { category ->
+            category.openTodos.filter { todo -> todo.dependsOn.any { it in closed } && !links.isWaiting(category.linked(todo)) }
+        }
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(", ") { shortLabel(it.text) }
 }
 
 /**
@@ -108,6 +159,11 @@ private suspend fun offerParent(
     }
     return true
 }
+
+/** The notes that kept a change because they were changed since; null when there are none. */
+internal suspend fun UndoOutcome.leftNames(fileRepository: FileRepository): String? = left.takeIf { it.isNotEmpty() }
+    ?.map { fileRepository.getDisplayName(it.toUri()).getOrNull()?.removeSuffix(".md") ?: "?" }
+    ?.joinToString(", ")
 
 /** True when it worked; otherwise says why nothing was written. */
 private suspend fun report(result: UndoResult, snackbarHostState: SnackbarHostState, resources: Resources): Boolean {

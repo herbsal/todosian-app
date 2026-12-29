@@ -13,6 +13,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.settings.AppSettingsRepository
+import com.isotjs.todosian.utils.BatchEdit
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TaskMarkers
 import com.isotjs.todosian.utils.TaskPlace
@@ -57,6 +58,9 @@ import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.OutputStream
 import java.time.LocalDate
+import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.notifications.UnblockedTaskAlerts
+import com.isotjs.todosian.utils.UnblockedTasks
 
 private const val CONTENT_SCHEME = "content"
 
@@ -185,6 +189,16 @@ interface FileRepository {
         expectedLine: String,
         place: TaskPlace? = null,
     ): Result<Unit>
+
+    /** The `🆔` of the open [todo], which gets one when it has none; fails when it is no longer there. */
+    suspend fun ensureTaskId(uri: Uri, todo: Todo, markers: TaskMarkers): Result<String> = Result.failure(UnsupportedOperationException())
+
+    /**
+     * Moves tasks of several notes, each with what is below it, to the end of [targetUri]. Those that
+     * are there already or changed since they were read stay. Returns how many were moved.
+     */
+    suspend fun moveTodos(selected: Map<Uri, List<Todo>>, targetUri: Uri, markers: TaskMarkers): Result<Int> =
+        Result.failure(UnsupportedOperationException())
 
     /**
      * Fails with [TodoLineChangedException] when [expectedLine] is no longer in the source file, and with
@@ -716,6 +730,46 @@ class SafFileRepository(
         }
     }
 
+    override suspend fun ensureTaskId(uri: Uri, todo: Todo, markers: TaskMarkers): Result<String> {
+        if (!isCategoryUri(uri)) return foreignUriError()
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                fileMutex.withLock {
+                    val lines = readLinesInternal(uri)
+                    val index = MarkdownParser.locateOpenTodo(lines, todo.text, todo.lineIndex, markers) ?: throw TodoLineChangedException()
+                    val (withId, id) = TaskIds.ensure(lines, index)
+                    if (withId != lines) writeLinesInternal(uri, withId)
+                    id
+                }
+            }
+        }
+    }
+
+    override suspend fun moveTodos(selected: Map<Uri, List<Todo>>, targetUri: Uri, markers: TaskMarkers): Result<Int> {
+        if (!isCategoryUri(targetUri) || selected.keys.any { !isCategoryUri(it) }) return foreignUriError()
+        val recorder = UndoRecorder.current()
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                fileMutex.withLock {
+                    val sources = (selected - targetUri).mapNotNull { (uri, todos) ->
+                        val lines = readLinesInternal(uri)
+                        val taken = BatchEdit.take(lines, todos, markers)
+                        if (taken.blocks.isEmpty()) null else Triple(uri, lines, taken)
+                    }
+                    if (sources.isEmpty()) return@withLock 0
+                    // Target first, as for a single task: a failure leaves tasks twice, never lost.
+                    val targetLines = readLinesInternal(targetUri)
+                    val writtenTarget = writeLinesInternal(targetUri, BatchEdit.put(targetLines, sources.flatMap { it.third.blocks }))
+                    recorder?.add(targetUri.toString(), targetLines, writtenTarget)
+                    sources.sumOf { (uri, lines, taken) ->
+                        recorder?.add(uri.toString(), lines, writeLinesInternal(uri, taken.rest))
+                        taken.done
+                    }
+                }
+            }
+        }
+    }
+
     override suspend fun copyTodoLine(
         sourceUri: Uri,
         targetUri: Uri,
@@ -1166,6 +1220,7 @@ class SafFileRepository(
         // Lines written here are this device's own, never "new for you" (P1).
         runCatching {
             NewTaskAlerts.recordOwnLines(appContext, lines.toSet() - original.lines().toSet())
+            UnblockedTaskAlerts.recordClosed(appContext, UnblockedTasks.closedIds(original.lines(), lines))
         }
         writeBytesInternal(uri, bytes)
         if (journaled) {

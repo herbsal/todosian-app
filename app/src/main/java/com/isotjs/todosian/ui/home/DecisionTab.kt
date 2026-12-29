@@ -1,5 +1,13 @@
 package com.isotjs.todosian.ui.home
 
+import com.isotjs.todosian.ui.components.RowNote
+import com.isotjs.todosian.ui.components.SelectButton
+import com.isotjs.todosian.ui.components.SelectionHeader
+import com.isotjs.todosian.ui.components.SelectionSource
+import com.isotjs.todosian.ui.components.TaskItem
+import com.isotjs.todosian.ui.components.TaskSectionHeader
+import com.isotjs.todosian.ui.components.TaskSelection
+import com.isotjs.todosian.ui.components.groupedTaskRows
 import com.isotjs.todosian.ui.components.rememberTaskCanceller
 import com.isotjs.todosian.ui.components.subtaskBadge
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
@@ -16,6 +24,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +47,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,6 +95,9 @@ import java.time.temporal.ChronoUnit
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /** Where the user is in a round of [DecisionTasks.ROUND_SIZE] tasks. */
 data class DecisionRound(
@@ -109,6 +124,124 @@ data class DecisionRound(
 @Composable
 fun DecisionTab(
     /** All tasks that wait, also the skipped ones; without those being written. */
+    items: List<DecisionItem>,
+    /** The tasks selected in the list. */
+    selection: TaskSelection,
+    round: DecisionRound,
+    onRoundChange: (DecisionRound) -> Unit,
+    settings: AppSettings,
+    tagDefinitionsOf: (Category) -> TagDefinitions?,
+    tagDisplay: TagDisplaySettings,
+    onDecide: (DecisionItem, TaskDecision) -> Unit,
+    onSplit: (DecisionItem) -> Unit,
+    onEdit: (DecisionItem) -> Unit,
+    onOpenList: (Category) -> Unit,
+    onShowNote: (DecisionItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var asList by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = modifier) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            listOf(false to R.string.decision_view_single, true to R.string.decision_view_list).forEachIndexed { index, (list, label) ->
+                SegmentedButton(
+                    selected = asList == list,
+                    // The cards ask about one task at a time, so nothing stays selected there.
+                    onClick = {
+                        asList = list
+                        if (!list) selection.stop()
+                    },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                ) { Text(text = stringResource(label)) }
+            }
+        }
+        if (asList && items.isNotEmpty()) {
+            DecisionList(items, selection, settings, tagDefinitionsOf, tagDisplay, onDecide, onEdit, onOpenList, onShowNote, Modifier.weight(1f))
+        } else {
+            DecisionCards(
+                items, round, onRoundChange, settings, tagDefinitionsOf, tagDisplay, onDecide, onSplit, onEdit, onOpenList, onShowNote,
+                Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** All tasks that wait at once, list by list, to decide on several together. */
+@Composable
+private fun DecisionList(
+    items: List<DecisionItem>,
+    selection: TaskSelection,
+    settings: AppSettings,
+    tagDefinitionsOf: (Category) -> TagDefinitions?,
+    tagDisplay: TagDisplaySettings,
+    onDecide: (DecisionItem, TaskDecision) -> Unit,
+    onEdit: (DecisionItem) -> Unit,
+    onOpenList: (Category) -> Unit,
+    onShowNote: (DecisionItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val today = LocalDate.now()
+    val completer = rememberTaskCompleter()
+    val groups = remember(items) {
+        items.groupBy { it.category }.mapValues { (category, waiting) ->
+            waiting.associateBy { TaskItem(it.todo, category.uri, category.pathInVault, category.vault, category.pathInVault, category.tree) }
+        }
+    }
+    SelectionSource(selection, remember(groups) { groups.values.flatMap { it.keys } })
+    Column(modifier = modifier) {
+        if (selection.active) SelectionHeader(selection) else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.decision_open_count, items.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                )
+                SelectButton(selection)
+            }
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
+            groups.forEach { (category, waiting) ->
+                val tasks = waiting.keys.toList()
+                item(key = "group:${category.uri}") {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        TaskSectionHeader(
+                            text = stringResource(R.string.category_section_count, category.pathInVault, tasks.size),
+                            color = MaterialTheme.colorScheme.primary,
+                            vaultColor = category.vault?.let { LocalVaultColors.current[it] },
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(onClickLabel = stringResource(R.string.decision_open_list), enabled = !selection.active) { onOpenList(category) },
+                        )
+                        TextButton(onClick = { selection.toggleAll(tasks) }) {
+                            Text(text = stringResource(if (selection.hasAll(tasks)) R.string.decision_unselect_group else R.string.decision_select_group))
+                        }
+                    }
+                }
+                groupedTaskRows(
+                    section = "decide",
+                    items = tasks,
+                    showListName = false,
+                    settings = settings,
+                    tagDefinitionsOf = { tagDefinitionsOf(category) ?: TagDefinitions.EMPTY },
+                    tagDisplay = tagDisplay,
+                    onToggle = { task ->
+                        waiting[task]?.let { item ->
+                            completer.toggle(item.todo, category.tree, settings.enableTasksPluginSupport) { onDecide(item, TaskDecision.Done(it)) }
+                        }
+                    },
+                    onEdit = { task -> waiting[task]?.let(onEdit) },
+                    onShowNote = { task -> waiting[task]?.let(onShowNote) },
+                    noteOf = { task ->
+                        waiting[task]?.let { RowNote(ageLabel(it, today), urgent = it.reason == DecisionReason.OVERDUE) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DecisionCards(
     items: List<DecisionItem>,
     round: DecisionRound,
     onRoundChange: (DecisionRound) -> Unit,

@@ -660,6 +660,7 @@
     <string name="undo_done">Undone: %1$s</string>
     <string name="undo_changed">The note was changed in the meantime, so nothing was reset.</string>
     <string name="undo_failed">Could not undo.</string>
+    <string name="undo_partly">Undone, except in %1$s: changed in the meantime.</string>
     <string name="undo_history_title">Recent actions</string>
     <string name="undo_history_summary">Undo or redo your last actions</string>
     <string name="undo_history_empty">No actions yet. The list starts anew when the app restarts.</string>
@@ -876,6 +877,10 @@
     <string name="home_tab_decide">Decide</string>
     <string name="decision_title">Needs a decision</string>
     <string name="decision_progress">%1$d of %2$d in this round</string>
+    <string name="decision_view_single">One by one</string>
+    <string name="decision_view_list">As a list</string>
+    <string name="decision_select_group">Select group</string>
+    <string name="decision_unselect_group">Unselect group</string>
     <string name="decision_open_count">%1$d open</string>
     <string name="decision_this_week">This week</string>
     <string name="decision_pick_date">Pick a date</string>
@@ -1278,4 +1283,68 @@
         <item>Cancel only stops following a download; AICore may still finish it.</item>
         <item>“Manage” opens AICore in the system settings.</item>
     </string-array>
+    <plurals name="tasks_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="select_some_changed">
+        <item quantity="one">%1$d of %2$d task</item>
+        <item quantity="other">%1$d of %2$d tasks</item>
+    </plurals>
+    <string name="select_tasks">Select</string>
+    <string name="select_end">End selection</string>
+    <string name="select_all">All</string>
+    <string name="select_none">None</string>
+    <string name="select_count">%1$d selected</string>
+    <string name="select_date">Date</string>
+    <string name="select_tags">Tags</string>
+    <string name="select_list">List</string>
+    <string name="select_done">Done</string>
+    <string name="select_more">More</string>
+    <string name="select_date_title">Which day?</string>
+    <string name="select_date_note">Times and reminders move along. Completed tasks stay as they are.</string>
+    <string name="select_weekend">At the weekend</string>
+    <string name="select_next_week">Next week</string>
+    <string name="select_tags_note">A dash marks tags that only some of the tasks have.</string>
+    <string name="select_tags_none">There are no tags for these lists yet.</string>
+    <string name="select_tags_apply">Apply</string>
+    <string name="select_list_title">Which list should they go to?</string>
+    <string name="select_with_subtasks">Subtasks too</string>
+    <string name="select_only_selected">Only the selected ones</string>
+    <string name="select_repeat_ends">Repeating tasks among them get no next date.</string>
+    <plurals name="select_done_title">
+        <item quantity="one">Complete %1$d task?</item>
+        <item quantity="other">Complete %1$d tasks?</item>
+    </plurals>
+    <plurals name="select_cancel_title">
+        <item quantity="one">%1$d task no longer needed?</item>
+        <item quantity="other">%1$d tasks no longer needed?</item>
+    </plurals>
+    <plurals name="select_delete_title">
+        <item quantity="one">Delete %1$d task?</item>
+        <item quantity="other">Delete %1$d tasks?</item>
+    </plurals>
+    <string name="select_delete_body">Subtasks are deleted too. “No longer needed” keeps the tasks in the note instead.</string>
+    <string name="link_waits_for">waits for: %1$s</string>
+    <string name="link_holds_up_today">holds up: %1$s, due today</string>
+    <string name="link_holds_up_overdue">holds up: %1$s, overdue</string>
+    <plurals name="link_waiters">
+        <item quantity="one">%1$d task waits for this</item>
+        <item quantity="other">%1$d tasks wait for this</item>
+    </plurals>
+    <string name="link_now_possible">Now possible: %1$s</string>
+    <string name="link_title">Only after … is done</string>
+    <string name="link_add">Only after …</string>
+    <string name="link_search">Search tasks</string>
+    <string name="link_choose_hint">This task then waits until the chosen one is done.</string>
+    <string name="link_nothing_found">No matching task in this vault</string>
+    <string name="link_missing">Task not found</string>
+    <string name="link_waiting_for_this">Waiting for this: %1$s</string>
+    <string name="link_failed">The task was changed in the meantime. Please choose again.</string>
+    <string name="link_other_vault">“Only after … is done” does not reach into another vault.</string>
+    <string name="link_channel_name">Now possible</string>
+    <string name="link_channel_description">When a task no longer has to wait for another one</string>
+    <string name="settings_unblocked">Report “Now possible”</string>
+    <string name="settings_unblocked_always">Always</string>
+    <string name="settings_unblocked_external">Only for changes made elsewhere</string>
 </resources>

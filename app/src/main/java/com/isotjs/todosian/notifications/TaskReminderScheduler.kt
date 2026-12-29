@@ -20,6 +20,8 @@ import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.DeletedNoteReminders
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
 import com.isotjs.todosian.utils.AlertLevel
+import com.isotjs.todosian.utils.Dependencies
+import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.SeenNote
@@ -63,6 +65,7 @@ object TaskReminderScheduler {
     const val EXTRA_TASK_ID = "task_id"
     const val EXTRA_PARENT_TEXT = "parent_text"
     const val EXTRA_STEPS = "steps"
+    const val EXTRA_WAITS_FOR = "waits_for"
     /** The day a repeating task moves to when this time is skipped. */
     const val EXTRA_SKIP_TO = "skip_to"
 
@@ -167,6 +170,24 @@ object TaskReminderScheduler {
         NewTaskAlerts.carryOver(context, renames)
         carryOverListRules(vaultSettings, folders, renames)
         val news = mutableListOf<NewTaskNews>()
+        val trees = looks.values.flatten().associate { it.entry.ref.toString() to TaskTree(MarkdownParser.parse(it.lines, markers)) }
+        val linked = if (!settings.enableTasksPluginSupport) emptyList() else {
+            looks.flatMap { (folder, notes) ->
+                notes.flatMap { note ->
+                    val key = note.entry.ref.toString()
+                    trees.getValue(key).todos.map { LinkedTask(folder.toString(), key, it) }
+                }
+            }
+        }
+        val links = Dependencies(linked)
+        // A note that cannot be read right now must not look as if its tasks were done.
+        val allRead = looks.values.all { notes -> notes.isNotEmpty() && notes.all { it.isKnown } }
+        val unblocked = if (!allRead) emptyMap() else {
+            runCatching { UnblockedTaskAlerts.look(context, linked, links, settings.unblockedAlerts) }
+                .onFailure { Log.w(TAG, "Checking for tasks set free failed", it) }
+                .getOrDefault(emptyList()).groupBy { it.note }
+        }
+        val possible = mutableListOf<Pair<LinkedTask, String>>()
         val candidates = looks.flatMap { (folder, notes) ->
             val rules = vaultSettings.alertRules(folder)
             val watched = mutableListOf<SeenNote>()
@@ -181,23 +202,31 @@ object TaskReminderScheduler {
                 // Notes come from the note index; only changed ones were read.
                 val readLines = synced.takeIf { it.isKnown }?.lines
                 val lines = readLines.orEmpty()
-                val tree = TaskTree(MarkdownParser.parse(lines, markers))
+                val tree = trees.getValue(fileKey)
                 val allOpen = tree.todos.filter { !it.isDone }
                 watched += SeenNote(
                     key = fileKey,
                     open = readLines?.let { allOpen.map { todo -> SeenTask(todo.text, lines.getOrElse(todo.lineIndex) { todo.text }) } },
                 )
+                if (rules.levelOf(file.relativePath) != AlertLevel.NONE) {
+                    possible += unblocked[fileKey].orEmpty().filter { personScope?.allows(it.todo.text, definitions) ?: true }
+                        .map { it to display(it.todo.text) }
+                }
                 if (!settings.timedRemindersEnabled || rules.levelOf(file.relativePath) == AlertLevel.NONE) return@flatMap emptyList()
                 // Only tasks of the people chosen on this device remind, also those with ⏰.
                 val open = allOpen.filter { todo -> personScope?.allows(todo.text, definitions) ?: true }
                 val direct = open.mapNotNull { todo ->
                     val reminder = MarkdownParser.parseReminder(todo.reminder) ?: return@mapNotNull null
-                    ReminderCandidate(fileKey, todo.text, reminder, todo.lineIndex, taskId = todo.taskId)
+                    // The user set this time, so it rings all the same and says what comes first.
+                    val waitsFor = links.blockersOf(folder.toString(), todo).takeIf { it.isNotEmpty() }?.joinToString(", ") { display(it.todo.text) }
+                    ReminderCandidate(fileKey, todo.text, reminder, todo.lineIndex, taskId = todo.taskId, waitsFor = waitsFor)
                 }
+                // Reminders the app adds by itself wait along with the task.
+                val free = open.filterNot { links.isWaiting(folder.toString(), it) }
                 val fromProfile = profile?.let {
                     ProfileReminderPlanner.candidates(
                         fileKey = fileKey,
-                        todos = open.map { todo ->
+                        todos = free.map { todo ->
                             ProfileTodo(
                                 text = todo.text,
                                 lineIndex = todo.lineIndex,
@@ -213,7 +242,7 @@ object TaskReminderScheduler {
                     )
                 }.orEmpty()
                 val onTheDay = if (settings.enableTasksPluginSupport && settings.untimedRemindersEnabled) {
-                    open.mapNotNull { todo -> dayCandidate(fileKey, todo, settings, fromProfile) }
+                    free.mapNotNull { todo -> dayCandidate(fileKey, todo, settings, fromProfile) }
                 } else {
                     emptyList()
                 }
@@ -239,6 +268,7 @@ object TaskReminderScheduler {
 
         NewTaskAlerts.retainFolders(context, folders)
         NewTaskAlerts.announce(context, news)
+        UnblockedTaskAlerts.announce(context, possible)
         val prefs = statePrefs(context)
         // "Already shown" also stays with a task whose text was fixed.
         val notified = TaskReminderPlanner.carryOverNotified(readNotified(prefs), candidates, renames)
@@ -383,6 +413,7 @@ object TaskReminderScheduler {
             putExtra(EXTRA_TASK_ID, candidate.taskId)
             putExtra(EXTRA_PARENT_TEXT, candidate.parentText)
             putExtra(EXTRA_STEPS, candidate.steps.toTypedArray())
+            putExtra(EXTRA_WAITS_FOR, candidate.waitsFor)
         }
         return PendingIntent.getBroadcast(
             context,

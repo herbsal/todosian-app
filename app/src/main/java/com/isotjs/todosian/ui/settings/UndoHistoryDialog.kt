@@ -24,11 +24,14 @@ import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.undo.UndoEntry
 import com.isotjs.todosian.data.undo.UndoHistory
 import com.isotjs.todosian.data.undo.UndoResult
+import com.isotjs.todosian.ui.components.leftNames
 import com.isotjs.todosian.ui.components.shortLabel
 import com.isotjs.todosian.ui.components.undoMessage
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import androidx.compose.ui.platform.LocalResources
+import com.isotjs.todosian.data.undo.undoWhatFits
 
 /**
  * The last actions on tasks, newest first, each with "Undo"; actions taken back with "Redo".
@@ -39,18 +42,20 @@ internal fun UndoHistoryDialog(fileRepository: FileRepository, onDismiss: () -> 
     val entries by UndoHistory.entries.collectAsStateWithLifecycle()
     val (undo, redo) = entries
     val scope = rememberCoroutineScope()
-    var message by remember { mutableStateOf<Int?>(null) }
+    val resources = LocalResources.current
+    var message by remember { mutableStateOf<String?>(null) }
     val timeFormat = remember { DateFormat.getTimeInstance(DateFormat.SHORT) }
 
     fun apply(entry: UndoEntry, forward: Boolean) {
         scope.launch {
-            when (fileRepository.applyUndo(entry, forward)) {
+            val outcome = undoWhatFits(entry) { fileRepository.applyUndo(it, forward) }
+            when (outcome.result) {
                 UndoResult.DONE -> {
-                    message = null
-                    if (forward) UndoHistory.redone(entry) else UndoHistory.undone(entry)
+                    message = outcome.leftNames(fileRepository)?.let { resources.getString(R.string.undo_partly, it) }
+                    outcome.applied?.let { if (forward) UndoHistory.redone(it) else UndoHistory.undone(it) }
                 }
-                UndoResult.CHANGED -> message = R.string.undo_changed
-                UndoResult.FAILED -> message = R.string.undo_failed
+                UndoResult.CHANGED -> message = resources.getString(R.string.undo_changed)
+                UndoResult.FAILED -> message = resources.getString(R.string.undo_failed)
             }
         }
     }
@@ -61,7 +66,7 @@ internal fun UndoHistoryDialog(fileRepository: FileRepository, onDismiss: () -> 
         text = {
             Column(modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 message?.let {
-                    Text(text = stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 if (undo.isEmpty() && redo.isEmpty()) {
                     Text(text = stringResource(R.string.undo_history_empty))

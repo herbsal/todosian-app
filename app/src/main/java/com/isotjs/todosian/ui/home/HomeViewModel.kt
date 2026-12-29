@@ -41,6 +41,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.LocalDateTime
+import com.isotjs.todosian.data.model.dependencies
+import com.isotjs.todosian.data.model.linked
 
 data class HomeUiState(
     val isLoading: Boolean = false,
@@ -52,8 +54,10 @@ data class HomeUiState(
     val deciding: Set<String> = emptySet(),
 ) {
     /** Open tasks in the daily focus on [today] (yyyy-MM-dd), for the badge on its tab. */
-    fun remainingFor(range: DailyFocusRange, today: String = LocalDate.now().toString()): Int =
-        categories.sumOf { category -> category.openTodos.count { DailyFocusFilter.matches(it, range, today) } }
+    fun remainingFor(range: DailyFocusRange, tasksPlugin: Boolean, today: String = LocalDate.now().toString()): Int {
+        val focus = categories.dependencies(tasksPlugin).focus { DailyFocusFilter.matches(it.todo, range, today) }
+        return categories.sumOf { category -> category.openTodos.count { category.linked(it) in focus } }
+    }
 }
 
 /** A task in the "Needs a decision" tab. */
@@ -86,9 +90,11 @@ fun decisionItems(
     today: LocalDate = LocalDate.now(),
 ): List<DecisionItem> {
     val rules = categories.mapNotNull { it.vault }.distinct().associateWith(rulesOf)
+    val links = categories.dependencies(settings.enableTasksPluginSupport)
     val items = categories.filter { it.vault?.let(rules::get)?.levelOf(it.pathInVault) != AlertLevel.NONE }.flatMap { category ->
         category.openTodos.mapNotNull { todo ->
-            DecisionTasks.reasonFor(
+            // Nothing to decide yet on a task that waits for another one.
+            if (links.isWaiting(category.linked(todo))) null else DecisionTasks.reasonFor(
                 todo = todo,
                 today = today,
                 overdueDays = settings.decisionOverdueDays,

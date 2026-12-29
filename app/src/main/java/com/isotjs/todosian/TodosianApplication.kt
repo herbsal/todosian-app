@@ -57,6 +57,7 @@ class TodosianApplication : Application() {
                     listOf(
                         it.reminderRepeat, it.toTaskMarkers(), it.profileRemindersEnabled, it.timedRemindersEnabled,
                         it.enableTasksPluginSupport, it.untimedRemindersEnabled, it.untimedReminderHour, it.untimedReminderMinute,
+                        it.unblockedAlerts,
                     )
                 }
                 .distinctUntilChanged()

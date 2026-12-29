@@ -146,6 +146,10 @@ fun TodoRow(
     hint: DateHint? = null,
     /** Only there to show what a subtask belongs to. */
     dimmed: Boolean = false,
+    note: RowNote? = null,
+    /** While tasks are being selected: whether this one is. A tap calls [onSelect] and nothing else works. */
+    selected: Boolean? = null,
+    onSelect: () -> Unit = {},
 ) {
     // Keywords appear below the title instead of #tags in the text; people as initials on the right.
     val display = remember(todo.text, tagDefinitions, tagDisplay) { TagDisplay.split(todo.text, tagDefinitions, tagDisplay) }
@@ -173,6 +177,7 @@ fun TodoRow(
         modifier = modifier,
         state = dismissState,
         enableDismissFromStartToEnd = allowMove && todo.indentLevel == 0,
+        gesturesEnabled = selected == null,
         backgroundContent = {
             TodoSwipeBackground(
                 dismissState = dismissState,
@@ -183,7 +188,10 @@ fun TodoRow(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape)
+                    .background(
+                        color = if (selected == true) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        shape = shape,
+                    )
                     .clip(shape)
                     .drawBehind { drawSubtaskLines(place, depth, lineColor) }
                     .alpha(if (dimmed) 0.6f else 1f),
@@ -200,14 +208,21 @@ fun TodoRow(
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .combinedClickable(
-                            onLongClickLabel = stringResource(R.string.preview_show_in_note),
-                            onLongClick = onShowNote,
-                            onClick = onEdit,
+                        .then(
+                            if (selected != null) Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onSelect() }) else {
+                                Modifier.combinedClickable(
+                                    onLongClickLabel = stringResource(R.string.preview_show_in_note),
+                                    onLongClick = onShowNote,
+                                    onClick = onEdit,
+                                )
+                            },
                         )
                         .padding(start = 6.dp + indentPadding, end = 8.dp, top = 4.dp, bottom = 4.dp),
                 ) {
-                    RoundCheckbox(
+                    if (selected != null) {
+                        // The tap is the row's; same room as the check circle.
+                        Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.size(40.dp))
+                    } else RoundCheckbox(
                         checked = todo.isDone,
                         inProgress = todo.isInProgress,
                         cancelled = todo.isCancelled,
@@ -258,6 +273,7 @@ fun TodoRow(
                             badges = otherBadges,
                         ) + listOfNotNull(
                             hint?.let { TodoMetaItem(text = dateHintLabel(it), tone = MetaTone.URGENT) },
+                            note?.let { TodoMetaItem(text = it.text, tone = if (it.urgent) MetaTone.URGENT else MetaTone.NORMAL) },
                             if (todo.isCancelled) TodoMetaItem(text = stringResource(R.string.task_cancelled)) else null,
                         )
                         if (metaItems.isNotEmpty()) {
@@ -279,7 +295,7 @@ fun TodoRow(
                             modifier = Modifier.padding(start = 8.dp, top = 9.dp),
                         )
                     }
-                    if (showSubtaskButton && todo.indentLevel < 2) {
+                    if (showSubtaskButton && selected == null && todo.indentLevel < 2) {
                         IconButton(
                             onClick = onAddSubtask,
                             modifier = Modifier.size(40.dp),
@@ -416,6 +432,9 @@ private fun RoundCheckbox(
         }
     }
 }
+
+/** A remark a view adds below a task, e.g. how long it is overdue. */
+data class RowNote(val text: String, val urgent: Boolean = false)
 
 internal enum class MetaTone { NORMAL, URGENT, SOON }
 

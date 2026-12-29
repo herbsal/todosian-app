@@ -1,12 +1,22 @@
 package com.isotjs.todosian.ui.category
 
+import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.TaskTree
 import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.ListRow
 import com.isotjs.todosian.utils.ListBlocks
 import com.isotjs.todosian.utils.DateChecks
 import com.isotjs.todosian.ui.components.AskWhenSheetIsUp
+import com.isotjs.todosian.ui.components.LocalTaskSelection
+import com.isotjs.todosian.ui.components.SelectionBar
+import com.isotjs.todosian.ui.components.SelectionSource
 import com.isotjs.todosian.ui.components.TaskEndActions
+import com.isotjs.todosian.ui.components.TaskItem
+import com.isotjs.todosian.ui.components.TaskPlaceInVault
+import com.isotjs.todosian.ui.components.TaskSelection
+import com.isotjs.todosian.ui.components.WaitForEditor
+import com.isotjs.todosian.ui.components.linkNote
+import com.isotjs.todosian.ui.components.rememberDependencies
 import com.isotjs.todosian.ui.components.subtaskBadge
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.ui.components.DateCheckHints
@@ -64,6 +74,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -520,6 +531,15 @@ fun CategoryScreen(
                                 }
                             },
                     )
+                    if (!mode.todo.isDone) {
+                        WaitForEditor(
+                            place = remember(categoryUri) { TaskPlaceInVault(fileRepository, categoryUri) },
+                            todo = mode.todo,
+                            meta = sheetMeta,
+                            onMetaChange = { sheetMeta = it },
+                            settings = settings,
+                        )
+                    }
                     DateCheckHints(
                         meta = sheetMeta,
                         onMetaChange = { sheetMeta = it },
@@ -737,6 +757,9 @@ fun CategoryScreen(
         )
     }
 
+    val taskSelection = remember { TaskSelection() }
+    SideEffect { taskSelection.onChanged = { viewModel.refreshFromDisk(showLoading = false) } }
+    CompositionLocalProvider(LocalTaskSelection provides taskSelection) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -777,8 +800,11 @@ fun CategoryScreen(
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            if (taskSelection.active) SelectionBar(taskSelection, settings, fileRepository, snackbarHostState, scope)
+        },
         floatingActionButton = {
-            FloatingActionButton(
+            if (!taskSelection.active) FloatingActionButton(
                 onClick = { addTaskText = "" },
                 shape = todosianFabShape(),
                 // See HomeScreen: concave shadow tessellation freezes the RenderThread.
@@ -820,6 +846,7 @@ fun CategoryScreen(
         val listDefinitions = remember(uiState.tagDefinitions) { listOf(uiState.tagDefinitions) }
         val filterBar = rememberFilterBar(filterTasks, listDefinitions, shownViews, settings.filterBar, selection)
         val tree = remember(uiState.activeTodos, uiState.completedTodos) { TaskTree(uiState.activeTodos + uiState.completedTodos) }
+        val links = rememberDependencies(fileRepository, settings, categoryUri, listVault, tree)
         TodosianPullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
             onRefresh = { viewModel.refreshFromDisk(pullRefresh = true) },
@@ -856,9 +883,14 @@ fun CategoryScreen(
                 val sections = remember(tree, blocks, filterBar.filter, listVault, listPath) { ListBlocks.sections(tree, blocks, matches) }
                 val allRows = remember(tree, blocks, filterBar.filter, listVault, listPath) { ListBlocks.rows(tree, blocks, matches) }
 
+                val itemOf: (Todo) -> TaskItem = { TaskItem(it, categoryUri, uiState.title, tree = tree) }
+                SelectionSource(taskSelection, remember(allRows, tree) { allRows.filterNot { it.isContext }.map { itemOf(it.todo) } })
+
                 fun LazyListScope.taskRows(rows: List<ListRow>) {
                     items(items = rows, key = { it.todo.id }) { row ->
                         val todo = row.todo
+                        val task = LinkedTask(listVault.orEmpty(), categoryUri.toString(), todo)
+                        val blockers = remember(links, task) { links.blockersOf(task.vault, todo) }
                         TodoRow(
                             todo = todo,
                             enableTasksPluginSupport = settings.enableTasksPluginSupport,
@@ -870,8 +902,11 @@ fun CategoryScreen(
                             showDivider = row.indexInCard > 0,
                             place = row.place,
                             badge = subtaskBadge(todo, tree),
+                            note = linkNote(blockers, links.waitersOf(task.key).size),
                             hint = if (settings.enableTasksPluginSupport) DateChecks.rowHint(todo, tree, LocalDate.now()) else null,
-                            dimmed = row.isContext,
+                            dimmed = row.isContext || blockers.isNotEmpty(),
+                            selected = if (taskSelection.active) itemOf(todo) in taskSelection else null,
+                            onSelect = { taskSelection.toggle(itemOf(todo)) },
                             onToggle = {
                                 completer.toggle(todo, tree, settings.enableTasksPluginSupport) {
                                     viewModel.toggleTodo(todo, settings.enableTasksPluginSupport, it)
@@ -934,6 +969,7 @@ fun CategoryScreen(
                 }
             }
         }
+    }
     }
 }
 

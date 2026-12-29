@@ -1,6 +1,7 @@
 package com.isotjs.todosian.ui.components
 
 import java.time.LocalDate
+import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.TaskTree
 import com.isotjs.todosian.utils.TaskRows
 import com.isotjs.todosian.utils.PlacedRow
@@ -122,9 +123,14 @@ fun GroupedTaskRow(
     onDelete: (() -> Unit)? = null,
     onShowNote: (() -> Unit)? = null,
     unfolded: UnfoldedTasks? = null,
+    note: RowNote? = null,
 ) {
     val item = row.item
     val tree = item.tree
+    val links = LocalDependencies.current
+    val task = LinkedTask(item.vault?.toString().orEmpty(), item.listUri.toString(), item.todo)
+    val blockers = remember(links, task) { links.blockersOf(task.vault, task.todo) }
+    val selection = LocalTaskSelection.current?.takeIf { it.active }
     val badge = tree?.let { subtaskBadge(item.todo, it) }
     Column(
         modifier = modifier
@@ -156,6 +162,10 @@ fun GroupedTaskRow(
                 stringResource(if (item in it) R.string.subtasks_fold else R.string.subtasks_unfold)
             },
             hint = tree?.takeIf { settings.enableTasksPluginSupport }?.let { DateChecks.rowHint(item.todo, it, LocalDate.now()) },
+            note = note ?: linkNote(blockers, links.waitersOf(task.key).size),
+            dimmed = blockers.isNotEmpty(),
+            selected = selection?.let { item in it },
+            onSelect = { selection?.toggle(item) },
         )
         // Rows below their task are in the same list.
         if (showListName && row.place.depth == 0) {
@@ -191,6 +201,7 @@ fun LazyListScope.groupedTaskRows(
     onShowNote: ((TaskItem) -> Unit)? = null,
     extraRows: Int = 0,
     unfolded: UnfoldedTasks? = null,
+    noteOf: (@Composable (TaskItem) -> RowNote?)? = null,
 ) {
     val rows = placedRows(items, unfolded)
     itemsIndexed(rows, key = { _, r -> "$section:${r.item.listUri}:${r.item.todo.lineIndex}:${r.item.todo.text}" }) { index, row ->
@@ -208,6 +219,7 @@ fun LazyListScope.groupedTaskRows(
             onDelete = onDelete?.let { delete -> { delete(item) } },
             onShowNote = onShowNote?.let { show -> { show(item) } },
             unfolded = unfolded,
+            note = noteOf?.invoke(item),
             modifier = Modifier.animateItem(),
         )
     }

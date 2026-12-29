@@ -220,7 +220,8 @@ object MarkdownParser {
                 recurrence = parsed.meta.recurrence,
                 onCompletion = parsed.meta.onCompletion,
                 reminder = parsed.meta.reminder,
-                taskId = parsed.meta.id ?: blockIdRegex.find(parsed.mainText)?.let { "^" + it.groupValues[1] },
+                // Fields in front of a `^block-id` stay part of the text; the 🆔 counts there, too.
+                taskId = parsed.meta.id ?: taskIdOf(parsed.mainText) ?: blockIdRegex.find(parsed.mainText)?.let { "^" + it.groupValues[1] },
                 parentLine = parentLine,
                 isCancelled = mark == CANCELLED,
                 isInProgress = mark == IN_PROGRESS,
@@ -532,6 +533,9 @@ object MarkdownParser {
         if (!line.contains(TASK_ID_MARKER)) return line
         return line.replace(Regex("""\s$TASK_ID_MARKER\s*[A-Za-z0-9_-]+(?=\s|$)"""), "")
     }
+
+    /** Whether [line] is a task that is still to be done. */
+    fun isOpenTaskLine(line: String): Boolean = isTaskLine(line) && parse(listOf(line)).firstOrNull()?.isDone == false
 
     /** The `🆔` of the task in [line], or null. */
     fun taskIdOf(line: String): String? =

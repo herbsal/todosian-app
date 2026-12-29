@@ -59,6 +59,8 @@ data class WidgetTaskItem(
     val tagLine: String = "",
     /** The task this one is a subtask of, as shown above it ("↳ Plan the party"); null for others. */
     val parentLabel: String? = null,
+    /** What the task waits for or holds up. */
+    val linkLabel: String? = null,
 )
 
 class TodosianWidget : GlanceAppWidget() {
@@ -325,6 +327,7 @@ class TodosianWidget : GlanceAppWidget() {
                     // Without a due date the date that brought the task here.
                     todo.dueDate?.let { "📅 $it" } ?: todo.reminder?.let { "⏰ $it" } ?: todo.scheduledDate?.let { "⏳ $it" },
                     item.tagLine.takeIf { it.isNotBlank() },
+                    item.linkLabel,
                 ).joinToString(" • ")
 
                 if (details.isNotEmpty()) {

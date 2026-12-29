@@ -1,6 +1,11 @@
 package com.isotjs.todosian.ui.home
 
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.ui.components.LocalDependencies
+import com.isotjs.todosian.ui.components.LocalTaskSelection
+import com.isotjs.todosian.ui.components.SelectionBar
+import com.isotjs.todosian.ui.components.TaskPlaceInVault
+import com.isotjs.todosian.ui.components.TaskSelection
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import android.net.Uri
 import androidx.core.net.toUri
@@ -64,7 +69,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import com.isotjs.todosian.data.VaultSettings
@@ -163,6 +170,7 @@ import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.utils.TaskDecision
 import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
+import com.isotjs.todosian.data.model.dependencies
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -542,6 +550,7 @@ fun HomeScreen(
     if (showSearch) {
         SearchSheet(
             categories = visibleCategories,
+            tasksPlugin = settings.enableTasksPluginSupport,
             onOpenCategory = { uri ->
                 showSearch = false
                 onOpenCategory(uri)
@@ -646,6 +655,10 @@ fun HomeScreen(
         )
     }
 
+    val taskSelection = remember { TaskSelection() }
+    LaunchedEffect(shownVault) { taskSelection.stop() }
+    val links = remember(uiState.categories, settings.enableTasksPluginSupport) { uiState.categories.dependencies(settings.enableTasksPluginSupport) }
+    CompositionLocalProvider(LocalTaskSelection provides taskSelection, LocalDependencies provides links) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -688,10 +701,12 @@ fun HomeScreen(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            NavigationBar {
+            if (taskSelection.active) {
+                SelectionBar(taskSelection, settings, fileRepository, snackbarHostState, scope)
+            } else NavigationBar {
                 // Daily focus on the left, as its own tab; hidden when switched off in the settings.
                 if (settings.showDailyFocus) {
-                    val remaining = uiState.copy(categories = visibleCategories).remainingFor(settings.dailyFocusRange)
+                    val remaining = uiState.copy(categories = visibleCategories).remainingFor(settings.dailyFocusRange, settings.enableTasksPluginSupport)
                     NavigationBarItem(
                         selected = shownTab == HomeTab.FOCUS,
                         onClick = { tab = HomeTab.FOCUS },
@@ -730,7 +745,7 @@ fun HomeScreen(
             }
         },
         floatingActionButton = {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          if (!taskSelection.active) Row(verticalAlignment = Alignment.CenterVertically) {
             // ⚡ Quick capture, next to "new list": the list comes from the words, else the Inbox.
             SmallFloatingActionButton(
                 onClick = { showQuickAdd = true },
@@ -781,6 +796,8 @@ fun HomeScreen(
                     .padding(bottom = 12.dp),
             )
         }
+        // The daily focus tab reads its tasks itself.
+        if (shownTab != HomeTab.FOCUS) SideEffect { taskSelection.onChanged = { viewModel.refresh(showLoading = false) } }
         if (shownTab == HomeTab.FOCUS) {
             DailyFocusScreen(
                 fileRepository = fileRepository,
@@ -788,6 +805,7 @@ fun HomeScreen(
                 onBack = {},
                 embedded = true,
                 filter = focusFilter,
+                taskSelection = taskSelection,
                 onFilterChange = { focusFilter = it },
                 modifier = Modifier.weight(1f),
             )
@@ -880,10 +898,12 @@ fun HomeScreen(
                         decisionRound = decisionRound.copy(decided = decisionRound.decided + 1)
                         viewModel.decide(item.category.uri, item.todo, TaskDecision.Act(action))
                     },
+                    place = remember(item) { TaskPlaceInVault(fileRepository, item.category.uri) },
                 )
             }
             DecisionTab(
                 items = tasksToDecide,
+                selection = taskSelection,
                 round = decisionRound,
                 onRoundChange = { decisionRound = it },
                 settings = settings,
@@ -1027,6 +1047,7 @@ fun HomeScreen(
                                 views = shownViews,
                                 shownVault = shownVault?.toString(),
                                 onViewSaved = reloadViews,
+                                canSelect = settings.homeLayout == HomeLayout.TASKS || filterBar.filter.isActive,
                             )
                             Spacer(modifier = Modifier.height(12.dp))
 
@@ -1095,6 +1116,7 @@ fun HomeScreen(
             }
         }
       }
+    }
     }
 }
 

@@ -60,4 +60,15 @@ class TaskIdsTest {
         assertEquals(0, MarkdownParser.locateOpenTodoById(listOf("x", line).drop(1), "abc123"))
         assertEquals("^b1", MarkdownParser.parse(listOf("- [ ] Mit Block ^b1")).single().taskId)
     }
+
+    @Test
+    fun aTaskOthersWaitForGetsAnIdBeforeItsBlockId() {
+        val lines = listOf("- [ ] A 🆔 abc", "  - [ ] B 📅 2026-12-30", "- [ ] C ^block-1")
+        assertEquals(lines to "abc", TaskIds.ensure(lines, 0, ids()))
+        assertEquals("  - [ ] B 📅 2026-12-30 🆔 new", TaskIds.ensure(lines, 1, ids("abc", "new")).first[1])
+        val (withId, id) = TaskIds.ensure(lines, 2, ids("new"))
+        assertEquals("- [ ] C 🆔 new ^block-1", withId[2])
+        assertEquals(id, MarkdownParser.parse(withId)[2].taskId)
+        assertEquals("2026-12-30", MarkdownParser.parse(TaskIds.ensure(lines, 1, ids("new")).first)[1].dueDate)
+    }
 }

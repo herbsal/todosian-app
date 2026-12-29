@@ -63,6 +63,7 @@ import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagNoteEdits
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.wrapContentWidth
 
 /** The filter bar for [tasks]; [settings] is `AppSettings.filterBar`. */
 @Composable
@@ -95,8 +96,18 @@ fun TaskFilterBar(
     modifier: Modifier = Modifier,
     /** Whether the chosen tags may be saved as a quick view. */
     canSaveView: Boolean = true,
+    /** Whether the tasks below can be selected; needs a [LocalTaskSelection]. */
+    canSelect: Boolean = true,
 ) {
-    if (model.chips.isEmpty() && !model.filter.isActive) return
+    val taskSelection = LocalTaskSelection.current?.takeIf { canSelect }
+    if (taskSelection?.active == true) {
+        SelectionHeader(taskSelection, modifier)
+        return
+    }
+    if (model.chips.isEmpty() && !model.filter.isActive) {
+        if (taskSelection != null) SelectButton(taskSelection, modifier.fillMaxWidth().wrapContentWidth(Alignment.End))
+        return
+    }
     val alternatives = remember(model.filter) { model.filter.asViewAlternatives() }.takeIf { canSaveView }
     var showSave by rememberSaveable { mutableStateOf(false) }
     if (showSave && alternatives != null) {
@@ -116,7 +127,8 @@ fun TaskFilterBar(
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     val openGroup = model.chips.firstOrNull { it.key == openKey } as? FilterChipItem.Group
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier.fillMaxWidth()) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
             items(model.chips, key = { it.key }) { chip ->
                 when (chip) {
                     is FilterChipItem.View -> ChoiceChip(
@@ -139,6 +151,8 @@ fun TaskFilterBar(
                     )
                 }
             }
+          }
+          if (taskSelection != null) SelectButton(taskSelection)
         }
         if (openGroup != null) {
             GroupPanel(openGroup, model, tasks, selection, onSelectionChange)

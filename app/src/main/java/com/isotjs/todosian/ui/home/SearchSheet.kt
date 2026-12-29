@@ -45,6 +45,11 @@ import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.ui.components.waitsForText
+import com.isotjs.todosian.data.model.dependencies
+import com.isotjs.todosian.data.model.linked
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalResources
 
 private sealed interface SearchHit {
     data class ListHit(val category: Category) : SearchHit
@@ -58,6 +63,7 @@ private const val MAX_HITS = 200
 @Composable
 internal fun SearchSheet(
     categories: List<Category>,
+    tasksPlugin: Boolean,
     onOpenCategory: (Uri) -> Unit,
     /** Shows the note; at the task when one is given. */
     onPreview: (Uri, Todo?) -> Unit,
@@ -67,6 +73,8 @@ internal fun SearchSheet(
     var query by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val links = remember(categories, tasksPlugin) { categories.dependencies(tasksPlugin) }
+    val resources = LocalResources.current
     val hits = remember(query, categories) { search(categories, query) }
 
     ModalBottomSheet(
@@ -109,7 +117,8 @@ internal fun SearchSheet(
                             },
                             modifier = Modifier.clickable { onOpenCategory(hit.category.uri) },
                         )
-                        is SearchHit.TaskHit -> ListItem(
+                        is SearchHit.TaskHit -> { val blockers = remember(hit, links) { hit.category.linked(hit.todo).let { links.blockersOf(it.vault, it.todo) } }
+                          ListItem(
                             headlineContent = { Text(hit.todo.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             overlineContent = hit.category.tree.parentOf(hit.todo)?.let { parent ->
                                 {
@@ -121,7 +130,10 @@ internal fun SearchSheet(
                                     )
                                 }
                             },
-                            supportingContent = { Text(hit.category.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = {
+                                val waits = if (blockers.isEmpty()) "" else " · " + waitsForText(resources, blockers.map { it.todo })
+                                Text(hit.category.displayName + waits, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            },
                             leadingContent = {
                                 Icon(
                                     if (hit.todo.isDone) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
@@ -133,8 +145,9 @@ internal fun SearchSheet(
                                     Icon(Icons.AutoMirrored.Filled.Article, contentDescription = stringResource(R.string.preview_show_in_note))
                                 }
                             },
-                            modifier = Modifier.clickable { onOpenCategory(hit.category.uri) },
-                        )
+                            modifier = Modifier.alpha(if (blockers.isEmpty()) 1f else 0.6f).clickable { onOpenCategory(hit.category.uri) },
+                          )
+                        }
                     }
                 }
             }

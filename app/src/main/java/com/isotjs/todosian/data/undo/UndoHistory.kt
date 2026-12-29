@@ -19,7 +19,15 @@ enum class UndoKind { CHECK, UNCHECK, EDIT, DELETE, MOVE, SNOOZE, CANCEL, SKIP }
 data class FileChange(val uri: String, val before: List<String>, val after: List<String>)
 
 /** An action that can be taken back: its kind, the task's text and the notes it changed. */
-data class UndoEntry(val id: Long, val kind: UndoKind, val label: String, val at: Long, val changes: List<FileChange>)
+data class UndoEntry(
+    val id: Long,
+    val kind: UndoKind,
+    val label: String,
+    val at: Long,
+    val changes: List<FileChange>,
+    /** Several tasks were changed at once, [label] says how many. */
+    val isBatch: Boolean = false,
+)
 
 /** Outcome of taking an action back or doing it again. */
 enum class UndoResult {
@@ -78,10 +86,10 @@ object UndoHistory {
     val recorded: SharedFlow<UndoEntry> = _recorded.asSharedFlow()
 
     @Synchronized
-    fun record(kind: UndoKind, label: String, changes: List<FileChange>, now: Long = System.currentTimeMillis()): UndoEntry? {
+    fun record(kind: UndoKind, label: String, changes: List<FileChange>, now: Long = System.currentTimeMillis(), isBatch: Boolean = false): UndoEntry? {
         val merged = UndoChanges.merge(changes).filterNot { UndoChanges.same(it.before, it.after) }
         if (merged.isEmpty()) return null
-        val entry = UndoEntry(nextId++, kind, label, now, merged)
+        val entry = UndoEntry(nextId++, kind, label, now, merged, isBatch)
         stack.push(entry)
         publish()
         _recorded.tryEmit(entry)
@@ -134,9 +142,32 @@ class UndoRecorder : AbstractCoroutineContextElement(UndoRecorder) {
 }
 
 /** Runs [block] and records the notes it writes as one action that can be taken back. */
-suspend fun <T> recordUndo(kind: UndoKind, label: String, block: suspend () -> T): T {
+suspend fun <T> recordUndo(kind: UndoKind, label: String, block: suspend () -> T): T = recordUndo(kind, { label }, isBatch = false, block)
+
+/** As above, with a [label] that is only known afterwards. */
+suspend fun <T> recordUndo(kind: UndoKind, label: (T) -> String, isBatch: Boolean, block: suspend () -> T): T {
     val recorder = UndoRecorder()
     val result = withContext(recorder) { block() }
-    UndoHistory.record(kind, label, recorder.changes())
+    UndoHistory.record(kind, label(result), recorder.changes(), isBatch = isBatch)
     return result
+}
+
+/** What became of taking an action back: what of it was [applied], and the notes [left] as they are. */
+data class UndoOutcome(val result: UndoResult, val applied: UndoEntry?, val left: List<String> = emptyList())
+
+/**
+ * Takes [entry] back, or does it again. When it changed several tasks where they are, a note that was
+ * changed since only keeps back its own ones; tasks moved between notes go back together or not at all.
+ */
+suspend fun undoWhatFits(entry: UndoEntry, apply: suspend (UndoEntry) -> UndoResult): UndoOutcome {
+    if (!entry.isBatch || entry.kind == UndoKind.MOVE) {
+        val result = apply(entry)
+        return UndoOutcome(result, entry.takeIf { result == UndoResult.DONE })
+    }
+    val results = entry.changes.map { it to apply(entry.copy(changes = listOf(it))) }
+    val done = results.filter { it.second == UndoResult.DONE }.map { it.first }
+    val left = results.filter { it.second != UndoResult.DONE }
+    return if (done.isEmpty()) UndoOutcome(left.first().second, null) else {
+        UndoOutcome(UndoResult.DONE, entry.copy(changes = done), left.map { it.first.uri })
+    }
 }

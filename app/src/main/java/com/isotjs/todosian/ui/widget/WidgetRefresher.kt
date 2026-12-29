@@ -1,9 +1,11 @@
 package com.isotjs.todosian.ui.widget
 
+import com.isotjs.todosian.ui.components.holdsUpText
 import com.isotjs.todosian.ui.components.shortLabel
 import com.isotjs.todosian.ui.components.parentLabel
 import android.content.Context
 import androidx.core.net.toUri
+import com.isotjs.todosian.utils.Dependencies
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
@@ -33,6 +35,10 @@ import com.isotjs.todosian.utils.SavedView
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import android.content.res.Resources
+import com.isotjs.todosian.ui.components.waitsForText
+import com.isotjs.todosian.data.model.dependencies
+import com.isotjs.todosian.data.model.linked
 
 internal val KEY_WIDGET_HAS_FOLDER = booleanPreferencesKey("widget_has_folder")
 internal val KEY_WIDGET_ACTIVE_COUNT = intPreferencesKey("widget_active_count")
@@ -175,6 +181,7 @@ internal data class WidgetSnapshot(
             prefs.remove(stringPreferencesKey("${prefix}display_text"))
             prefs.remove(stringPreferencesKey("${prefix}tag_line"))
             prefs.remove(stringPreferencesKey("${prefix}parent_label"))
+            prefs.remove(stringPreferencesKey("${prefix}link_label"))
             prefs.remove(stringPreferencesKey("${prefix}line_index"))
             prefs.remove(stringPreferencesKey("${prefix}is_done"))
             prefs.remove(stringPreferencesKey("${prefix}due_date"))
@@ -200,6 +207,7 @@ internal data class WidgetSnapshot(
             prefs[intPreferencesKey("${prefix}line_index")] = item.todo.lineIndex
             prefs[booleanPreferencesKey("${prefix}is_done")] = item.todo.isDone
             item.parentLabel?.let { prefs[stringPreferencesKey("${prefix}parent_label")] = it }
+            item.linkLabel?.let { prefs[stringPreferencesKey("${prefix}link_label")] = it }
             item.todo.dueDate?.let { prefs[stringPreferencesKey("${prefix}due_date")] = it }
             item.todo.reminder?.let { prefs[stringPreferencesKey("${prefix}reminder")] = it }
             item.todo.scheduledDate?.let { prefs[stringPreferencesKey("${prefix}scheduled_date")] = it }
@@ -243,6 +251,7 @@ internal data class WidgetSnapshot(
                         displayText = prefs[stringPreferencesKey("${prefix}display_text")] ?: text,
                         tagLine = prefs[stringPreferencesKey("${prefix}tag_line")] ?: "",
                         parentLabel = prefs[stringPreferencesKey("${prefix}parent_label")],
+                        linkLabel = prefs[stringPreferencesKey("${prefix}link_label")],
                     )
                 )
             }
@@ -317,6 +326,7 @@ object WidgetRefresher {
             val selections = widgetStates.map { WidgetSelection.from(it) }
             val showCompletedFlags = widgetStates.map { it[KEY_SHOW_COMPLETED] ?: true }
 
+            val links = categories.dependencies(appSettings.enableTasksPluginSupport)
             val savedViews = if (selections.any { it.isView }) fileRepository.getSavedViews() else emptyList()
             val hasFolder = fileRepository.getFolderUri() != null
             val tagsByList = mutableMapOf<String, TagDefinitions>()
@@ -328,6 +338,8 @@ object WidgetRefresher {
                     hasFolder = hasFolder,
                     categories = if (vault != null) categories.filter { it.vault == vault.uri } else categories,
                     selection = selections[index],
+                    links = links,
+                    resources = context.resources,
                     view = selections[index].takeIf { it.isView }?.let { selection ->
                         savedViews.firstOrNull { it.name == selection.viewName && it.folder == selection.viewFolder }
                             ?: savedViews.firstOrNull { it.name.equals(selection.viewName, ignoreCase = true) }
@@ -391,6 +403,8 @@ object WidgetRefresher {
         hasFolder: Boolean,
         categories: List<Category>,
         selection: WidgetSelection,
+        links: Dependencies,
+        resources: Resources,
         view: SavedView?,
         showCompleted: Boolean,
         focusTitle: String = "",
@@ -398,13 +412,15 @@ object WidgetRefresher {
         selection.focus?.let { focus ->
             // Daily focus: the chosen tasks from all lists by due date, earliest first.
             val today = LocalDate.now()
+            val shown = links.focus { focus.matches(it.todo, today) }
             val focusItems = categories.flatMap { category ->
-                category.todos.filter { focus.matches(it, today) }.map { todo ->
+                category.todos.filter { category.linked(it) in shown }.map { todo ->
                     WidgetTaskItem(
                         categoryUri = category.uri.toString(),
                         categoryName = category.displayName,
                         todo = todo,
                         parentLabel = parentLabelOf(category, todo),
+                        linkLabel = shown.waiterOf(category.linked(todo).key)?.let { holdsUpText(resources, it, today) },
                     )
                 }
             }.sortedWith(compareBy<WidgetTaskItem> { DailyFocusFilter.dayOf(it.todo).orEmpty() }.thenBy { it.categoryName.lowercase() }.thenBy { it.todo.lineIndex })
@@ -457,6 +473,8 @@ object WidgetRefresher {
                         categoryName = category.displayName,
                         todo = todo,
                         parentLabel = parentLabelOf(category, todo),
+                        linkLabel = category.linked(todo).let { links.blockersOf(it.vault, it.todo) }.takeIf { it.isNotEmpty() }
+                            ?.let { blockers -> waitsForText(resources, blockers.map { it.todo }) },
                     )
                 }
         }

@@ -74,6 +74,8 @@ internal fun TaskEditSheet(
     onSave: (TaskEdit) -> Unit,
     /** Skips or gives up the task as it is in its note; null where it differs from it. */
     onAction: ((TaskAction) -> Unit)? = null,
+    /** Where the task is, to choose what it waits for; null hides that. */
+    place: TaskPlaceInVault? = null,
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -123,6 +125,7 @@ internal fun TaskEditSheet(
                 definitions = definitions,
                 settings = settings,
                 appSettingsRepository = appSettingsRepository,
+                place = place,
             )
             if (onAction != null) {
                 TaskEndActions(
@@ -171,6 +174,8 @@ internal fun TaskEditFields(
     /** More buttons on the text field, before and after the one for the AI. */
     buttonsBefore: @Composable () -> Unit = {},
     buttonsAfter: @Composable () -> Unit = {},
+    /** Where the task is, to choose what it waits for; null hides that. */
+    place: TaskPlaceInVault? = null,
 ) {
     val scope = rememberCoroutineScope()
     val textIntoView = remember { BringIntoViewRequester() }
@@ -232,6 +237,9 @@ internal fun TaskEditFields(
                 .bringIntoViewRequester(metaIntoView)
                 .onFocusEvent { if (it.isFocused) scope.launch { metaIntoView.bringIntoView() } },
         )
+        if (place != null && todo?.isDone != true) {
+            WaitForEditor(place = place, todo = todo, meta = meta, onMetaChange = onMetaChange, settings = settings)
+        }
         DateCheckHints(
             meta = meta,
             onMetaChange = onMetaChange,

@@ -196,6 +196,8 @@ import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import com.isotjs.todosian.data.settings.UnblockedAlerts
+import androidx.compose.material.icons.outlined.LockOpen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -273,6 +275,7 @@ fun SettingsScreen(
     var showFolderWatchDialog by remember { mutableStateOf(false) }
     var showIndexDialog by remember { mutableStateOf(false) }
     var showDeletedNoteDialog by remember { mutableStateOf(false) }
+    var showUnblockedDialog by remember { mutableStateOf(false) }
     var showTaskIdDialog by remember { mutableStateOf(false) }
     var showConflictModeDialog by remember { mutableStateOf(false) }
     var showMergedConflictsDialog by remember { mutableStateOf(false) }
@@ -496,6 +499,16 @@ fun SettingsScreen(
             selected = settings.deletedNoteReminders,
             onSelected = { appSettingsRepository.setDeletedNoteReminders(it) },
             onDismiss = { showDeletedNoteDialog = false },
+        )
+    }
+
+    if (showUnblockedDialog) {
+        SingleChoiceDialog(
+            title = stringResource(R.string.settings_unblocked),
+            options = UnblockedAlerts.entries.map { ChoiceOption(it, unblockedAlertsLabel(it)) },
+            selected = settings.unblockedAlerts,
+            onSelected = { appSettingsRepository.setUnblockedAlerts(it) },
+            onDismiss = { showUnblockedDialog = false },
         )
     }
 
@@ -1419,6 +1432,15 @@ fun SettingsScreen(
                                     subtitle = deletedNoteRemindersLabel(settings.deletedNoteReminders),
                                     onClick = { showDeletedNoteDialog = true },
                                 )
+
+                                SettingsDivider()
+
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.LockOpen,
+                                    title = stringResource(R.string.settings_unblocked),
+                                    subtitle = unblockedAlertsLabel(settings.unblockedAlerts),
+                                    onClick = { showUnblockedDialog = true },
+                                )
                             }
                         }
                     }
@@ -2240,3 +2262,11 @@ private fun AiSettingsGroup(settings: AppSettings, appSettingsRepository: AppSet
         AiSettingsPanel(settings = settings, appSettingsRepository = appSettingsRepository)
     }
 }
+
+@Composable
+private fun unblockedAlertsLabel(mode: UnblockedAlerts): String = stringResource(
+    when (mode) {
+        UnblockedAlerts.ALWAYS -> R.string.settings_unblocked_always
+        UnblockedAlerts.EXTERNAL -> R.string.settings_unblocked_external
+    },
+)

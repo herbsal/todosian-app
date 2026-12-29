@@ -1,5 +1,7 @@
 package com.isotjs.todosian.ui.home
 
+import com.isotjs.todosian.ui.components.LocalTaskSelection
+import com.isotjs.todosian.ui.components.SelectionSource
 import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -135,6 +137,20 @@ internal fun HomeTaskSections(
     filter: TaskFilter? = null,
 ) {
     val unfolded = rememberUnfoldedTasks()
+    LocalTaskSelection.current?.let { selection ->
+        val matching = remember(categories, filter) {
+            categories.associateWith { c -> c.openTodos.filter { filter == null || filter.matches(it.text, c.vault?.toString(), c.pathInVault) } }
+        }
+        val pool = remember(matching) { matching.flatMap { (category, todos) -> todos.map { category.item(it) } } }
+        // "All" means the ones in sight, not those behind "+ n more" or in a folded list.
+        val shown = remember(matching, settings, tagDefinitions) {
+            matching.filterKeys { it.uri.toString() !in settings.homeCollapsed }.flatMap { (category, todos) ->
+                val definitions = tagDefinitions[category.uri] ?: TagDefinitions.EMPTY
+                (if (filter != null) todos else previewTasks(category, settings.homeTasksPerList, settings, definitions)).map { category.item(it) }
+            }
+        }
+        SelectionSource(selection, pool, shown)
+    }
     LazyColumn(
         contentPadding = PaddingValues(bottom = 96.dp),
         modifier = modifier.fillMaxSize(),
@@ -316,6 +332,18 @@ internal fun CalendarTab(
     val definitionsOf: (Uri) -> TagDefinitions = { tagDefinitions[it] ?: TagDefinitions.EMPTY }
     val byDate = remember(tasks) {
         tasks.mapNotNull { task -> CalendarAgenda.dateOf(task.todo)?.let { it to task } }.groupBy({ it.first }, { it.second })
+    }
+
+    LocalTaskSelection.current?.let { selection ->
+        val shown = remember(tasks, byDate, mode, selected) {
+            val day = LocalDate.parse(selected)
+            when {
+                mode == CalendarMode.AGENDA -> tasks
+                day == today -> byDate.filterKeys { it <= today }.values.flatten()
+                else -> byDate[day].orEmpty()
+            }
+        }
+        SelectionSource(selection, tasks, shown)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
