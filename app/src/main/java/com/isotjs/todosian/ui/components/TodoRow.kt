@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import com.isotjs.todosian.utils.DateUrgency
 import com.isotjs.todosian.utils.RelativeDay
@@ -63,6 +64,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.AddCircle
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -207,6 +209,8 @@ fun TodoRow(
                 ) {
                     RoundCheckbox(
                         checked = todo.isDone,
+                        inProgress = todo.isInProgress,
+                        cancelled = todo.isCancelled,
                         onToggle = onToggle,
                         accent = priorityColorFor(todo.priority),
                     )
@@ -252,7 +256,10 @@ fun TodoRow(
                             enableTasksPluginSupport = enableTasksPluginSupport,
                             useEmojisInUi = useEmojisInUi,
                             badges = otherBadges,
-                        ) + listOfNotNull(hint?.let { TodoMetaItem(text = dateHintLabel(it), tone = MetaTone.URGENT) })
+                        ) + listOfNotNull(
+                            hint?.let { TodoMetaItem(text = dateHintLabel(it), tone = MetaTone.URGENT) },
+                            if (todo.isCancelled) TodoMetaItem(text = stringResource(R.string.task_cancelled)) else null,
+                        )
                         if (metaItems.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(2.dp))
                             TodoMetaLine(items = metaItems, muted = todo.isDone)
@@ -359,13 +366,19 @@ fun groupedRowShape(index: Int, count: Int, radius: Dp = 16.dp): Shape = when {
     else -> RectangleShape
 }
 
-/** A round check circle like in most todo apps; its ring takes the priority colour. */
+/**
+ * A round check circle like in most todo apps; its ring takes the priority colour. Half full for a
+ * task in progress, with a line instead of the tick for one that was given up.
+ */
 @Composable
 private fun RoundCheckbox(
     checked: Boolean,
+    inProgress: Boolean,
+    cancelled: Boolean,
     onToggle: () -> Unit,
     accent: Color?,
 ) {
+    val progressLabel = stringResource(R.string.cd_task_in_progress)
     val ringColor = accent ?: MaterialTheme.colorScheme.outline
     val fillColor by animateColorAsState(
         targetValue = if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
@@ -377,7 +390,8 @@ private fun RoundCheckbox(
         modifier = Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() }),
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .then(if (inProgress) Modifier.semantics { stateDescription = progressLabel } else Modifier),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -388,11 +402,12 @@ private fun RoundCheckbox(
                     width = 2.dp,
                     color = if (checked) MaterialTheme.colorScheme.primary else ringColor,
                     shape = CircleShape,
-                ),
+                )
+                .then(if (inProgress) Modifier.clip(CircleShape).drawBehind { drawRect(ringColor, topLeft = Offset(0f, size.height / 2)) } else Modifier),
         ) {
             if (checked) {
                 Icon(
-                    imageVector = Icons.Filled.Check,
+                    imageVector = if (cancelled) Icons.Filled.Remove else Icons.Filled.Check,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(14.dp),

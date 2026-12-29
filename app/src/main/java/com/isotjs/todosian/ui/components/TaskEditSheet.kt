@@ -44,6 +44,7 @@ import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
+import com.isotjs.todosian.utils.TaskAction
 import com.isotjs.todosian.utils.TaskTree
 import com.isotjs.todosian.utils.toMeta
 import kotlinx.coroutines.launch
@@ -71,6 +72,8 @@ internal fun TaskEditSheet(
     affected: (ParentTagChange) -> List<Todo>,
     onDismiss: () -> Unit,
     onSave: (TaskEdit) -> Unit,
+    /** Skips or gives up the task as it is in its note; null where it differs from it. */
+    onAction: ((TaskAction) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -121,6 +124,16 @@ internal fun TaskEditSheet(
                 settings = settings,
                 appSettingsRepository = appSettingsRepository,
             )
+            if (onAction != null) {
+                TaskEndActions(
+                    todo = todo,
+                    tree = tree,
+                    enableTasksPlugin = settings.enableTasksPluginSupport,
+                    enabled = text == todo.text && meta == todo.toMeta(),
+                    onAction = { action -> close { onAction(action) } },
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
             Row(
                 horizontalArrangement = Arrangement.End,

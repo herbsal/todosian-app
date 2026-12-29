@@ -98,13 +98,34 @@ object TaskCompletion {
         return Repetition(lines, tree, options, today, markers).finish(todo, next)
     }
 
+    /**
+     * Gives up the task at [lineIndex], with its open subtasks if [withSubtasks]: it no longer needs
+     * doing, but stays in the note. A repeating task ends with it. Null when there is no open task.
+     */
+    fun cancel(
+        lines: List<String>,
+        lineIndex: Int,
+        enableTasksPlugin: Boolean,
+        withSubtasks: Boolean,
+        today: LocalDate = LocalDate.now(),
+        markers: TaskMarkers = TaskMarkers.Default,
+    ): List<String>? {
+        val tree = TaskTree(MarkdownParser.parse(lines, markers))
+        val todo = tree.at(lineIndex)?.takeIf { !it.isDone } ?: return null
+        val ended = hashSetOf(lineIndex)
+        if (withSubtasks) tree.openSubtasksOf(todo).mapTo(ended) { it.lineIndex }
+        return lines.mapIndexed { index, line ->
+            if (index in ended) MarkdownParser.cancelledLine(line, enableTasksPlugin, today, markers) else line
+        }
+    }
+
     /** The days the subtasks move by when their task goes from [meta] to [next]. */
     private fun shiftDays(meta: MarkdownParser.TasksMeta, next: MarkdownParser.TasksMeta, today: LocalDate): Long =
         ChronoUnit.DAYS.between(meta.day() ?: today, next.day() ?: today)
 
     /** The subtasks that come back with the next date, not those that repeat by themselves. */
     private fun plainSubtasksOf(todo: Todo, tree: TaskTree): List<Todo> =
-        tree.childrenOf(todo).filter { it.recurrence.isNullOrBlank() }.flatMap { listOf(it) + plainSubtasksOf(it, tree) }
+        tree.childrenOf(todo).filter { it.recurrence.isNullOrBlank() && !it.isCancelled }.flatMap { listOf(it) + plainSubtasksOf(it, tree) }
 
     /** Non-task lines right below the task at [line] that are indented deeper: notes on it. */
     private fun notesBelow(lines: List<String>, line: Int): IntRange {
@@ -133,7 +154,7 @@ object TaskCompletion {
         fun finish(todo: Todo, next: MarkdownParser.TasksMeta): List<String> {
             val line = lines[todo.lineIndex]
             old[todo.lineIndex] = MarkdownParser.finishedLine(line, true, today, markers)
-            new += MarkdownParser.withMeta(line, markers) { next }.replaceFirst("- [x]", "- [ ]")
+            new += MarkdownParser.reopenedLine(line, markers, asCopy = false) { next }
             val days = shiftDays(todo.toMeta(), next, today)
             tree.childrenOf(todo).forEach { carry(it, days, moving = false) }
             return lines.subList(0, todo.lineIndex) + new + old.drop(todo.lineIndex).filterNotNull()
@@ -142,6 +163,7 @@ object TaskCompletion {
         /** [moving]: the parent leaves the old block, so everything below it has to come along. */
         private fun carry(todo: Todo, days: Long, moving: Boolean) {
             when {
+                todo.isCancelled -> carryCancelled(todo, moving)
                 !todo.recurrence.isNullOrBlank() -> carryRepeating(todo, moving)
                 todo.isDone || (completeOpen && !moving) -> {
                     if (moving) old[todo.lineIndex] = null
@@ -167,14 +189,25 @@ object TaskCompletion {
                     val days = shiftDays(todo.toMeta(), next, today)
                     tree.childrenOf(todo).forEach { carry(it, days, moving = false) }
                 }
-                moving || (!todo.isDone && !completeOpen) -> (listOf(todo) + tree.subtasksOf(todo)).forEach {
-                    old[it.lineIndex] = null
-                    new += lines[it.lineIndex]
-                    moveNotes(it)
-                }
+                moving || (!todo.isDone && !completeOpen) -> moveAsItIs(todo)
                 // Finished repetitions stay with the finished task.
                 completeOpen -> (listOf(todo) + tree.openSubtasksOf(todo)).filter { !it.isDone }.forEach(::finishOld)
             }
+        }
+
+        /** A step given up does not come back; it only comes along when something open is below it. */
+        private fun carryCancelled(todo: Todo, moving: Boolean) {
+            val open = tree.openSubtasksOf(todo)
+            when {
+                moving || (open.isNotEmpty() && !completeOpen) -> moveAsItIs(todo)
+                else -> open.forEach(::finishOld)
+            }
+        }
+
+        private fun moveAsItIs(todo: Todo) = (listOf(todo) + tree.subtasksOf(todo)).forEach {
+            old[it.lineIndex] = null
+            new += lines[it.lineIndex]
+            moveNotes(it)
         }
 
         private fun moved(meta: MarkdownParser.TasksMeta, days: Long): MarkdownParser.TasksMeta {
@@ -219,10 +252,10 @@ object TaskCompletion {
         /** False when the block does not look as it was written. */
         fun compare(newTasks: List<Todo>, oldTasks: List<Todo>, top: Boolean): Boolean = newTasks.all { task ->
             val repeats = !task.recurrence.isNullOrBlank()
-            val original = oldTasks.firstOrNull { !repeats && it.isDone && it.recurrence.isNullOrBlank() && it.text == task.text }
+            val original = oldTasks.firstOrNull { !repeats && it.isDone && !it.isCancelled && it.recurrence.isNullOrBlank() && it.text == task.text }
             when {
                 original != null ->
-                    task.toMeta().copy(createdDate = null) == original.toMeta().copy(createdDate = null, completionDate = null).shifted(days) &&
+                    task.toMeta().copy(createdDate = null) == original.toMeta().copy(createdDate = null, completionDate = null, dependsOn = null).shifted(days) &&
                         compare(tree.childrenOf(task), tree.childrenOf(original), top = false)
                 // It moved here from the finished block. On the day of completion its old date is unknown.
                 !top || (!repeats && task.toMeta().day() == doneOn) -> false

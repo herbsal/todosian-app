@@ -6,6 +6,7 @@ import com.isotjs.todosian.utils.ListRow
 import com.isotjs.todosian.utils.ListBlocks
 import com.isotjs.todosian.utils.DateChecks
 import com.isotjs.todosian.ui.components.AskWhenSheetIsUp
+import com.isotjs.todosian.ui.components.TaskEndActions
 import com.isotjs.todosian.ui.components.subtaskBadge
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.ui.components.DateCheckHints
@@ -246,17 +247,7 @@ fun CategoryScreen(
         }
         sheetMode = TodoSheetMode.Edit(todo)
         sheetText = todo.text
-        sheetMeta = MarkdownParser.TasksMeta(
-            dueDate = todo.dueDate,
-            startDate = todo.startDate,
-            scheduledDate = todo.scheduledDate,
-            completionDate = todo.completionDate,
-            createdDate = todo.createdDate,
-            priority = todo.priority,
-            recurrence = todo.recurrence,
-            onCompletion = todo.onCompletion,
-            reminder = todo.reminder,
-        )
+        sheetMeta = todo.toMeta()
     }
     // A task tapped in the widget opens for editing once the list is read: found by its line and text.
     var openedFromWidget by rememberSaveable { mutableStateOf(false) }
@@ -363,6 +354,12 @@ fun CategoryScreen(
             title = if (plan.isEdit) R.string.category_edit_todo_title else R.string.subtask_plan_title,
             initialStep = plan.openStep,
             onShowNote = { previewTodo = it },
+            onAction = if (sheetMode != null) null else {
+                { todo, action ->
+                    subtaskPlan = null
+                    viewModel.act(todo, action, settings.enableTasksPluginSupport)
+                }
+            },
             onDismiss = { subtaskPlan = null },
             onDone = {
                 if (plan.isChanged) {
@@ -532,6 +529,21 @@ fun CategoryScreen(
                         onMovesChange = { sheetMoves = it },
                     )
                 }
+                TaskEndActions(
+                    todo = mode.todo,
+                    tree = sheetTree,
+                    enableTasksPlugin = settings.enableTasksPluginSupport,
+                    enabled = !changed,
+                    onAction = { action ->
+                        viewModel.act(mode.todo, action, settings.enableTasksPluginSupport)
+                        scope.launch {
+                            closingSheet = true
+                            todoSheetState.hide()
+                            closeSheet()
+                        }
+                    },
+                    modifier = Modifier.padding(top = 8.dp),
+                )
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     horizontalArrangement = Arrangement.End,

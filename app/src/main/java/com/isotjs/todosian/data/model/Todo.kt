@@ -23,6 +23,7 @@ fun TasksPriority?.priorityRank(): Int {
 data class Todo(
     val id: String,
     val text: String,
+    /** Nothing left to do: finished (`[x]`) or [isCancelled]. */
     val isDone: Boolean,
     val lineIndex: Int,
     val indentLevel: Int = 0,
@@ -41,4 +42,11 @@ data class Todo(
     val taskId: String? = null,
     /** Line of the task this one is a subtask of; null for a task of its own. */
     val parentLine: Int? = null,
+    /** `[-]` in Obsidian Tasks: not needed any more. Such a task is also [isDone]. */
+    val isCancelled: Boolean = false,
+    /** `[/]` in Obsidian Tasks: started, still open. */
+    val isInProgress: Boolean = false,
+    val cancelledDate: String? = null, // ❌ YYYY-MM-DD
+    /** The 🆔 values of the tasks this one waits for. */
+    val dependsOn: List<String> = emptyList(), // ⛔ id,id
 )

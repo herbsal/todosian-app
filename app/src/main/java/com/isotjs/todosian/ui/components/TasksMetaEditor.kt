@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AddCircle
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -209,6 +210,8 @@ fun TasksMetaEditor(
                 // Created is set by itself for a new task; done when checking it off.
                 if (isAdd) null else DateField(R.string.category_tasks_created_label, "➕", Icons.Outlined.AddCircle, meta.createdDate) { meta.copy(createdDate = it) },
                 if (isAdd) null else DateField(R.string.category_tasks_done_label, "✅", Icons.Outlined.CheckCircle, meta.completionDate) { meta.copy(completionDate = it) },
+                // Only shown when set, like the box that belongs to it.
+                if (meta.cancelledDate == null) null else DateField(R.string.category_tasks_cancelled_label, "❌", Icons.Outlined.Block, meta.cancelledDate) { meta.copy(cancelledDate = it) },
             )
             dates.filter { it.value != null }.forEach { field ->
                 val label = stringResource(field.label)

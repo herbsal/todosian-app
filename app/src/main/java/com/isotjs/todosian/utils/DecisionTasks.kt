@@ -16,6 +16,9 @@ sealed interface TaskDecision {
     data class Someday(val months: Int) : TaskDecision
     data class Done(val options: CompletionOptions = CompletionOptions()) : TaskDecision
     data object Delete : TaskDecision
+
+    /** Not needed any more, or left out once. */
+    data class Act(val action: TaskAction) : TaskDecision
 }
 
 /** Why a task needs a decision. */
@@ -95,6 +98,7 @@ object DecisionTasks {
         val todo = SubtaskPlan.find(MarkdownParser.parse(lines, markers), expected) ?: return null
         return when (decision) {
             is TaskDecision.Done -> TaskCompletion.toggle(lines, todo.lineIndex, tasksPlugin, decision.options, now.toLocalDate(), markers)
+            is TaskDecision.Act -> decision.action.apply(lines, todo.lineIndex, tasksPlugin, markers, now.toLocalDate())
             TaskDecision.Delete -> MarkdownParser.tryDeleteTodoWithSubtasks(lines, todo.lineIndex)
             is TaskDecision.MoveTo -> write(lines, todo, withoutSomeday(todo.text), movedTo(todo, decision.day, now), markers)
             is TaskDecision.Someday -> {

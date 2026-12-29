@@ -12,7 +12,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.isotjs.todosian.R
+import com.isotjs.todosian.ui.components.dayLabel
 import com.isotjs.todosian.ui.theme.TodosianTheme
+import com.isotjs.todosian.utils.TodoDates
+import java.time.LocalDate
 
 /**
  * The "Later" choice of a ⏰ reminder: a small dialog over whatever is on screen. A notification
@@ -29,6 +32,8 @@ class SnoozeActivity : ComponentActivity() {
         }
         // As in the notification: tags as symbols ("⏱ 5 Min"), not as #tags.
         val title = (extras.getString(TaskReminderScheduler.EXTRA_DISPLAY_TEXT) ?: extras.getString(TaskReminderScheduler.EXTRA_TEXT)).orEmpty()
+        val today = LocalDate.now()
+        val skipTo = TodoDates.parseDate(extras.getString(TaskReminderScheduler.EXTRA_SKIP_TO))?.takeIf { it >= today }
         setContent {
             TodosianTheme {
                 AlertDialog(
@@ -46,6 +51,11 @@ class SnoozeActivity : ComponentActivity() {
                             ).forEach { (action, label) ->
                                 TextButton(onClick = { choose(action, extras) }, modifier = Modifier.fillMaxWidth()) {
                                     Text(text = stringResource(label))
+                                }
+                            }
+                            if (skipTo != null) {
+                                TextButton(onClick = { choose(TaskReminderReceiver.ACTION_SKIP, extras) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(text = stringResource(R.string.skip_repetition_to, dayLabel(skipTo, today)))
                                 }
                             }
                         }

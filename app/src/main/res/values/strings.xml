@@ -83,6 +83,7 @@
     <string name="category_tasks_reminder_label">Reminder</string>
     <string name="category_tasks_start_label">Start</string>
     <string name="category_tasks_scheduled_label">Scheduled</string>
+    <string name="category_tasks_cancelled_label">Given up</string>
     <string name="category_tasks_done_label">Done</string>
     <string name="category_tasks_recurrence_label">Recurrence</string>
 
@@ -652,6 +653,8 @@
     <string name="undo_deleted">Deleted: %1$s</string>
     <string name="undo_moved">Moved: %1$s</string>
     <string name="undo_snoozed">Remind later: %1$s</string>
+    <string name="undo_cancelled">No longer needed: %1$s</string>
+    <string name="undo_skipped">Skipped once: %1$s</string>
     <string name="undo_action">Undo</string>
     <string name="redo_action">Redo</string>
     <string name="undo_done">Undone: %1$s</string>
@@ -946,6 +949,17 @@
     <string name="subtasks_all_done">All subtasks done. “%1$s” too?</string>
     <string name="subtasks_all_done_action">Tick off</string>
     <string name="cd_subtask_of">Subtask of %1$s</string>
+    <string name="cancel_task">No longer needed</string>
+    <string name="cancel_task_title">“%1$s” no longer needed?</string>
+    <string name="cancel_task_repeats">The task repeats. If you no longer need it, no next date follows.</string>
+    <string name="cancel_task_skip_instead">Just skip → %1$s</string>
+    <string name="cancel_task_all">All %1$d no longer needed</string>
+    <string name="cancel_task_only">Only the main task</string>
+    <string name="cancel_task_confirm">No longer needed</string>
+    <string name="task_cancelled">no longer needed</string>
+    <string name="cd_task_in_progress">In progress</string>
+    <string name="skip_repetition_to">Skip → %1$s</string>
+    <string name="skip_repetition">Skip this date</string>
     <string name="complete_title">Finish “%1$s”</string>
     <plurals name="complete_open_subtasks">
         <item quantity="one">%1$d subtask still open</item>

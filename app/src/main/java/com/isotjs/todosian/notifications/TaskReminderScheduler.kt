@@ -63,6 +63,8 @@ object TaskReminderScheduler {
     const val EXTRA_TASK_ID = "task_id"
     const val EXTRA_PARENT_TEXT = "parent_text"
     const val EXTRA_STEPS = "steps"
+    /** The day a repeating task moves to when this time is skipped. */
+    const val EXTRA_SKIP_TO = "skip_to"
 
     private const val TAG = "TaskReminderScheduler"
     private const val STATE_PREFS = "task_reminder_state"

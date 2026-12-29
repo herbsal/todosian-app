@@ -32,10 +32,16 @@ const val REMINDER_MARKER = "⏰"
 
 /** Obsidian Tasks id field: `🆔 a1b2c3`. */
 const val TASK_ID_MARKER = "🆔"
+
+/** Obsidian Tasks field for the tasks this one waits for: `⛔ a1b2c3,d4e5f6`. */
+const val DEPENDS_ON_MARKER = "⛔"
+
+/** Obsidian Tasks date of a task that was given up (`[-]`): `❌ 2026-11-24`. */
+const val CANCELLED_MARKER = "❌"
 private val REMINDER_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 object MarkdownParser {
-    private val todoRegex = Regex("""^([ \t]*)- \[(x| )\] (.*)$""")
+    private val todoRegex = Regex("""^([ \t]*)- \[([ xX/\-])\] (.*)$""")
 
     // Headings and list items that are not tasks: they end the task above for what follows deeper.
     private val structureRegex = Regex("""^([ \t]*)(?:#{1,6}|[-*+]|\d+[.)])(?:\s.*)?$""")
@@ -49,6 +55,9 @@ object MarkdownParser {
 
     // Obsidian Tasks id field (`🆔 a1b2c3`); also the target of ⛔ dependencies.
     private val idSuffixRegex = Regex("""\s$TASK_ID_MARKER\s*([A-Za-z0-9_-]+)\s*$""")
+
+    private val dependsOnSuffixRegex =
+        Regex("""\s$DEPENDS_ON_MARKER\x{FE0F}?\s*([A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*)\s*$""")
 
     // An Obsidian block id at the very end of the line; it stays part of the text.
     private val blockIdRegex = Regex("""\s\^([A-Za-z0-9-]+)\s*$""")
@@ -145,6 +154,11 @@ object MarkdownParser {
     private fun completionAnywhereRegex(marker: String) =
         Regex("""\s${Regex.escape(marker)}\s*\d{4}-\d{2}-\d{2}(?=\s|$)""")
 
+    private const val CANCELLED = "-"
+    private const val IN_PROGRESS = "/"
+
+    private fun isDoneMark(mark: String): Boolean = mark == "x" || mark == "X" || mark == CANCELLED
+
     private fun isTodoLine(line: String): Boolean = todoRegex.matches(line)
 
     /**
@@ -187,14 +201,14 @@ object MarkdownParser {
             while (open.isNotEmpty() && open.last().second >= level) open.removeLast()
             val parentLine = open.lastOrNull()?.first
             open.addLast(index to level)
-            val isDone = match.groupValues[2] == "x"
+            val mark = match.groupValues[2]
             val remainder = match.groupValues[3]
 
             val parsed = parseRemainder(remainder, markers)
             Todo(
                 id = UUID.randomUUID().toString(),
                 text = parsed.mainText,
-                isDone = isDone,
+                isDone = isDoneMark(mark),
                 lineIndex = index,
                 indentLevel = level,
                 dueDate = parsed.meta.dueDate,
@@ -208,6 +222,10 @@ object MarkdownParser {
                 reminder = parsed.meta.reminder,
                 taskId = parsed.meta.id ?: blockIdRegex.find(parsed.mainText)?.let { "^" + it.groupValues[1] },
                 parentLine = parentLine,
+                isCancelled = mark == CANCELLED,
+                isInProgress = mark == IN_PROGRESS,
+                cancelledDate = parsed.meta.cancelledDate,
+                dependsOn = parsed.meta.dependsOn.orEmpty(),
             )
         }
     }
@@ -226,16 +244,17 @@ object MarkdownParser {
         val match = todoRegex.matchEntire(line) ?: return lines
 
         val indentPrefix = match.groupValues[1]
-        val isDone = match.groupValues[2] == "x"
+        val isDone = isDoneMark(match.groupValues[2])
+        val wasCancelled = match.groupValues[2] == CANCELLED
         val remainder = match.groupValues[3]
         val newMark = if (isDone) " " else "x"
 
         val todayStr = today.toString()
 
         val newRemainder = if (!enableTasksPlugin) {
-            remainder
+            if (wasCancelled) removeEndDates(remainder, markers) else remainder
         } else {
-            val withoutDoneDate = removeCompletionDate(remainder, markers)
+            val withoutDoneDate = removeEndDates(remainder, markers)
             if (!isDone) {
                 withoutDoneDate + " ${markers.done} $todayStr"
             } else {
@@ -250,7 +269,8 @@ object MarkdownParser {
 
         // Unchecking a recurring task takes back the next one its checking added above it, as long
         // as that line is still exactly as it was written; checking it again would add a second one.
-        if (isDone && enableTasksPlugin && lineIndex > 0) {
+        // Giving a task up added none.
+        if (isDone && !wasCancelled && enableTasksPlugin && lineIndex > 0) {
             val parsed = parseRemainder(remainder, markers)
             val rule = parsed.meta.recurrence?.takeIf { it.isNotBlank() }
             val doneOn = parsed.meta.completionDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -488,8 +508,9 @@ object MarkdownParser {
         val match = todoRegex.matchEntire(line) ?: return lines
         val indentPrefix = match.groupValues[1]
         val mark = match.groupValues[2]
-        // The edit sheet does not know the 🆔; the task keeps it, or dependencies on it would break.
-        val keptId = meta?.id ?: parseRemainder(match.groupValues[3], markers).meta.id
+        // Fields an edit does not know, like the 🆔, stay, or dependencies would break.
+        val old = parseRemainder(match.groupValues[3], markers).meta
+        val kept = TasksMeta(id = meta?.id ?: old.id, dependsOn = meta?.dependsOn ?: old.dependsOn)
 
         val resolvedMeta = if (enableTasksPlugin) meta else null
         val newLine = buildString {
@@ -498,8 +519,8 @@ object MarkdownParser {
             append(mark)
             append("] ")
             append(cleaned)
-            val suffix = resolvedMeta?.copy(id = keptId)?.toSuffixString(markers)
-                ?: keptId?.let { " $TASK_ID_MARKER $it" }.orEmpty()
+            val suffix = resolvedMeta?.copy(id = kept.id, dependsOn = kept.dependsOn)?.toSuffixString(markers)
+                ?: kept.copy(cancelledDate = old.cancelledDate).toSuffixString(markers)
             if (suffix.isNotEmpty()) append(suffix)
         }
 
@@ -571,6 +592,8 @@ object MarkdownParser {
             createdDate = if (meta.createdDate != null) today.toString() else null,
             reminder = nextReminder(meta, next, rule, today),
             id = null,
+            cancelledDate = null,
+            dependsOn = null,
         )
     }
 
@@ -589,8 +612,16 @@ object MarkdownParser {
     internal fun finishedLine(line: String, enableTasksPlugin: Boolean, today: LocalDate, markers: TaskMarkers): String {
         val match = todoRegex.matchEntire(line) ?: return line
         val remainder = match.groupValues[3]
-        val done = if (enableTasksPlugin) removeCompletionDate(remainder, markers) + " ${markers.done} $today" else remainder
+        val done = if (enableTasksPlugin) removeEndDates(remainder, markers) + " ${markers.done} $today" else remainder
         return "${match.groupValues[1]}- [x] ${done.trimEnd()}"
+    }
+
+    /** The open task [line] given up: not finished, and nothing comes after it. */
+    internal fun cancelledLine(line: String, enableTasksPlugin: Boolean, today: LocalDate, markers: TaskMarkers): String {
+        val match = todoRegex.matchEntire(line) ?: return line
+        val remainder = match.groupValues[3]
+        val ended = if (enableTasksPlugin) removeEndDates(remainder, markers) + " $CANCELLED_MARKER $today" else remainder
+        return "${match.groupValues[1]}- [$CANCELLED] ${ended.trimEnd()}"
     }
 
     /**
@@ -600,7 +631,8 @@ object MarkdownParser {
     internal fun reopenedLine(line: String, markers: TaskMarkers, asCopy: Boolean, change: (TasksMeta) -> TasksMeta): String {
         val match = todoRegex.matchEntire(line) ?: return line
         val parsed = parseRemainder(match.groupValues[3], markers)
-        val meta = change(parsed.meta.copy(completionDate = null, id = if (asCopy) null else parsed.meta.id))
+        val open = parsed.meta.copy(completionDate = null, cancelledDate = null)
+        val meta = change(if (asCopy) open.copy(id = null, dependsOn = null) else open)
         val text = if (asCopy) parsed.mainText.replace(blockIdRegex, "") else parsed.mainText
         return "${match.groupValues[1]}- [ ] $text${meta.toSuffixString(markers)}"
     }
@@ -684,8 +716,10 @@ object MarkdownParser {
         return if (prefix.contains('\t')) "\t" else "  "
     }
 
-    private fun removeCompletionDate(remainder: String, markers: TaskMarkers): String {
+    /** Without the day the task was finished or given up. */
+    private fun removeEndDates(remainder: String, markers: TaskMarkers): String {
         val removed = remainder.replace(completionAnywhereRegex(markers.done), "")
+            .replace(completionAnywhereRegex(CANCELLED_MARKER), "")
         return removed.replace(Regex("""\s{2,}"""), " ").trimEnd()
     }
 
@@ -707,8 +741,11 @@ object MarkdownParser {
         val onCompletion: String? = null,
         /** Todosian reminder, `yyyy-MM-dd HH:mm`; written before the Tasks fields so Obsidian Tasks keeps reading them. */
         val reminder: String? = null,
-        /** Obsidian Tasks `🆔`; written last. The app never shows it. */
+        /** Obsidian Tasks `🆔`; written after the fields the app shows. The app never shows it. */
         val id: String? = null,
+        val cancelledDate: String? = null,
+        /** The 🆔 values the task waits for; null when unknown, which leaves those of the line as they are. */
+        val dependsOn: List<String>? = null,
     ) {
         /** The day the task counts for, as in the calendar: due, else ⏰, else scheduled; last the start. */
         fun day(): LocalDate? =
@@ -734,6 +771,7 @@ object MarkdownParser {
             if (scheduledDate != null) parts.add("${markers.scheduled} $scheduledDate")
             if (dueDate != null) parts.add("${markers.due} $dueDate")
             if (completionDate != null) parts.add("${markers.done} $completionDate")
+            if (cancelledDate != null) parts.add("$CANCELLED_MARKER $cancelledDate")
             if (!recurrence.isNullOrBlank()) parts.add("${markers.recurrence} ${recurrence.trim()}")
             if (!onCompletion.isNullOrBlank()) parts.add("$ON_COMPLETION_MARKER ${onCompletion.trim()}")
             val prio = priority
@@ -741,6 +779,7 @@ object MarkdownParser {
                 parts.add(priorityToEmoji(prio))
             }
             if (!id.isNullOrBlank()) parts.add("$TASK_ID_MARKER ${id.trim()}")
+            if (!dependsOn.isNullOrEmpty()) parts.add("$DEPENDS_ON_MARKER ${dependsOn.joinToString(",")}")
 
             return if (parts.isEmpty()) {
                 ""
@@ -765,6 +804,7 @@ object MarkdownParser {
         }
 
         val completionRegex = dateSuffixRegex(markers.done)
+        val cancelledRegex = dateSuffixRegex(CANCELLED_MARKER)
         // "📅 2026-12-19 08:00" is not Obsidian Tasks syntax, but people write it: the time
         // becomes the ⏰ on that day when the line has none.
         val dueRegex = Regex("""\s${Regex.escape(markers.due)}\s*(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?\s*$""")
@@ -784,6 +824,8 @@ object MarkdownParser {
         var recurrence: String? = null
         var onCompletion: String? = null
         var id: String? = null
+        var cancelledDate: String? = null
+        var dependsOn: List<String>? = null
 
         // Tags found while peeling fields off the end. Tags that sit between fields move into the
         // description (as in Obsidian Tasks); tags left of every field stay exactly as written.
@@ -815,6 +857,12 @@ object MarkdownParser {
             createdRegex.find(working)?.let { createdDate = it.groupValues[1]; peel(it); continue }
             prioritySuffixRegex.find(working)?.let { priority = emojiToPriority(it.groupValues[1]); peel(it); continue }
             onCompletionSuffixRegex.find(working)?.let { onCompletion = it.groupValues[1].lowercase(); peel(it); continue }
+            cancelledRegex.find(working)?.let { cancelledDate = it.groupValues[1]; peel(it); continue }
+            dependsOnSuffixRegex.find(working)?.let { match ->
+                dependsOn = match.groupValues[1].split(',').map { it.trim() }.distinct()
+                peel(match)
+                continue
+            }
             idSuffixRegex.find(working)?.let { id = it.groupValues[1]; peel(it); continue }
 
             val tag = tagSuffixRegex.find(working)
@@ -847,6 +895,8 @@ object MarkdownParser {
                 onCompletion = onCompletion,
                 reminder = reminder,
                 id = id,
+                cancelledDate = cancelledDate,
+                dependsOn = dependsOn,
             ),
         )
     }
@@ -886,6 +936,8 @@ fun Todo.edited(text: String, meta: MarkdownParser.TasksMeta): Todo = copy(
     recurrence = meta.recurrence,
     onCompletion = meta.onCompletion,
     reminder = meta.reminder,
+    cancelledDate = meta.cancelledDate,
+    dependsOn = meta.dependsOn ?: dependsOn,
 )
 
 /** The Obsidian Tasks fields of a parsed task. */
@@ -899,4 +951,6 @@ fun Todo.toMeta(): MarkdownParser.TasksMeta = MarkdownParser.TasksMeta(
     recurrence = recurrence,
     onCompletion = onCompletion,
     reminder = reminder,
+    cancelledDate = cancelledDate,
+    dependsOn = dependsOn.ifEmpty { null },
 )

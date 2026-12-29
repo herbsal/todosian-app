@@ -24,6 +24,6 @@ object SharedText {
     private fun String.oneLine(): String =
         lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
             // A leading list marker or checkbox would end up doubled in the note.
-            .replaceFirst(Regex("""^(?:[-*+]\s+)?(?:\[[ xX]]\s+)?"""), "")
+            .replaceFirst(Regex("""^(?:[-*+]\s+)?(?:\[[ xX/\-]]\s+)?"""), "")
             .trim()
 }

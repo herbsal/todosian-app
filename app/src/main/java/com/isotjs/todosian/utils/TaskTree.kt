@@ -45,11 +45,11 @@ class TaskTree(todos: List<Todo>) {
 
     /**
      * Repeating subtasks are left out of [SubtaskProgress.total]: one of them is always open, so
-     * the count would never be complete.
+     * the count would never be complete. So are those given up.
      */
     fun progressOf(todo: Todo): SubtaskProgress {
         val subtasks = subtasksOf(todo)
-        val counted = subtasks.filter { it.recurrence.isNullOrBlank() }
+        val counted = subtasks.filter { it.recurrence.isNullOrBlank() && !it.isCancelled }
         return SubtaskProgress(done = counted.count { it.isDone }, total = counted.size, open = subtasks.count { !it.isDone })
     }
 

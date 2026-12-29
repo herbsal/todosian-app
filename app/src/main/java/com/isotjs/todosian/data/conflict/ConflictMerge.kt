@@ -1,6 +1,8 @@
 package com.isotjs.todosian.data.conflict
 
 import com.isotjs.todosian.data.index.NoteIndexer
+import com.isotjs.todosian.utils.CANCELLED_MARKER
+import com.isotjs.todosian.utils.DEPENDS_ON_MARKER
 import com.isotjs.todosian.utils.REMINDER_MARKER
 import com.isotjs.todosian.utils.TASK_ID_MARKER
 import com.isotjs.todosian.utils.TaskMarkers
@@ -256,7 +258,7 @@ object ConflictMerge {
         val match = taskLine.matchEntire(line) ?: return null
         val remainder = match.groupValues[3]
         val names = listOf(
-            REMINDER_MARKER, TASK_ID_MARKER, "🏁", markers.created, markers.start, markers.scheduled,
+            REMINDER_MARKER, TASK_ID_MARKER, DEPENDS_ON_MARKER, CANCELLED_MARKER, "🏁", markers.created, markers.start, markers.scheduled,
             markers.due, markers.done, markers.recurrence,
         ) + priorities
         val starts = ArrayList<Pair<Int, String>>()

@@ -103,7 +103,7 @@ internal class SubtaskPlanState(private var settings: AppSettings) : DragOrder {
         this.definitions = definitions
         val moved = lines?.let { MarkdownParser.parse(it, settings.toTaskMarkers()) }?.associateBy { it.lineIndex }.orEmpty()
         val subtasks = tree.subtasksOf(parent)
-        doneCount = subtasks.count { it.isDone }
+        doneCount = subtasks.count { it.isDone && !it.isCancelled }
         steps = subtasks.filter { !it.isDone }.map { todo ->
             SubtaskStep.of(nextId++, todo.text, (moved[todo.lineIndex] ?: todo).toMeta(), definitions, todo)
         }

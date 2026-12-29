@@ -1,6 +1,7 @@
 package com.isotjs.todosian.ui.dailyfocus
 
 import com.isotjs.todosian.utils.RelatedMoves
+import com.isotjs.todosian.ui.components.TaskEndActions
 import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.utils.TagDisplaySettings
@@ -253,6 +254,13 @@ fun DailyFocusScreen(
                 title = if (plan.isEdit) R.string.category_edit_todo_title else R.string.subtask_plan_title,
                 initialStep = plan.openStep,
                 onShowNote = { preview = NotePreviewRequest(editedTask.categoryUri, it) },
+                onAction = if (sheetMode != null) null else {
+                    { todo, action ->
+                        subtaskPlan = null
+                        dismissSheet()
+                        viewModel.act(editedTask.copy(todo = todo), action)
+                    }
+                },
                 onDismiss = {
                     subtaskPlan = null
                     if (sheetMode == null) dismissSheet()
@@ -335,6 +343,19 @@ fun DailyFocusScreen(
                     },
                 )
 
+                editedTask?.let { task ->
+                    TaskEndActions(
+                        todo = task.todo,
+                        tree = task.tree,
+                        enableTasksPlugin = settings.enableTasksPluginSupport,
+                        enabled = !sheetChanged,
+                        onAction = { action ->
+                            viewModel.act(task, action)
+                            closeSheet()
+                        },
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     horizontalArrangement = Arrangement.End,
@@ -494,17 +515,7 @@ fun DailyFocusScreen(
             }
             sheetMode = TodoSheetMode.Edit(task.todo)
             sheetText = task.todo.text
-            sheetMeta = MarkdownParser.TasksMeta(
-                dueDate = task.todo.dueDate,
-                startDate = task.todo.startDate,
-                scheduledDate = task.todo.scheduledDate,
-                completionDate = task.todo.completionDate,
-                createdDate = task.todo.createdDate,
-                priority = task.todo.priority,
-                recurrence = task.todo.recurrence,
-                onCompletion = task.todo.onCompletion,
-                reminder = task.todo.reminder,
-            )
+            sheetMeta = task.todo.toMeta()
             sheetTask = task
         }
 

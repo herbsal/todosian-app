@@ -125,6 +125,8 @@ fun undoMessage(kind: UndoKind): Int = when (kind) {
     UndoKind.DELETE -> R.string.undo_deleted
     UndoKind.MOVE -> R.string.undo_moved
     UndoKind.SNOOZE -> R.string.undo_snoozed
+    UndoKind.CANCEL -> R.string.undo_cancelled
+    UndoKind.SKIP -> R.string.undo_skipped
 }
 
 /** The task's text without tags, short enough for one line. */

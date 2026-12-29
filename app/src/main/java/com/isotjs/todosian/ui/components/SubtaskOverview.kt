@@ -95,6 +95,7 @@ import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.SubtaskStep
 import com.isotjs.todosian.utils.SubtaskTemplate
 import com.isotjs.todosian.utils.TagDisplay
+import com.isotjs.todosian.utils.TaskAction
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.utils.TodoDates
 import kotlinx.coroutines.launch
@@ -128,6 +129,8 @@ internal fun SubtaskOverviewDialog(
     /** The step to show first, instead of the overview. */
     initialStep: Long? = null,
     onShowNote: ((Todo) -> Unit)? = null,
+    /** Skips or gives up one of the tasks right away, which closes this screen. */
+    onAction: ((Todo, TaskAction) -> Unit)? = null,
 ) {
     var openStep by remember { mutableStateOf(initialStep) }
     var showDiscard by remember { mutableStateOf(false) }
@@ -173,6 +176,7 @@ internal fun SubtaskOverviewDialog(
                 onBack = ::closeStep,
                 onDone = ::done,
                 onShowNote = onShowNote,
+                onAction = onAction,
             )
         } else {
             Overview(
@@ -210,6 +214,12 @@ internal fun SubtaskOverviewDialog(
             onSave = { edit ->
                 editParent = false
                 state.editParent(edit)
+            },
+            onAction = if (onAction == null || state.isChanged) null else {
+                { action ->
+                    editParent = false
+                    onAction(parent, action)
+                }
             },
         )
     }
@@ -612,6 +622,7 @@ private fun StepDetails(
     onBack: () -> Unit,
     onDone: () -> Unit,
     onShowNote: ((Todo) -> Unit)?,
+    onAction: ((Todo, TaskAction) -> Unit)?,
 ) {
     val pager = rememberPagerState(initialPage = initialIndex) { state.steps.size }
     val scope = rememberCoroutineScope()
@@ -694,7 +705,7 @@ private fun StepDetails(
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier.weight(1f),
             ) { page ->
-                state.steps.getOrNull(page)?.let { step -> StepPage(step, state, settings, appSettingsRepository, isShown = pager.settledPage == page, onShowNote) }
+                state.steps.getOrNull(page)?.let { step -> StepPage(step, state, settings, appSettingsRepository, isShown = pager.settledPage == page, onShowNote, onAction) }
             }
         }
     }
@@ -743,6 +754,7 @@ private fun StepPage(
     appSettingsRepository: AppSettingsRepository,
     isShown: Boolean,
     onShowNote: ((Todo) -> Unit)?,
+    onAction: ((Todo, TaskAction) -> Unit)?,
 ) {
     val aiCleanup = remember { AiCleanupState<String>() }
     val focusRequester = remember { FocusRequester() }
@@ -832,6 +844,16 @@ private fun StepPage(
                 parent = state.aboveOf(step),
                 moves = RelatedMoves(),
                 onMovesChange = { state.moveAboveOf(step) },
+            )
+        }
+        val existing = step.existing
+        if (existing != null && onAction != null) {
+            TaskEndActions(
+                todo = existing,
+                tree = state.tree,
+                enableTasksPlugin = settings.enableTasksPluginSupport,
+                enabled = !state.isChanged,
+                onAction = { onAction(existing, it) },
             )
         }
     }

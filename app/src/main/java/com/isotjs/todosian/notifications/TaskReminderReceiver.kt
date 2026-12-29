@@ -1,5 +1,6 @@
 package com.isotjs.todosian.notifications
 
+import com.isotjs.todosian.utils.SkipRepetition
 import com.isotjs.todosian.utils.TaskCompletion
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -52,6 +53,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     ACTION_LATER -> postpone(context, intent) { now, _ ->
                         now.plusHours(1).truncatedTo(ChronoUnit.MINUTES)
                     }
+                    ACTION_SKIP -> skipTodo(context, intent)
                     ACTION_TOMORROW_MORNING -> postpone(context, intent) { _, _ ->
                         LocalDate.now().plusDays(1).atTime(MORNING)
                     }
@@ -79,7 +81,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val target = Target.from(intent) ?: return
         TaskReminderScheduler.onAlarmFired(context, target.key)
         val app = context.applicationContext as? TodosianApplication ?: return
-        val markers = app.appSettingsRepository.settings.first().toTaskMarkers()
+        val settings = app.appSettingsRepository.settings.first()
+        val markers = settings.toTaskMarkers()
         val lines = app.fileRepository.readLines(target.fileUri.toUri()).getOrNull()
         // The todo may have been completed, edited or moved to another time since the alarm was set.
         val lineIndex = lines?.let { target.locate(it, markers) }
@@ -87,7 +90,9 @@ class TaskReminderReceiver : BroadcastReceiver() {
             // Marked even when Android blocks it, or the alarm would go off again at once. A blocked
             // one is remembered and shown as soon as notifications are allowed again.
             TaskReminderScheduler.markNotified(context, target.key)
-            if (!notify(context, target, lineIndex)) TaskReminderScheduler.recordMissed(context, target.key)
+            val todo = MarkdownParser.parse(lines, markers).firstOrNull { it.lineIndex == lineIndex }
+            val skipTo = todo?.takeIf { settings.enableTasksPluginSupport }?.let { SkipRepetition.target(it, LocalDate.now()) }
+            if (!notify(context, target, lineIndex, skipTo)) TaskReminderScheduler.recordMissed(context, target.key)
         }
         TaskReminderScheduler.sync(context)
     }
@@ -107,6 +112,19 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     enableTasksPlugin = settings.enableTasksPluginSupport,
                     markers = markers,
                 )
+            }
+        }
+        TaskReminderScheduler.sync(context)
+    }
+
+    private suspend fun skipTodo(context: Context, intent: Intent) {
+        val target = Target.from(intent) ?: return
+        val app = context.applicationContext as? TodosianApplication ?: return
+        val markers = app.appSettingsRepository.settings.first().toTaskMarkers()
+        cancelNotification(context, target.key)
+        recordUndo(UndoKind.SKIP, target.text) {
+            app.fileRepository.updateLines(target.fileUri.toUri()) { lines ->
+                target.locate(lines, markers)?.let { SkipRepetition.apply(lines, it, markers = markers) }
             }
         }
         TaskReminderScheduler.sync(context)
@@ -132,7 +150,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
         TaskReminderScheduler.sync(context)
     }
 
-    private fun notify(context: Context, target: Target, lineIndex: Int): Boolean {
+    private fun notify(context: Context, target: Target, lineIndex: Int, skipTo: LocalDate?): Boolean {
         val appContext = context.applicationContext
         if (!ReminderHealth.canShow(appContext)) return false
         createChannelIfNeeded(appContext)
@@ -179,7 +197,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             .addAction(0, appContext.getString(R.string.notification_task_reminder_done), actionIntent(appContext, ACTION_DONE, target))
             .addAction(0, appContext.getString(R.string.notification_task_reminder_snooze_15), actionIntent(appContext, ACTION_SNOOZE_15, target))
             // Android shows at most three actions, so the other choices open a small dialog.
-            .addAction(0, appContext.getString(R.string.notification_task_reminder_later_choice), laterChoiceIntent(appContext, target))
+            .addAction(0, appContext.getString(R.string.notification_task_reminder_later_choice), laterChoiceIntent(appContext, target, skipTo))
             .build()
 
         return post(appContext, notificationId(target.key), notification)
@@ -228,11 +246,12 @@ class TaskReminderReceiver : BroadcastReceiver() {
             putStringArray(TaskReminderScheduler.EXTRA_STEPS, target.steps.toTypedArray())
         }
 
-    private fun laterChoiceIntent(context: Context, target: Target): PendingIntent {
+    private fun laterChoiceIntent(context: Context, target: Target, skipTo: LocalDate?): PendingIntent {
         val intent = Intent(context, SnoozeActivity::class.java).apply {
             data = TaskReminderScheduler.alarmUri(target.key)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_HISTORY
             putExtras(targetExtras(target))
+            putExtra(TaskReminderScheduler.EXTRA_SKIP_TO, skipTo?.toString())
         }
         return PendingIntent.getActivity(
             context,
@@ -331,6 +350,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
         const val ACTION_TEST = "com.isotjs.todosian.action.TASK_REMINDER_TEST"
         const val ACTION_DONE = "com.isotjs.todosian.action.TASK_REMINDER_DONE"
         const val ACTION_LATER = "com.isotjs.todosian.action.TASK_REMINDER_LATER"
+        const val ACTION_SKIP = "com.isotjs.todosian.action.TASK_REMINDER_SKIP"
         const val ACTION_TOMORROW = "com.isotjs.todosian.action.TASK_REMINDER_TOMORROW"
         const val ACTION_SNOOZE_15 = "com.isotjs.todosian.action.TASK_REMINDER_SNOOZE_15"
         const val ACTION_TOMORROW_MORNING = "com.isotjs.todosian.action.TASK_REMINDER_TOMORROW_MORNING"

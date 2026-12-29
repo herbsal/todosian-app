@@ -11,7 +11,7 @@ object TaskIds {
     private const val ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
     private const val LENGTH = 6
     private val blockIdAtEnd = Regex("""\s\^[A-Za-z0-9-]+\s*$""")
-    private val openTask = Regex("""^[ \t]*- \[ ] .*""")
+    private val openTask = Regex("""^[ \t]*- \[[ /]] .*""")
 
     /**
      * [after] as it should be written over [before]: added or changed open tasks without an id get

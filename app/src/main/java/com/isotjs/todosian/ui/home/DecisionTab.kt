@@ -1,5 +1,6 @@
 package com.isotjs.todosian.ui.home
 
+import com.isotjs.todosian.ui.components.rememberTaskCanceller
 import com.isotjs.todosian.ui.components.subtaskBadge
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.ui.components.parentLabel
@@ -69,15 +70,19 @@ import com.isotjs.todosian.ui.components.showDatePicker
 import com.isotjs.todosian.utils.CalendarAgenda
 import com.isotjs.todosian.utils.DecisionReason
 import com.isotjs.todosian.utils.DecisionTasks
+import com.isotjs.todosian.utils.SkipRepetition
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
+import com.isotjs.todosian.utils.TaskAction
 import com.isotjs.todosian.utils.TaskDecision
 import com.isotjs.todosian.utils.TodoDates
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.EventRepeat
 
 /** Where the user is in a round of [DecisionTasks.ROUND_SIZE] tasks. */
 data class DecisionRound(
@@ -180,6 +185,7 @@ private fun DecisionPage(
     val thisWeek = DecisionTasks.thisWeek(today)
     var askSomeday by remember { mutableStateOf(false) }
     val completer = rememberTaskCompleter()
+    val canceller = rememberTaskCanceller()
     // A double tap must not decide about the next task unseen.
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -245,6 +251,7 @@ private fun DecisionPage(
         }
         // Someday would end the repetition of a repeating task.
         val repeats = !item.todo.recurrence.isNullOrBlank()
+        val skipTo = remember(item.todo, today) { if (settings.enableTasksPluginSupport) SkipRepetition.target(item.todo, today) else null }
         ButtonRow {
             DecisionButton(
                 icon = Icons.Filled.Event,
@@ -268,6 +275,15 @@ private fun DecisionPage(
                     onLongClickLabel = stringResource(R.string.decision_someday_dialog_title),
                     modifier = Modifier.weight(1f),
                 ) { onDecide(TaskDecision.Someday(settings.somedayMonths)) }
+            } else if (skipTo != null) {
+                DecisionButton(
+                    icon = Icons.Outlined.EventRepeat,
+                    label = stringResource(R.string.skip_repetition),
+                    detail = "→ ${dayLabel(skipTo, today)}",
+                    enabled = enabled,
+                    primary = true,
+                    modifier = Modifier.weight(1f),
+                ) { onDecide(TaskDecision.Act(TaskAction.Skip)) }
             }
         }
         ButtonRow {
@@ -295,6 +311,16 @@ private fun DecisionPage(
             ) {
                 completer.toggle(item.todo, item.category.tree, settings.enableTasksPluginSupport) { onDecide(TaskDecision.Done(it)) }
             }
+            DecisionButton(
+                icon = Icons.Outlined.Block,
+                label = stringResource(R.string.cancel_task),
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            ) {
+                canceller.cancel(item.todo, item.category.tree, settings.enableTasksPluginSupport) { onDecide(TaskDecision.Act(it)) }
+            }
+        }
+        ButtonRow {
             DecisionButton(
                 icon = Icons.Filled.Delete,
                 label = stringResource(R.string.decision_delete),

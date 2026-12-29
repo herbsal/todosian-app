@@ -1,6 +1,7 @@
 package com.isotjs.todosian.ui.category
 
 import com.isotjs.todosian.utils.toMeta
+import com.isotjs.todosian.utils.TaskAction
 import com.isotjs.todosian.utils.TaskCompletion
 import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.RelatedMoves
@@ -231,6 +232,12 @@ class CategoryViewModel(
             } else {
                 MarkdownParser.tryEditTodoText(lines, index, newText, markers)
             }
+        }
+    }
+
+    fun act(todo: Todo, action: TaskAction, enableTasksPluginSupport: Boolean) {
+        editTodoLine(todo, undo = action.undoKind to todo.text) { lines, index, markers ->
+            action.apply(lines, index, enableTasksPluginSupport, markers)
         }
     }
 
