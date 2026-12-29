@@ -23,7 +23,9 @@ import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.undo.UndoEntry
 import com.isotjs.todosian.data.undo.UndoHistory
 import com.isotjs.todosian.data.undo.UndoKind
+import com.isotjs.todosian.data.undo.UndoOutcome
 import com.isotjs.todosian.data.undo.UndoResult
+import com.isotjs.todosian.data.undo.undoWhatFits
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -53,7 +55,7 @@ private suspend fun offerTaskUndo(
     resources: Resources,
     onApplied: () -> Unit,
 ) {
-    if (entry.kind == UndoKind.CHECK && offerParent(entry, snackbarHostState, fileRepository, settings, resources, onApplied)) return
+    if (entry.kind == UndoKind.CHECK && !entry.isBatch && offerParent(entry, snackbarHostState, fileRepository, settings, resources, onApplied)) return
     val label = shortLabel(entry.label)
     val undo = snackbarHostState.showSnackbar(
         message = resources.getString(undoMessage(entry.kind), label),
@@ -61,17 +63,21 @@ private suspend fun offerTaskUndo(
         duration = SnackbarDuration.Long,
     )
     if (undo != SnackbarResult.ActionPerformed) return
-    if (!report(fileRepository.applyUndo(entry, forward = false), snackbarHostState, resources)) return
-    UndoHistory.undone(entry)
+    val undone = undoWhatFits(entry) { fileRepository.applyUndo(it, forward = false) }
+    val taken = undone.applied
+    if (!report(undone.result, snackbarHostState, resources) || taken == null) return
+    UndoHistory.undone(taken)
     onApplied()
     val redo = snackbarHostState.showSnackbar(
-        message = resources.getString(R.string.undo_done, label),
+        message = undone.leftNames(fileRepository)?.let { resources.getString(R.string.undo_partly, it) }
+            ?: resources.getString(R.string.undo_done, label),
         actionLabel = resources.getString(R.string.redo_action),
         duration = SnackbarDuration.Long,
     )
     if (redo != SnackbarResult.ActionPerformed) return
-    if (!report(fileRepository.applyUndo(entry, forward = true), snackbarHostState, resources)) return
-    UndoHistory.redone(entry)
+    val redone = undoWhatFits(taken) { fileRepository.applyUndo(it, forward = true) }
+    if (!report(redone.result, snackbarHostState, resources)) return
+    redone.applied?.let(UndoHistory::redone)
     onApplied()
 }
 
@@ -108,6 +114,11 @@ private suspend fun offerParent(
     }
     return true
 }
+
+/** The notes that kept a change because they were changed since; null when there are none. */
+internal suspend fun UndoOutcome.leftNames(fileRepository: FileRepository): String? = left.takeIf { it.isNotEmpty() }
+    ?.map { fileRepository.getDisplayName(it.toUri()).getOrNull()?.removeSuffix(".md") ?: "?" }
+    ?.joinToString(", ")
 
 /** True when it worked; otherwise says why nothing was written. */
 private suspend fun report(result: UndoResult, snackbarHostState: SnackbarHostState, resources: Resources): Boolean {

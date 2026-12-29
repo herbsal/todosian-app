@@ -1,7 +1,11 @@
 package com.isotjs.todosian.ui.dailyfocus
 
 import com.isotjs.todosian.utils.RelatedMoves
+import com.isotjs.todosian.ui.components.LocalTaskSelection
+import com.isotjs.todosian.ui.components.SelectionBar
+import com.isotjs.todosian.ui.components.SelectionSource
 import com.isotjs.todosian.ui.components.TaskEndActions
+import com.isotjs.todosian.ui.components.TaskSelection
 import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.utils.TagDisplaySettings
@@ -38,7 +42,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +123,8 @@ fun DailyFocusScreen(
     /** The encoded [FilterSelection], kept by the caller; without [onFilterChange] the screen keeps its own. */
     filter: String = "",
     onFilterChange: ((String) -> Unit)? = null,
+    /** The selected tasks; a caller that passes its own also shows the [SelectionBar]. */
+    taskSelection: TaskSelection = remember { TaskSelection() },
 ) {
     val isView = viewName != null
     val configVersion by FolderChangeCheck.configVersion.collectAsState()
@@ -438,6 +446,8 @@ fun DailyFocusScreen(
         )
     }
 
+    SideEffect { taskSelection.onChanged = { viewModel.refreshFromDisk(showLoading = false) } }
+    CompositionLocalProvider(LocalTaskSelection provides taskSelection) {
     Scaffold(
         contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
@@ -465,6 +475,9 @@ fun DailyFocusScreen(
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            if (!embedded && taskSelection.active) SelectionBar(taskSelection, settings, fileRepository, snackbarHostState, scope)
+        },
         modifier = modifier.fillMaxSize(),
     ) { padding ->
         if (uiState.isLoading) {
@@ -506,6 +519,7 @@ fun DailyFocusScreen(
                     )
                 }
         }
+        SelectionSource(taskSelection, remember(grouped) { grouped.values.flatten().map { it.item() } })
         fun openEditor(task: DailyFocusTask) {
             // With others above or below it, all of them are edited together.
             val definitions = tagDefinitionsByCategory[task.categoryUri] ?: TagDefinitions.EMPTY
@@ -550,7 +564,7 @@ fun DailyFocusScreen(
                             vaultColor = first.vault?.let { LocalVaultColors.current[it] },
                         )
                     }
-                    val byItem = tasksInGroup.associateBy { TaskItem(it.todo, it.categoryUri, it.listName, it.vault, it.listName, it.tree) }
+                    val byItem = tasksInGroup.associateBy { it.item() }
                     // An unfolded subtask is not one of the tasks in focus itself.
                     fun taskOf(item: TaskItem) = byItem[item] ?: first.copy(todo = item.todo, tree = item.tree)
                     groupedTaskRows(
@@ -573,7 +587,10 @@ fun DailyFocusScreen(
             }
         }
     }
+    }
 }
+
+private fun DailyFocusTask.item() = TaskItem(todo, categoryUri, listName, vault, listName, tree)
 
 private class DailyFocusViewModelFactory(
     private val fileRepository: FileRepository,

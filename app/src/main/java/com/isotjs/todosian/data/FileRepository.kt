@@ -13,6 +13,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.settings.AppSettingsRepository
+import com.isotjs.todosian.utils.BatchEdit
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TaskMarkers
 import com.isotjs.todosian.utils.TaskPlace
@@ -57,6 +58,7 @@ import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.OutputStream
 import java.time.LocalDate
+import com.isotjs.todosian.data.model.Todo
 
 private const val CONTENT_SCHEME = "content"
 
@@ -185,6 +187,13 @@ interface FileRepository {
         expectedLine: String,
         place: TaskPlace? = null,
     ): Result<Unit>
+
+    /**
+     * Moves tasks of several notes, each with what is below it, to the end of [targetUri]. Those that
+     * are there already or changed since they were read stay. Returns how many were moved.
+     */
+    suspend fun moveTodos(selected: Map<Uri, List<Todo>>, targetUri: Uri, markers: TaskMarkers): Result<Int> =
+        Result.failure(UnsupportedOperationException())
 
     /**
      * Fails with [TodoLineChangedException] when [expectedLine] is no longer in the source file, and with
@@ -711,6 +720,31 @@ class SafFileRepository(
                     recorder?.add(targetUri.toString(), targetLines, writtenTarget)
                     recorder?.add(sourceUri.toString(), sourceLines, writtenSource)
                     Unit
+                }
+            }
+        }
+    }
+
+    override suspend fun moveTodos(selected: Map<Uri, List<Todo>>, targetUri: Uri, markers: TaskMarkers): Result<Int> {
+        if (!isCategoryUri(targetUri) || selected.keys.any { !isCategoryUri(it) }) return foreignUriError()
+        val recorder = UndoRecorder.current()
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                fileMutex.withLock {
+                    val sources = (selected - targetUri).mapNotNull { (uri, todos) ->
+                        val lines = readLinesInternal(uri)
+                        val taken = BatchEdit.take(lines, todos, markers)
+                        if (taken.blocks.isEmpty()) null else Triple(uri, lines, taken)
+                    }
+                    if (sources.isEmpty()) return@withLock 0
+                    // Target first, as for a single task: a failure leaves tasks twice, never lost.
+                    val targetLines = readLinesInternal(targetUri)
+                    val writtenTarget = writeLinesInternal(targetUri, BatchEdit.put(targetLines, sources.flatMap { it.third.blocks }))
+                    recorder?.add(targetUri.toString(), targetLines, writtenTarget)
+                    sources.sumOf { (uri, lines, taken) ->
+                        recorder?.add(uri.toString(), lines, writeLinesInternal(uri, taken.rest))
+                        taken.done
+                    }
                 }
             }
         }

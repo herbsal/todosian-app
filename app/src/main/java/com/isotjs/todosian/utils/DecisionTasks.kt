@@ -96,16 +96,26 @@ object DecisionTasks {
         markers: TaskMarkers = TaskMarkers.Default,
     ): List<String>? {
         val todo = SubtaskPlan.find(MarkdownParser.parse(lines, markers), expected) ?: return null
-        return when (decision) {
-            is TaskDecision.Done -> TaskCompletion.toggle(lines, todo.lineIndex, tasksPlugin, decision.options, now.toLocalDate(), markers)
-            is TaskDecision.Act -> decision.action.apply(lines, todo.lineIndex, tasksPlugin, markers, now.toLocalDate())
-            TaskDecision.Delete -> MarkdownParser.tryDeleteTodoWithSubtasks(lines, todo.lineIndex)
-            is TaskDecision.MoveTo -> write(lines, todo, withoutSomeday(todo.text), movedTo(todo, decision.day, now), markers)
-            is TaskDecision.Someday -> {
-                val back = decision.months.takeIf { it > 0 }?.let { now.toLocalDate().plusMonths(it.toLong()).toString() }
-                val meta = todo.toMeta().copy(dueDate = null, reminder = null, startDate = null, scheduledDate = back)
-                write(lines, todo, withSomeday(todo.text), meta, markers)
-            }
+        return applyTo(lines, todo, decision, now, tasksPlugin, markers)
+    }
+
+    /** The lines after [decision] on [todo], which stands in them as it was read. */
+    fun applyTo(
+        lines: List<String>,
+        todo: Todo,
+        decision: TaskDecision,
+        now: LocalDateTime,
+        tasksPlugin: Boolean,
+        markers: TaskMarkers = TaskMarkers.Default,
+    ): List<String>? = when (decision) {
+        is TaskDecision.Done -> TaskCompletion.toggle(lines, todo.lineIndex, tasksPlugin, decision.options, now.toLocalDate(), markers)
+        is TaskDecision.Act -> decision.action.apply(lines, todo.lineIndex, tasksPlugin, markers, now.toLocalDate())
+        TaskDecision.Delete -> MarkdownParser.tryDeleteTodoWithSubtasks(lines, todo.lineIndex)
+        is TaskDecision.MoveTo -> write(lines, todo, withoutSomeday(todo.text), movedTo(todo, decision.day, now), markers)
+        is TaskDecision.Someday -> {
+            val back = decision.months.takeIf { it > 0 }?.let { now.toLocalDate().plusMonths(it.toLong()).toString() }
+            val meta = todo.toMeta().copy(dueDate = null, reminder = null, startDate = null, scheduledDate = back)
+            write(lines, todo, withSomeday(todo.text), meta, markers)
         }
     }
 
