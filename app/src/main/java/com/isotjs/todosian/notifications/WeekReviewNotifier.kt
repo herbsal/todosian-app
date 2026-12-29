@@ -24,7 +24,7 @@ import java.time.LocalDate
 object WeekReviewNotifier {
     private const val TAG = "WeekReviewNotifier"
     private const val CHANNEL_ID = "week_review"
-    private const val NOTIFICATION_ID = 5003
+    private const val NOTIFICATION_ID = 5005
 
     /** The review of the tasks of [categories] that count as [mine]. */
     fun reviewOf(categories: List<Category>, mine: MyTasks, today: LocalDate = LocalDate.now()): WeekReview<Pair<Category, Todo>> =
