@@ -225,6 +225,7 @@ internal fun TaskEditFields(
     if (!definitions.isEmpty) {
         Spacer(modifier = Modifier.height(8.dp))
         TagQuickPicker(definitions = definitions, text = text, onTextChange = onTextChange)
+        if (todo?.isDone == false) ClaimButton(text = text, definitions = definitions, onTextChange = onTextChange)
     }
     if (settings.enableTasksPluginSupport) {
         Spacer(modifier = Modifier.height(12.dp))

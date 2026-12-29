@@ -269,6 +269,7 @@ class VaultSettings private constructor(context: Context) {
     fun forget(folder: Uri) {
         if (_selected.value == folder) select(null)
         forgetSettings(folder)
+        PeopleSettings.get(appContext).forget(folder)
     }
 
     private fun forgetSettings(folder: Uri) = change {

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -67,8 +68,11 @@ import com.isotjs.todosian.data.undo.UndoKind
 import com.isotjs.todosian.data.undo.recordUndo
 import com.isotjs.todosian.utils.BatchChange
 import com.isotjs.todosian.utils.BatchEdit
+import com.isotjs.todosian.utils.ClaimMode
 import com.isotjs.todosian.utils.CompletionOptions
+import com.isotjs.todosian.utils.CutLinks
 import com.isotjs.todosian.utils.OpenSubtasks
+import com.isotjs.todosian.utils.People
 import com.isotjs.todosian.utils.SkipRepetition
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagGroup
@@ -85,7 +89,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import com.isotjs.todosian.ui.home.somedayLabel
 
-private enum class SelectionStep { DATE, TAGS, LIST, MORE, DONE, CANCEL, DELETE }
+private enum class SelectionStep { DATE, TAGS, LIST, MORE, DONE, CANCEL, DELETE, CLAIM }
 
 /**
  * What can be done with the selected tasks, at the bottom while selecting. Everything is one step
@@ -103,6 +107,7 @@ internal fun SelectionBar(
     val resources = LocalResources.current
     var step by remember { mutableStateOf<SelectionStep?>(null) }
     var writing by remember { mutableStateOf(false) }
+    var askLinks by remember { mutableStateOf<Pair<Category, CutLinks>?>(null) }
     val items = selection.items.toList()
     val open = items.filterNot { it.todo.isDone }
 
@@ -124,10 +129,11 @@ internal fun SelectionBar(
         }
     }
 
-    fun apply(kind: UndoKind, change: BatchChange) = write(kind) { byNote ->
+    fun apply(kind: UndoKind, changeFor: (Uri) -> BatchChange?) = write(kind) { byNote ->
         val now = LocalDateTime.now()
         val markers = settings.toTaskMarkers()
         byNote.entries.sumOf { (uri, todos) ->
+            val change = changeFor(uri) ?: return@sumOf 0
             var done = 0
             val written = fileRepository.updateLines(uri) { lines ->
                 val result = BatchEdit.apply(lines, todos, change, now, settings.enableTasksPluginSupport, markers)
@@ -138,7 +144,43 @@ internal fun SelectionBar(
         }
     }
 
-    fun decide(kind: UndoKind, decision: TaskDecision) = apply(kind, BatchChange.Decide(decision))
+    fun moveTo(list: Category, unlink: CutLinks) = write(UndoKind.MOVE) { byNote ->
+        val markers = settings.toTaskMarkers()
+        // The tasks as they read once their links are gone.
+        val cut = unlink.moved.associate { (it.waiter.note to BatchEdit.contentOf(it.waiter.todo)) to it.ids }
+        val selected = byNote.mapValues { (uri, todos) ->
+            todos.map { todo -> todo.copy(dependsOn = todo.dependsOn - cut[uri.toString() to BatchEdit.contentOf(todo)].orEmpty()) }
+        }
+        runCatching {
+            removeLinks(fileRepository, unlink.moved, markers)
+            fileRepository.moveTodos(selected, list.uri, markers).getOrThrow().also { moved ->
+                if (moved > 0) removeLinks(fileRepository, unlink.left, markers)
+            }
+        }.getOrDefault(0)
+    }
+
+    askLinks?.let { (list, links) ->
+        CutLinksDialog(
+            links = links,
+            onConfirm = {
+                askLinks = null
+                moveTo(list, links)
+            },
+            onDismiss = { askLinks = null },
+        )
+    }
+
+    fun decide(kind: UndoKind, decision: TaskDecision) = apply(kind) { BatchChange.Decide(decision) }
+
+    // Who I am and who is on the tasks, by the tags of each vault.
+    val definitions = rememberTagDefinitions(fileRepository, remember(items) { items.map { it.listUri }.distinct() })
+    val claimable = open.filter { item ->
+        definitions[item.listUri]?.let { known -> known.me != null && known.me !in People.assigned(item.todo.text, known) } == true
+    }
+
+    fun claim(mode: ClaimMode) = apply(UndoKind.EDIT) { uri ->
+        definitions[uri]?.let { People.claim(it, replace = mode == ClaimMode.REPLACE) }
+    }
 
     val enabled = items.isNotEmpty() && !writing
     NavigationBar {
@@ -155,25 +197,34 @@ internal fun SelectionBar(
     when (step) {
         null -> Unit
         SelectionStep.DATE -> DateSheet(onPick = { decide(UndoKind.EDIT, TaskDecision.MoveTo(it)) }, onDismiss = dismiss)
-        SelectionStep.TAGS -> TagsSheet(items, fileRepository, onApply = { apply(UndoKind.EDIT, it) }, onDismiss = dismiss)
+        SelectionStep.TAGS -> TagsSheet(items, fileRepository, onApply = { change -> apply(UndoKind.EDIT) { change } }, onDismiss = dismiss)
         SelectionStep.LIST -> ListSheet(
             items = items,
             settings = settings,
             fileRepository = fileRepository,
             onChoose = { list ->
-                write(UndoKind.MOVE) { fileRepository.moveTodos(it, list.uri, settings.toTaskMarkers()).getOrDefault(0) }
+                step = null
+                scope.launch {
+                    val links = findCutLinks(fileRepository, settings, items.groupBy({ it.listUri }, { it.todo }), list.uri)
+                    if (links.isEmpty) moveTo(list, links) else askLinks = list to links
+                }
             },
             onDismiss = dismiss,
         )
         SelectionStep.MORE -> MoreSheet(
             open = open,
             settings = settings,
+            onClaim = {
+                val taken = claimable.any { item -> People.assigned(item.todo.text, definitions.getValue(item.listUri)).isNotEmpty() }
+                if (taken) step = SelectionStep.CLAIM else claim(ClaimMode.JOIN)
+            }.takeIf { claimable.isNotEmpty() && claimable.size == items.size },
             onSomeday = { decide(UndoKind.EDIT, TaskDecision.Someday(settings.somedayMonths)) },
             onSkip = { decide(UndoKind.SKIP, TaskDecision.Act(TaskAction.Skip)) },
             onCancel = { step = SelectionStep.CANCEL },
             onDelete = { step = SelectionStep.DELETE },
             onDismiss = dismiss,
         )
+        SelectionStep.CLAIM -> ClaimQuestionDialog(names = null, onAnswer = { claim(it) }, onDismiss = dismiss)
         SelectionStep.DONE -> EndDialog(
             title = pluralStringResource(R.plurals.select_done_title, open.size, open.size),
             confirm = R.string.select_done,
@@ -306,6 +357,7 @@ private fun SheetNote(text: Int) {
 private fun MoreSheet(
     open: List<TaskItem>,
     settings: AppSettings,
+    onClaim: (() -> Unit)?,
     onSomeday: () -> Unit,
     onSkip: () -> Unit,
     onCancel: () -> Unit,
@@ -314,6 +366,7 @@ private fun MoreSheet(
 ) {
     val today = LocalDate.now()
     StepSheet(title = null, onDismiss = onDismiss) {
+        if (onClaim != null) SheetRow(Icons.Outlined.PersonAdd, stringResource(R.string.claim_take), onClick = onClaim)
         if (settings.enableTasksPluginSupport && open.isNotEmpty()) {
             // Someday would end the repetition of a repeating task.
             if (open.all { it.todo.recurrence.isNullOrBlank() }) {

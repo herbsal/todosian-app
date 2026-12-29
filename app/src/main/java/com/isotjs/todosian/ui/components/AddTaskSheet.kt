@@ -67,11 +67,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.FileRepository
+import com.isotjs.todosian.data.PeopleSettings
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.NewTodoFilePosition
+import com.isotjs.todosian.utils.BatchEdit
 import com.isotjs.todosian.utils.MarkdownParser
+import com.isotjs.todosian.utils.People
 import com.isotjs.todosian.utils.SubtaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.SubtaskWords
@@ -146,6 +149,8 @@ fun AddTaskSheet(
     var ignoreDate by remember { mutableStateOf(false) }
     var ignoreList by remember { mutableStateOf(false) }
     var ignoredTags by remember { mutableStateOf(emptySet<String>()) }
+    // "Give new tasks to me" (per vault): the tag that is added on saving, unless taken off here.
+    var withoutMe by remember { mutableStateOf(false) }
     // Words that tag words were turned into, to bring them back when a tag is removed.
     var replacedWords by remember { mutableStateOf(emptyMap<String, String>()) }
     var wordTyped by remember { mutableStateOf(false) }
@@ -153,6 +158,8 @@ fun AddTaskSheet(
     var chosenList by remember { mutableStateOf<Category?>(null) }
     var saving by remember { mutableStateOf(false) }
     var askDiscard by remember { mutableStateOf(false) }
+    // The vault to change to, while asking what becomes of the tasks this one waits for.
+    var askVault by remember { mutableStateOf<Uri?>(null) }
     var discardRequested by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -287,14 +294,25 @@ fun AddTaskSheet(
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
 
+    // Nobody named: the task is mine where the vault is set so.
+    val peopleSettings = PeopleSettings.get(LocalContext.current)
+    val autoMe = definitions.me?.takeIf {
+        !withoutMe && currentVault != null && peopleSettings.assignsMe(currentVault) &&
+            recognition.tags.none { hit -> hit.group.isPerson } && People.assigned(text, definitions).isEmpty()
+    }
+
     /** The task as it would be saved now. */
-    fun built(): Pair<String, MarkdownParser.TasksMeta> = TaskInputRecognizer.build(
-        recognition = recognition,
-        meta = meta,
-        removeWords = settings.tagRecognitionRemoveWords,
-        tasksPlugin = tasksPlugin,
-        markers = markers,
-    )
+    fun built(): Pair<String, MarkdownParser.TasksMeta> {
+        val (taskText, taskMeta) = TaskInputRecognizer.build(
+            recognition = recognition,
+            meta = meta,
+            removeWords = settings.tagRecognitionRemoveWords,
+            tasksPlugin = tasksPlugin,
+            markers = markers,
+        )
+        val claim = if (autoMe == null || taskText.isBlank()) null else People.claim(definitions, replace = false)
+        return (claim?.let { BatchEdit.withTags(taskText, it) } ?: taskText) to taskMeta
+    }
 
     /** The subtasks, with the tags and the date the task has now. */
     fun currentSubtasks(): SubtaskPlanState {
@@ -401,6 +419,29 @@ fun AddTaskSheet(
                 TextButton(onClick = { askDiscard = false }) {
                     Text(text = stringResource(R.string.category_discard_draft_keep))
                 }
+            },
+        )
+    }
+
+    fun changeVault(picked: Uri?) {
+        pickedVault = picked
+        chosenList = null
+    }
+
+    askVault?.let { picked ->
+        AlertDialog(
+            onDismissRequest = { askVault = null },
+            title = { Text(text = stringResource(R.string.link_change_vault_title)) },
+            text = { Text(text = stringResource(R.string.link_change_vault_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askVault = null
+                    meta = meta.copy(dependsOn = null)
+                    changeVault(picked)
+                }) { Text(text = stringResource(R.string.link_change_vault_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askVault = null }) { Text(text = stringResource(R.string.link_change_vault_stay)) }
             },
         )
     }
@@ -555,8 +596,8 @@ fun AddTaskSheet(
                 vaults = vaults,
                 vault = currentVault,
                 onVaultChange = { picked ->
-                    pickedVault = picked
-                    chosenList = null
+                    // Links do not reach into another vault.
+                    if (picked != currentVault && !meta.dependsOn.isNullOrEmpty()) askVault = picked else changeVault(picked)
                 },
                 lists = vaultLists,
                 target = target,
@@ -601,6 +642,11 @@ fun AddTaskSheet(
                 )
             }
 
+            if (autoMe != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                RemovableChip(label = stringResource(R.string.people_auto_chip, autoMe.label), onRemove = { withoutMe = true })
+            }
+
             if (expanded) {
                 if (!definitions.isEmpty) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -634,6 +680,16 @@ fun AddTaskSheet(
                         },
                         useEmojisInUi = settings.tasksPluginUseEmojisInUi,
                     )
+                    // For a list still to be created, any list of the vault stands for it.
+                    if (tagsFrom != null) {
+                        WaitForEditor(
+                            place = remember(tagsFrom) { TaskPlaceInVault(fileRepository, tagsFrom) },
+                            todo = null,
+                            meta = meta,
+                            onMetaChange = { meta = it },
+                            settings = settings,
+                        )
+                    }
                 }
             }
 
