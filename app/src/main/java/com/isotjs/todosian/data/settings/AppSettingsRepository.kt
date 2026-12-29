@@ -61,6 +61,7 @@ interface AppSettingsRepository {
     fun setHideDoneLists(enabled: Boolean) {}
 
     fun setDeletedNoteReminders(mode: DeletedNoteReminders) {}
+    fun setUnblockedAlerts(mode: UnblockedAlerts) {}
 
     fun setTaskIdMode(mode: TaskIdMode) {}
 
@@ -241,6 +242,10 @@ class SharedPrefsAppSettingsRepository(
         prefs.edit { putString(KEY_DELETED_NOTE_REMINDERS, mode.name) }
     }
 
+    override fun setUnblockedAlerts(mode: UnblockedAlerts) {
+        prefs.edit { putString(KEY_UNBLOCKED_ALERTS, mode.name) }
+    }
+
     override fun setConflictMode(mode: ConflictMode) {
         prefs.edit { putString(KEY_CONFLICT_MODE, mode.name) }
     }
@@ -403,6 +408,9 @@ class SharedPrefsAppSettingsRepository(
             deletedNoteReminders = prefs.getString(KEY_DELETED_NOTE_REMINDERS, null)?.let { raw ->
                 runCatching { DeletedNoteReminders.valueOf(raw) }.getOrNull()
             } ?: DeletedNoteReminders.CANCEL_SILENTLY,
+            unblockedAlerts = prefs.getString(KEY_UNBLOCKED_ALERTS, null)?.let { raw ->
+                runCatching { UnblockedAlerts.valueOf(raw) }.getOrNull()
+            } ?: UnblockedAlerts.ALWAYS,
             taskIdMode = readTaskIdMode(prefs),
             conflictMode = prefs.getString(KEY_CONFLICT_MODE, null)?.let { raw ->
                 runCatching { ConflictMode.valueOf(raw) }.getOrNull()
@@ -470,6 +478,7 @@ class SharedPrefsAppSettingsRepository(
         private const val KEY_HIDE_EMPTY_NOTES = "hide_empty_notes"
         private const val KEY_HIDE_DONE_LISTS = "hide_done_lists"
         private const val KEY_DELETED_NOTE_REMINDERS = "deleted_note_reminders"
+        private const val KEY_UNBLOCKED_ALERTS = "unblocked_alerts"
         private const val KEY_TASK_ID_MODE = "task_id_mode"
         private const val KEY_CONFLICT_MODE = "conflict_mode"
 

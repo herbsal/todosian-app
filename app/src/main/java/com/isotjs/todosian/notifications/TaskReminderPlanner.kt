@@ -26,6 +26,8 @@ data class ReminderCandidate(
     val parentText: String? = null,
     /** Subtasks for the same day that this reminder tells along, as the notification shows them. */
     val steps: List<String> = emptyList(),
+    /** What has to be done first, as the notification shows it. */
+    val waitsFor: String? = null,
 )
 
 data class PlannedReminder(
@@ -163,7 +165,8 @@ object TaskReminderPlanner {
     fun signatureOf(planned: PlannedReminder): String =
         "${planned.triggerAt}$SEPARATOR${planned.candidate.lineIndex}$SEPARATOR${planned.candidate.fromProfile}$SEPARATOR" +
             "${planned.candidate.displayText}$SEPARATOR${planned.candidate.text}$SEPARATOR" +
-            "${planned.candidate.parentText}$SEPARATOR${planned.candidate.steps.joinToString("\n")}"
+            "${planned.candidate.parentText}$SEPARATOR${planned.candidate.steps.joinToString("\n")}" +
+            planned.candidate.waitsFor?.let { "$SEPARATOR$it" }.orEmpty()
 
     /**
      * [previouslyPlanned] are the keys that already had an alarm. A task without a time only

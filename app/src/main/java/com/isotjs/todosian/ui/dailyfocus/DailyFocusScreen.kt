@@ -1,11 +1,16 @@
 package com.isotjs.todosian.ui.dailyfocus
 
+import com.isotjs.todosian.utils.Dependencies
+import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.RelatedMoves
+import com.isotjs.todosian.ui.components.LocalDependencies
 import com.isotjs.todosian.ui.components.LocalTaskSelection
+import com.isotjs.todosian.ui.components.RowNote
 import com.isotjs.todosian.ui.components.SelectionBar
 import com.isotjs.todosian.ui.components.SelectionSource
 import com.isotjs.todosian.ui.components.TaskEndActions
 import com.isotjs.todosian.ui.components.TaskSelection
+import com.isotjs.todosian.ui.components.holdsUpText
 import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.utils.TagDisplaySettings
@@ -447,7 +452,17 @@ fun DailyFocusScreen(
     }
 
     SideEffect { taskSelection.onChanged = { viewModel.refreshFromDisk(showLoading = false) } }
-    CompositionLocalProvider(LocalTaskSelection provides taskSelection) {
+    val homeLinks = LocalDependencies.current
+    val links = if (embedded) homeLinks else remember(uiState.tasks, settings.enableTasksPluginSupport) {
+        if (!settings.enableTasksPluginSupport) Dependencies.NONE else {
+            Dependencies(
+                uiState.tasks.distinctBy { it.categoryUri }.flatMap { task ->
+                    task.tree?.todos.orEmpty().map { LinkedTask(task.vault?.toString().orEmpty(), task.categoryUri.toString(), it) }
+                },
+            )
+        }
+    }
+    CompositionLocalProvider(LocalTaskSelection provides taskSelection, LocalDependencies provides links) {
     Scaffold(
         contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
@@ -581,6 +596,7 @@ fun DailyFocusScreen(
                         onDelete = { item -> deleteTodoTarget = taskOf(item) },
                         onShowNote = { item -> preview = NotePreviewRequest(item.listUri, item.todo) },
                         unfolded = unfolded,
+                        noteOf = { item -> byItem[item]?.holdsUp?.let { RowNote(holdsUpText(resources, it), urgent = true) } },
                     )
                 }
                 item { Spacer(modifier = Modifier.height(24.dp)) }

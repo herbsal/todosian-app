@@ -1,5 +1,7 @@
 package com.isotjs.todosian.ui.dailyfocus
 
+import com.isotjs.todosian.utils.Dependencies
+import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.toMeta
 import com.isotjs.todosian.utils.TaskTree
 import com.isotjs.todosian.utils.TaskAction
@@ -51,6 +53,8 @@ data class DailyFocusTask(
     val listName: String = categoryName,
     /** All tasks of the list, for subtasks and their tasks. */
     val tree: TaskTree? = null,
+    /** The due task that waits for this one. */
+    val holdsUp: Todo? = null,
 )
 
 data class DailyFocusUiState(
@@ -117,7 +121,7 @@ class DailyFocusViewModel(
             }
 
             val categories = categoriesResult.getOrThrow()
-            val tasks = mutableListOf<DailyFocusTask>()
+            val trees = mutableMapOf<String, TaskTree>()
             val lineCache = mutableMapOf<String, List<String>>()
             val categoryNames = mutableMapOf<String, String>()
             val categoryVaults = mutableMapOf<String, Pair<Uri?, String>>()
@@ -132,27 +136,12 @@ class DailyFocusViewModel(
                 categoryNames[uriKey] = category.displayName
                 categoryVaults[uriKey] = category.vault to category.pathInVault
 
-                val tree = TaskTree(MarkdownParser.parse(lines, markers))
-                tree.todos
-                    .filter { !it.isDone }
-                    .filter { todo -> showAllOpen || DailyFocusFilter.matches(todo, range, today) }
-                    .forEach { todo ->
-                        tasks.add(
-                            DailyFocusTask(
-                                todo = todo,
-                                categoryUri = category.uri,
-                                categoryName = category.displayName,
-                                vault = category.vault,
-                                listName = category.pathInVault,
-                                tree = tree,
-                            ),
-                        )
-                    }
+                trees[uriKey] = TaskTree(MarkdownParser.parse(lines, markers))
             }
 
             _uiState.value = DailyFocusUiState(
                 isLoading = false,
-                tasks = sortTasks(tasks),
+                tasks = sortTasks(focusTasks(trees, categoryNames, categoryVaults, today)),
                 lineCache = lineCache,
                 categoryNames = categoryNames,
                 categoryVaults = categoryVaults,
@@ -296,16 +285,34 @@ class DailyFocusViewModel(
         val newCache = current.lineCache.toMutableMap()
         newCache[uriKey] = newLines
 
-        val tasks = mutableListOf<DailyFocusTask>()
-        for ((uriString, lines) in newCache) {
-            val uri = uriString.toUri()
-            val categoryName = current.categoryNames[uriString] ?: continue
-            val (vault, listName) = current.categoryVaults[uriString] ?: (null to categoryName)
+        val trees = newCache.mapValues { (_, lines) -> TaskTree(MarkdownParser.parse(lines, markers)) }
 
-            val tree = TaskTree(MarkdownParser.parse(lines, markers))
+        _uiState.value = current.copy(
+            tasks = sortTasks(focusTasks(trees, current.categoryNames, current.categoryVaults, today)),
+            lineCache = newCache,
+        )
+    }
+
+    /** The tasks to show of the lists [trees], by the lists' URIs. A saved view shows waiting ones too. */
+    private fun focusTasks(
+        trees: Map<String, TaskTree>,
+        names: Map<String, String>,
+        vaults: Map<String, Pair<Uri?, String>>,
+        today: String,
+    ): List<DailyFocusTask> {
+        fun linked(uri: String, todo: Todo) = LinkedTask(vaults[uri]?.first?.toString().orEmpty(), uri, todo)
+        val links = if (showAllOpen || !enableTasksPluginSupport) Dependencies.NONE else {
+            Dependencies(trees.flatMap { (uri, tree) -> tree.todos.map { linked(uri, it) } })
+        }
+        val focus = links.focus { showAllOpen || DailyFocusFilter.matches(it.todo, range, today) }
+        val tasks = mutableListOf<DailyFocusTask>()
+        for ((uriString, tree) in trees) {
+            val uri = uriString.toUri()
+            val categoryName = names[uriString] ?: continue
+            val (vault, listName) = vaults[uriString] ?: (null to categoryName)
+
             tree.todos
-                .filter { !it.isDone }
-                .filter { todo -> showAllOpen || DailyFocusFilter.matches(todo, range, today) }
+                .filter { !it.isDone && linked(uriString, it) in focus }
                 .forEach { todo ->
                     tasks.add(
                         DailyFocusTask(
@@ -315,15 +322,12 @@ class DailyFocusViewModel(
                             vault = vault,
                             listName = listName,
                             tree = tree,
+                            holdsUp = focus.waiterOf(linked(uriString, todo).key),
                         ),
                     )
                 }
         }
-
-        _uiState.value = current.copy(
-            tasks = sortTasks(tasks),
-            lineCache = newCache,
-        )
+        return tasks
     }
 
     private fun onWriteFinishedMaybeRefresh() {

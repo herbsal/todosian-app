@@ -1325,4 +1325,17 @@
         <item quantity="other">%1$d Aufgaben löschen?</item>
     </plurals>
     <string name="select_delete_body">Unteraufgaben werden mit gelöscht. „Nicht mehr nötig“ behält die Aufgaben stattdessen in der Notiz.</string>
+    <string name="link_waits_for">wartet auf: %1$s</string>
+    <string name="link_holds_up_today">hält auf: %1$s, heute fällig</string>
+    <string name="link_holds_up_overdue">hält auf: %1$s, überfällig</string>
+    <plurals name="link_waiters">
+        <item quantity="one">%1$d Aufgabe wartet darauf</item>
+        <item quantity="other">%1$d Aufgaben warten darauf</item>
+    </plurals>
+    <string name="link_now_possible">Jetzt möglich: %1$s</string>
+    <string name="link_channel_name">Jetzt möglich</string>
+    <string name="link_channel_description">Wenn eine Aufgabe nicht mehr auf eine andere warten muss</string>
+    <string name="settings_unblocked">„Jetzt möglich“ melden</string>
+    <string name="settings_unblocked_always">Immer</string>
+    <string name="settings_unblocked_external">Nur bei Änderungen von außen</string>
 </resources>

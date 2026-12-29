@@ -180,7 +180,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
             )
         }
 
-        val body = target.parentText?.takeIf { it.isNotBlank() }?.let { "↳ $it · $day" } ?: day
+        val waits = target.waitsFor?.let { appContext.getString(R.string.link_waits_for, it) }
+        val body = listOfNotNull(target.parentText?.takeIf { it.isNotBlank() }?.let { "↳ $it" }, day, waits).joinToString(" · ")
         // Collapsed there is one line for the steps, opened each has its own.
         val shortBody = if (target.steps.isEmpty()) body else "$body: ${target.steps.joinToString()}"
         val longBody = (listOf(body) + target.steps.map { "• $it" }).joinToString("\n")
@@ -244,6 +245,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             putString(TaskReminderScheduler.EXTRA_DISPLAY_TEXT, target.displayText)
             putString(TaskReminderScheduler.EXTRA_PARENT_TEXT, target.parentText)
             putStringArray(TaskReminderScheduler.EXTRA_STEPS, target.steps.toTypedArray())
+            putString(TaskReminderScheduler.EXTRA_WAITS_FOR, target.waitsFor)
         }
 
     private fun laterChoiceIntent(context: Context, target: Target, skipTo: LocalDate?): PendingIntent {
@@ -311,6 +313,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val parentText: String? = null,
         /** Subtasks for the same day, told along. */
         val steps: List<String> = emptyList(),
+        val waitsFor: String? = null,
     ) {
         /**
          * Line of this reminder's todo: by its id when it has one, else by text (and ⏰ unless the
@@ -337,6 +340,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     taskId = intent.getStringExtra(TaskReminderScheduler.EXTRA_TASK_ID),
                     parentText = intent.getStringExtra(TaskReminderScheduler.EXTRA_PARENT_TEXT),
                     steps = intent.getStringArrayExtra(TaskReminderScheduler.EXTRA_STEPS)?.toList().orEmpty(),
+                    waitsFor = intent.getStringExtra(TaskReminderScheduler.EXTRA_WAITS_FOR),
                 )
             }
         }

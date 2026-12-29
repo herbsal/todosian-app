@@ -25,6 +25,8 @@ import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.SharedPrefsAppSettingsRepository
 import com.isotjs.todosian.utils.AlertLevel
+import com.isotjs.todosian.utils.Dependencies
+import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
@@ -173,13 +175,25 @@ object DueReminderNotifier {
         val tagDisplay = TagDisplaySettings.decode(settings.tagDisplay)
         val today = LocalDate.now()
         val sync = VaultSync.get(context)
+        val folders = listOf(folderUri) + extraFolderUris
+        val looks = folders.associateWith { uri ->
+            // An extra folder that went missing must not hide the reminders of the others.
+            if (uri == folderUri) sync.notes(uri) else runCatching { sync.notes(uri) }.getOrDefault(emptyList())
+        }
+        val links = Dependencies(
+            looks.flatMap { (folder, notes) ->
+                notes.flatMap { note ->
+                    MarkdownParser.parse(note.lines, markers).map { LinkedTask(folder.toString(), note.entry.ref.toString(), it) }
+                }
+            },
+        )
         fun todosIn(uri: Uri, notes: List<SyncedNote>): List<DueTodo> {
             if (notes.isEmpty()) return emptyList()
             val definitions = TaskReminderScheduler.loadTagDefinitions(context, uri)
             val rules = VaultSettings.get(context).alertRules(uri)
             return notes.filter { rules.levelOf(it.entry.relativePath) != AlertLevel.NONE }
                 .flatMap { synced ->
-                    parseDueTodos(synced, today, markers) { todo, tree ->
+                    parseDueTodos(synced, today, markers, isWaiting = { links.isWaiting(uri.toString(), it) }) { todo, tree ->
                         // Today's tasks that already had their own reminder are not told twice.
                         !(settings.timedRemindersEnabled && settings.untimedRemindersEnabled &&
                             TaskReminderScheduler.wasRemindedOnItsDay(context, synced.entry.ref.toString(), todo, tree, settings))
@@ -187,13 +201,7 @@ object DueReminderNotifier {
                 }
                 .map { it.copy(displayText = TagDisplay.plainText(it.text, definitions, tagDisplay)) }
         }
-        // An extra folder that went missing must not hide the reminders of the others.
-        val extraTodos = extraFolderUris.flatMap { uri ->
-            todosIn(uri, runCatching { sync.notes(uri) }.getOrDefault(emptyList()))
-        }
-
-        val all = todosIn(folderUri, sync.notes(folderUri)) + extraTodos
-        return all
+        return looks.flatMap { (uri, notes) -> todosIn(uri, notes) }
             .asSequence()
             .sortedWith(compareBy<DueTodo> { it.dueDate }.thenBy { it.text.lowercase() })
             .toList()
@@ -203,13 +211,14 @@ object DueReminderNotifier {
         synced: SyncedNote,
         today: LocalDate,
         markers: TaskMarkers,
+        isWaiting: (Todo) -> Boolean,
         tellToday: (Todo, TaskTree) -> Boolean,
     ): List<DueTodo> {
         val file = synced.entry
         val tree = TaskTree(MarkdownParser.parse(synced.lines, markers))
         return tree.todos
             .asSequence()
-            .filter { !it.isDone }
+            .filter { !it.isDone && !isWaiting(it) }
             .filter { it.dueDate != today.toString() || tellToday(it, tree) }
             .mapNotNull { todo -> mapDueTodo(todo, file, today) }
             .toList()

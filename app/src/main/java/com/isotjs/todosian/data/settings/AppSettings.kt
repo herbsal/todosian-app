@@ -36,6 +36,7 @@ data class AppSettings(
     val hideDoneLists: Boolean = false,
     /** What happens to the reminders of a note that was deleted outside the app. */
     val deletedNoteReminders: DeletedNoteReminders = DeletedNoteReminders.CANCEL_SILENTLY,
+    val unblockedAlerts: UnblockedAlerts = UnblockedAlerts.ALWAYS,
     /** Syncthing conflict copies: show the merge first, or merge clear cases right away. */
     val conflictMode: ConflictMode = ConflictMode.SUGGEST,
     /** Which tasks get a stable `🆔` when the app writes their line anyway. */
@@ -191,6 +192,13 @@ enum class TaskIdMode {
     /** Only open tasks with a ⏰ reminder. */
     REMINDERS,
     ALL,
+}
+
+enum class UnblockedAlerts {
+    ALWAYS,
+
+    /** Not when a task was finished on this device; the app then only says so at the bottom. */
+    EXTERNAL,
 }
 
 enum class DeletedNoteReminders {

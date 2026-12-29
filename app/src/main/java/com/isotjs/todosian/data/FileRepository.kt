@@ -59,6 +59,8 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 import java.time.LocalDate
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.notifications.UnblockedTaskAlerts
+import com.isotjs.todosian.utils.UnblockedTasks
 
 private const val CONTENT_SCHEME = "content"
 
@@ -1200,6 +1202,7 @@ class SafFileRepository(
         // Lines written here are this device's own, never "new for you" (P1).
         runCatching {
             NewTaskAlerts.recordOwnLines(appContext, lines.toSet() - original.lines().toSet())
+            UnblockedTaskAlerts.recordClosed(appContext, UnblockedTasks.closedIds(original.lines(), lines))
         }
         writeBytesInternal(uri, bytes)
         if (journaled) {

@@ -1,6 +1,7 @@
 package com.isotjs.todosian.ui.home
 
 import com.isotjs.todosian.data.model.Todo
+import com.isotjs.todosian.ui.components.LocalDependencies
 import com.isotjs.todosian.ui.components.LocalTaskSelection
 import com.isotjs.todosian.ui.components.SelectionBar
 import com.isotjs.todosian.ui.components.TaskSelection
@@ -168,6 +169,7 @@ import com.isotjs.todosian.utils.ListRuleKind
 import com.isotjs.todosian.utils.TaskDecision
 import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
+import com.isotjs.todosian.data.model.dependencies
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -547,6 +549,7 @@ fun HomeScreen(
     if (showSearch) {
         SearchSheet(
             categories = visibleCategories,
+            tasksPlugin = settings.enableTasksPluginSupport,
             onOpenCategory = { uri ->
                 showSearch = false
                 onOpenCategory(uri)
@@ -653,7 +656,8 @@ fun HomeScreen(
 
     val taskSelection = remember { TaskSelection() }
     LaunchedEffect(shownVault) { taskSelection.stop() }
-    CompositionLocalProvider(LocalTaskSelection provides taskSelection) {
+    val links = remember(uiState.categories, settings.enableTasksPluginSupport) { uiState.categories.dependencies(settings.enableTasksPluginSupport) }
+    CompositionLocalProvider(LocalTaskSelection provides taskSelection, LocalDependencies provides links) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -701,7 +705,7 @@ fun HomeScreen(
             } else NavigationBar {
                 // Daily focus on the left, as its own tab; hidden when switched off in the settings.
                 if (settings.showDailyFocus) {
-                    val remaining = uiState.copy(categories = visibleCategories).remainingFor(settings.dailyFocusRange)
+                    val remaining = uiState.copy(categories = visibleCategories).remainingFor(settings.dailyFocusRange, settings.enableTasksPluginSupport)
                     NavigationBarItem(
                         selected = shownTab == HomeTab.FOCUS,
                         onClick = { tab = HomeTab.FOCUS },

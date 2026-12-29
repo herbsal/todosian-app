@@ -1,5 +1,6 @@
 package com.isotjs.todosian.ui.category
 
+import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.TaskTree
 import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.ListRow
@@ -12,6 +13,8 @@ import com.isotjs.todosian.ui.components.SelectionSource
 import com.isotjs.todosian.ui.components.TaskEndActions
 import com.isotjs.todosian.ui.components.TaskItem
 import com.isotjs.todosian.ui.components.TaskSelection
+import com.isotjs.todosian.ui.components.linkNote
+import com.isotjs.todosian.ui.components.rememberDependencies
 import com.isotjs.todosian.ui.components.subtaskBadge
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.ui.components.DateCheckHints
@@ -832,6 +835,7 @@ fun CategoryScreen(
         val listDefinitions = remember(uiState.tagDefinitions) { listOf(uiState.tagDefinitions) }
         val filterBar = rememberFilterBar(filterTasks, listDefinitions, shownViews, settings.filterBar, selection)
         val tree = remember(uiState.activeTodos, uiState.completedTodos) { TaskTree(uiState.activeTodos + uiState.completedTodos) }
+        val links = rememberDependencies(fileRepository, settings, categoryUri, listVault, tree)
         TodosianPullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
             onRefresh = { viewModel.refreshFromDisk(pullRefresh = true) },
@@ -874,6 +878,8 @@ fun CategoryScreen(
                 fun LazyListScope.taskRows(rows: List<ListRow>) {
                     items(items = rows, key = { it.todo.id }) { row ->
                         val todo = row.todo
+                        val task = LinkedTask(listVault.orEmpty(), categoryUri.toString(), todo)
+                        val blockers = remember(links, task) { links.blockersOf(task.vault, todo) }
                         TodoRow(
                             todo = todo,
                             enableTasksPluginSupport = settings.enableTasksPluginSupport,
@@ -885,8 +891,9 @@ fun CategoryScreen(
                             showDivider = row.indexInCard > 0,
                             place = row.place,
                             badge = subtaskBadge(todo, tree),
+                            note = linkNote(blockers, links.waitersOf(task.key).size),
                             hint = if (settings.enableTasksPluginSupport) DateChecks.rowHint(todo, tree, LocalDate.now()) else null,
-                            dimmed = row.isContext,
+                            dimmed = row.isContext || blockers.isNotEmpty(),
                             selected = if (taskSelection.active) itemOf(todo) in taskSelection else null,
                             onSelect = { taskSelection.toggle(itemOf(todo)) },
                             onToggle = {

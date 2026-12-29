@@ -27,6 +27,9 @@ import com.isotjs.todosian.data.undo.UndoOutcome
 import com.isotjs.todosian.data.undo.UndoResult
 import com.isotjs.todosian.data.undo.undoWhatFits
 import kotlinx.coroutines.flow.collectLatest
+import com.isotjs.todosian.utils.UnblockedTasks
+import com.isotjs.todosian.data.model.dependencies
+import com.isotjs.todosian.data.model.linked
 
 /**
  * After each action on a task (check, edit, delete, move) a message with "Undo" for about ten
@@ -58,7 +61,10 @@ private suspend fun offerTaskUndo(
     if (entry.kind == UndoKind.CHECK && !entry.isBatch && offerParent(entry, snackbarHostState, fileRepository, settings, resources, onApplied)) return
     val label = shortLabel(entry.label)
     val undo = snackbarHostState.showSnackbar(
-        message = resources.getString(undoMessage(entry.kind), label),
+        message = listOfNotNull(
+            resources.getString(undoMessage(entry.kind), label),
+            nowPossible(entry, fileRepository, settings)?.let { resources.getString(R.string.link_now_possible, it) },
+        ).joinToString("\n"),
         actionLabel = resources.getString(R.string.undo_action),
         duration = SnackbarDuration.Long,
     )
@@ -79,6 +85,22 @@ private suspend fun offerTaskUndo(
     if (!report(redone.result, snackbarHostState, resources)) return
     redone.applied?.let(UndoHistory::redone)
     onApplied()
+}
+
+/** The tasks that no longer have to wait after [entry]; null when there are none. */
+private suspend fun nowPossible(entry: UndoEntry, fileRepository: FileRepository, settings: AppSettings): String? {
+    if (!settings.enableTasksPluginSupport) return null
+    val closed = entry.changes.flatMapTo(HashSet()) { UnblockedTasks.closedIds(it.before, it.after) }
+    if (closed.isEmpty()) return null
+    val categories = fileRepository.getIndexedCategories(settings.toTaskMarkers())
+    val links = categories.dependencies(tasksPlugin = true)
+    val vaults = categories.filter { category -> entry.changes.any { it.uri == category.uri.toString() } }.map { it.vault }
+    return categories.filter { it.vault in vaults }
+        .flatMap { category ->
+            category.openTodos.filter { todo -> todo.dependsOn.any { it in closed } && !links.isWaiting(category.linked(todo)) }
+        }
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(", ") { shortLabel(it.text) }
 }
 
 /**

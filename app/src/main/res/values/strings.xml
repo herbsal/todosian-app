@@ -1325,4 +1325,17 @@
         <item quantity="other">Delete %1$d tasks?</item>
     </plurals>
     <string name="select_delete_body">Subtasks are deleted too. “No longer needed” keeps the tasks in the note instead.</string>
+    <string name="link_waits_for">waits for: %1$s</string>
+    <string name="link_holds_up_today">holds up: %1$s, due today</string>
+    <string name="link_holds_up_overdue">holds up: %1$s, overdue</string>
+    <plurals name="link_waiters">
+        <item quantity="one">%1$d task waits for this</item>
+        <item quantity="other">%1$d tasks wait for this</item>
+    </plurals>
+    <string name="link_now_possible">Now possible: %1$s</string>
+    <string name="link_channel_name">Now possible</string>
+    <string name="link_channel_description">When a task no longer has to wait for another one</string>
+    <string name="settings_unblocked">Report “Now possible”</string>
+    <string name="settings_unblocked_always">Always</string>
+    <string name="settings_unblocked_external">Only for changes made elsewhere</string>
 </resources>

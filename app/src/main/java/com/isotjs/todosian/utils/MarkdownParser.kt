@@ -533,6 +533,9 @@ object MarkdownParser {
         return line.replace(Regex("""\s$TASK_ID_MARKER\s*[A-Za-z0-9_-]+(?=\s|$)"""), "")
     }
 
+    /** Whether [line] is a task that is still to be done. */
+    fun isOpenTaskLine(line: String): Boolean = isTaskLine(line) && parse(listOf(line)).firstOrNull()?.isDone == false
+
     /** The `🆔` of the task in [line], or null. */
     fun taskIdOf(line: String): String? =
         Regex("""(?:^|\s)$TASK_ID_MARKER\s*([A-Za-z0-9_-]+)(?=\s|$)""").find(line)?.groupValues?.get(1)
