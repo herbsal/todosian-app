@@ -96,7 +96,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterListOff
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Today
@@ -1441,7 +1441,7 @@ fun SettingsScreen(
                         item {
                             SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
                                 SettingsSwitchRow(
-                                    icon = Icons.Filled.History,
+                                    icon = Icons.Filled.Repeat,
                                     title = stringResource(R.string.settings_last_done),
                                     info = R.array.info_last_done,
                                     subtitle = stringResource(R.string.settings_last_done_subtitle),
