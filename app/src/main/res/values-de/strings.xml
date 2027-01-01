@@ -884,6 +884,8 @@
     <string name="decision_open_count">%1$d offen</string>
     <string name="decision_this_week">Diese Woche</string>
     <string name="decision_pick_date">Datum wählen</string>
+    <string name="decision_new_date">Neues Datum</string>
+    <string name="decision_not_needed">Nicht nötig</string>
     <string name="decision_someday">Irgendwann</string>
     <string name="decision_done">Erledigt</string>
     <string name="decision_delete">Löschen</string>
@@ -899,9 +901,16 @@
         <item quantity="one">Monat</item>
         <item quantity="other">Monate</item>
     </plurals>
+    <plurals name="decision_weeks_unit">
+        <item quantity="one">Woche</item>
+        <item quantity="other">Wochen</item>
+    </plurals>
+    <plurals name="someday_ask_title">
+        <item quantity="one">Wann soll die Aufgabe zurückkommen?</item>
+        <item quantity="other">Wann sollen die Aufgaben zurückkommen?</item>
+    </plurals>
+    <string name="someday_back_on">Kommt zurück: %1$s</string>
     <string name="decision_someday_dialog_title">Wann „Irgendwann“ zurückkommt</string>
-    <string name="decision_someday_dialog_text">Gilt nur für diese Aufgabe.</string>
-    <string name="decision_someday_hint">Halte „Irgendwann“ gedrückt, um für diese Aufgabe eine andere Zeit zu wählen.</string>
     <plurals name="decision_overdue">
         <item quantity="one">%1$d Tag überfällig</item>
         <item quantity="other">%1$d Tage überfällig</item>
@@ -933,7 +942,7 @@
         <item quantity="one">Nach mehr als %1$d Tag</item>
         <item quantity="other">Nach mehr als %1$d Tagen</item>
     </plurals>
-    <string name="settings_someday_text">Gilt für neue Entscheidungen. Daten, die schon in deinen Notizen stehen, bleiben.</string>
+    <string name="settings_someday_text">Voreinstellung, wenn du „Irgendwann“ wählst, und Zeit für Antworten in der Frage des Tages. Daten, die schon in deinen Notizen stehen, bleiben.</string>
     <string name="settings_decision_lists">Beteiligte Listen</string>
     <string name="settings_decision_lists_hint">Tippe rechts, um zu wechseln. Was auf „Nicht fragen“ steht, lässt der Tab „Entscheiden“ aus, zum Beispiel Pack- oder Einkaufslisten. Sonst bleibt es überall sichtbar. Gilt nur auf diesem Gerät.</string>
     <string name="decision_lists_ask">Fragen</string>
@@ -1073,7 +1082,7 @@
     <string name="subtask_change_removed">%1$s: %2$s wurde entfernt.</string>
     <string name="subtask_change_only_task">Nur Hauptaufgabe</string>
     <string name="decision_edit">Bearbeiten</string>
-    <string name="decision_split">Zu groß? Aufteilen</string>
+    <string name="decision_split">Aufteilen</string>
     <plurals name="subtask_plan_open_count">
         <item quantity="one">%1$d Unteraufgabe</item>
         <item quantity="other">%1$d Unteraufgaben</item>

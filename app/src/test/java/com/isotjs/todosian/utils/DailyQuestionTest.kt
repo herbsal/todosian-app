@@ -47,7 +47,7 @@ class DailyQuestionTest {
         assertEquals(LocalDate.of(2026, 12, 26), dayOf(QuestionAnswer.THIS_WEEK, wednesday))
         assertEquals(LocalDate.of(2027, 1, 2), dayOf(QuestionAnswer.NEXT_WEEK, wednesday))
         assertEquals(LocalDate.of(2027, 1, 2), dayOf(QuestionAnswer.NEXT_WEEK, friday.plusDays(2)))
-        assertEquals(TaskDecision.Someday(3), DailyQuestion.decisionFor(QuestionAnswer.SOMEDAY, wednesday, 3))
+        assertEquals(TaskDecision.Someday(LocalDate.of(2027, 3, 23)), DailyQuestion.decisionFor(QuestionAnswer.SOMEDAY, wednesday, 3))
     }
 
     @Test

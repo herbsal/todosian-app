@@ -86,9 +86,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
-import com.isotjs.todosian.ui.home.somedayLabel
 
-private enum class SelectionStep { DATE, TAGS, LIST, MORE, DONE, CANCEL, DELETE, CLAIM }
+private enum class SelectionStep { DATE, TAGS, LIST, MORE, SOMEDAY, DONE, CANCEL, DELETE, CLAIM }
 
 /**
  * What can be done with the selected tasks, at the bottom while selecting. Everything is one step
@@ -199,10 +198,16 @@ internal fun SelectionBar(
                 val taken = claimable.any { item -> People.assigned(item.todo.text, definitions.getValue(item.listUri)).isNotEmpty() }
                 if (taken) step = SelectionStep.CLAIM else claim(ClaimMode.JOIN)
             }.takeIf { claimable.isNotEmpty() && claimable.size == items.size },
-            onSomeday = { decide(UndoKind.EDIT, TaskDecision.Someday(settings.somedayMonths)) },
+            onSomeday = { step = SelectionStep.SOMEDAY },
             onSkip = { decide(UndoKind.SKIP, TaskDecision.Act(TaskAction.Skip)) },
             onCancel = { step = SelectionStep.CANCEL },
             onDelete = { step = SelectionStep.DELETE },
+            onDismiss = dismiss,
+        )
+        SelectionStep.SOMEDAY -> SomedayDialog(
+            defaultMonths = settings.somedayMonths,
+            tasks = open.size,
+            onConfirm = { decide(UndoKind.EDIT, it) },
             onDismiss = dismiss,
         )
         SelectionStep.CLAIM -> ClaimQuestionDialog(names = null, onAnswer = { claim(it) }, onDismiss = dismiss)
@@ -351,7 +356,7 @@ private fun MoreSheet(
         if (settings.enableTasksPluginSupport && open.isNotEmpty()) {
             // Someday would end the repetition of a repeating task.
             if (open.all { it.todo.recurrence.isNullOrBlank() }) {
-                SheetRow(Icons.Outlined.Bedtime, stringResource(R.string.decision_someday), somedayLabel(settings.somedayMonths), onClick = onSomeday)
+                SheetRow(Icons.Outlined.Bedtime, stringResource(R.string.decision_someday), onClick = onSomeday)
             }
             if (open.all { SkipRepetition.target(it.todo, today) != null }) {
                 SheetRow(Icons.Outlined.EventRepeat, stringResource(R.string.skip_repetition), onClick = onSkip)

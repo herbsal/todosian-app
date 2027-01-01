@@ -884,6 +884,8 @@
     <string name="decision_open_count">%1$d open</string>
     <string name="decision_this_week">This week</string>
     <string name="decision_pick_date">Pick a date</string>
+    <string name="decision_new_date">New date</string>
+    <string name="decision_not_needed">Not needed</string>
     <string name="decision_someday">Someday</string>
     <string name="decision_done">Done</string>
     <string name="decision_delete">Delete</string>
@@ -899,9 +901,16 @@
         <item quantity="one">month</item>
         <item quantity="other">months</item>
     </plurals>
+    <plurals name="decision_weeks_unit">
+        <item quantity="one">week</item>
+        <item quantity="other">weeks</item>
+    </plurals>
+    <plurals name="someday_ask_title">
+        <item quantity="one">When should the task come back?</item>
+        <item quantity="other">When should the tasks come back?</item>
+    </plurals>
+    <string name="someday_back_on">Comes back: %1$s</string>
     <string name="decision_someday_dialog_title">When someday tasks come back</string>
-    <string name="decision_someday_dialog_text">Applies to this task only.</string>
-    <string name="decision_someday_hint">Hold “Someday” to choose another time for this task.</string>
     <plurals name="decision_overdue">
         <item quantity="one">%1$d day overdue</item>
         <item quantity="other">%1$d days overdue</item>
@@ -933,7 +942,7 @@
         <item quantity="one">After more than %1$d day</item>
         <item quantity="other">After more than %1$d days</item>
     </plurals>
-    <string name="settings_someday_text">Applies to new decisions. Dates already in your notes stay.</string>
+    <string name="settings_someday_text">Preset when you choose “Someday”, and used for answers in the question of the day. Dates already in your notes stay.</string>
     <string name="settings_decision_lists">Lists that take part</string>
     <string name="settings_decision_lists_hint">Tap on the right to switch. The tab leaves out what is set to “Don’t ask”, e.g. packing or shopping lists; it stays visible everywhere else. Only on this device.</string>
     <string name="decision_lists_ask">Ask</string>
@@ -1073,7 +1082,7 @@
     <string name="subtask_change_removed">%1$s: %2$s was removed.</string>
     <string name="subtask_change_only_task">Only the task</string>
     <string name="decision_edit">Edit</string>
-    <string name="decision_split">Too big? Split it up</string>
+    <string name="decision_split">Split up</string>
     <plurals name="subtask_plan_open_count">
         <item quantity="one">%1$d subtask</item>
         <item quantity="other">%1$d subtasks</item>
