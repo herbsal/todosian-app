@@ -15,7 +15,9 @@ import com.isotjs.todosian.ui.components.holdsUpText
 import com.isotjs.todosian.ui.components.rememberUnfoldedTasks
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
 import com.isotjs.todosian.utils.TagDisplaySettings
+import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -131,6 +134,9 @@ fun DailyFocusScreen(
     onFilterChange: ((String) -> Unit)? = null,
     /** The selected tasks; a caller that passes its own also shows the [SelectionBar]. */
     taskSelection: TaskSelection = remember { TaskSelection() },
+    onOpenList: (Uri) -> Unit = {},
+    /** Opens the weekly review; null where it is not offered. */
+    onOpenWeekReview: (() -> Unit)? = null,
 ) {
     val isView = viewName != null
     val configVersion by FolderChangeCheck.configVersion.collectAsState()
@@ -160,10 +166,8 @@ fun DailyFocusScreen(
         ),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    if (embedded) {
-        // The tab stays in memory between visits; show what changed meanwhile.
-        LaunchedEffect(viewModel) { viewModel.refreshFromDisk(showLoading = false) }
-    }
+    // The tasks stay in memory between visits of the tab or a list opened from here; show what changed meanwhile.
+    LaunchedEffect(viewModel) { viewModel.refreshFromDisk(showLoading = false) }
 
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -514,6 +518,8 @@ fun DailyFocusScreen(
                 icon = Icons.Outlined.Spa,
                 title = stringResource(R.string.daily_focus_empty_title),
                 subtitle = stringResource(R.string.daily_focus_empty_subtitle),
+                actionLabel = stringResource(R.string.week_review_title).takeIf { onOpenWeekReview != null },
+                onAction = onOpenWeekReview,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -567,6 +573,17 @@ fun DailyFocusScreen(
                 shownVault = shownVault,
                 onViewSaved = reloadViews,
                 canSaveView = !isView,
+                actions = onOpenWeekReview?.let { open ->
+                    {
+                        IconButton(onClick = open) {
+                            Icon(
+                                imageVector = Icons.Filled.DateRange,
+                                contentDescription = stringResource(R.string.week_review_title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
             )
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (grouped.isEmpty()) {
@@ -579,6 +596,12 @@ fun DailyFocusScreen(
                             text = first.listName,
                             color = MaterialTheme.colorScheme.primary,
                             vaultColor = first.vault?.let { LocalVaultColors.current[it] },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    onClickLabel = stringResource(R.string.decision_open_list),
+                                    enabled = !taskSelection.active,
+                                ) { onOpenList(first.categoryUri) },
                         )
                     }
                     val byItem = tasksInGroup.associateBy { it.item() }

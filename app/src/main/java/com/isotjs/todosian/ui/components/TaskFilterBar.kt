@@ -63,7 +63,6 @@ import com.isotjs.todosian.utils.TagDefinitionParser
 import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagNoteEdits
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.wrapContentWidth
 
 /** The filter bar for [tasks]; [settings] is `AppSettings.filterBar`. */
 @Composable
@@ -98,6 +97,8 @@ fun TaskFilterBar(
     canSaveView: Boolean = true,
     /** Whether the tasks below can be selected; needs a [LocalTaskSelection]. */
     canSelect: Boolean = true,
+    /** Further buttons at the end of the row, before the one to select tasks. */
+    actions: (@Composable () -> Unit)? = null,
 ) {
     val taskSelection = LocalTaskSelection.current?.takeIf { canSelect }
     if (taskSelection?.active == true) {
@@ -105,7 +106,12 @@ fun TaskFilterBar(
         return
     }
     if (model.chips.isEmpty() && !model.filter.isActive) {
-        if (taskSelection != null) SelectButton(taskSelection, modifier.fillMaxWidth().wrapContentWidth(Alignment.End))
+        if (taskSelection != null || actions != null) {
+            Row(horizontalArrangement = Arrangement.End, modifier = modifier.fillMaxWidth()) {
+                actions?.invoke()
+                if (taskSelection != null) SelectButton(taskSelection)
+            }
+        }
         return
     }
     val alternatives = remember(model.filter) { model.filter.asViewAlternatives() }.takeIf { canSaveView }
@@ -152,6 +158,7 @@ fun TaskFilterBar(
                 }
             }
           }
+          actions?.invoke()
           if (taskSelection != null) SelectButton(taskSelection)
         }
         if (openGroup != null) {

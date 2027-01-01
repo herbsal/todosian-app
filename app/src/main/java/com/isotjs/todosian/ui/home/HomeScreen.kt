@@ -12,7 +12,6 @@ import android.net.Uri
 import androidx.core.net.toUri
 
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.size
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -129,7 +128,6 @@ import com.isotjs.todosian.utils.SubtaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import com.isotjs.todosian.ui.dailyfocus.DailyFocusScreen
@@ -857,12 +855,6 @@ fun HomeScreen(
         // The daily focus tab reads its tasks itself.
         if (shownTab != HomeTab.FOCUS) SideEffect { taskSelection.onChanged = { viewModel.refresh(showLoading = false) } }
         if (shownTab == HomeTab.FOCUS) {
-            if (settings.enableTasksPluginSupport) {
-                TextButton(onClick = onOpenWeekReview, modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp)) {
-                    Icon(Icons.Filled.DateRange, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(text = stringResource(R.string.week_review_title))
-                }
-            }
             DailyFocusScreen(
                 fileRepository = fileRepository,
                 appSettingsRepository = appSettingsRepository,
@@ -871,6 +863,8 @@ fun HomeScreen(
                 filter = focusFilter,
                 taskSelection = taskSelection,
                 onFilterChange = { focusFilter = it },
+                onOpenList = onOpenCategory,
+                onOpenWeekReview = onOpenWeekReview.takeIf { settings.enableTasksPluginSupport },
                 modifier = Modifier.weight(1f),
             )
             return@Column
