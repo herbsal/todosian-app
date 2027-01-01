@@ -46,7 +46,7 @@ object DailyQuestion {
         QuestionAnswer.TOMORROW -> TaskDecision.MoveTo(today.plusDays(1))
         QuestionAnswer.THIS_WEEK -> TaskDecision.MoveTo(DecisionTasks.thisWeek(today))
         QuestionAnswer.NEXT_WEEK -> TaskDecision.MoveTo(nextWeek(today))
-        QuestionAnswer.SOMEDAY -> TaskDecision.Someday(somedayMonths)
+        QuestionAnswer.SOMEDAY -> TaskDecision.Someday.inMonths(somedayMonths, today)
         QuestionAnswer.SKIP -> TaskDecision.Act(TaskAction.Skip)
     }
 

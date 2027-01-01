@@ -85,11 +85,19 @@ class DecisionTasksTest {
     fun somedayReplacesTheDates() {
         assertEquals(
             "- [ ] Task #home #someday ➕ 2026-11-01 ⏳ 2027-03-23",
-            decide("- [ ] Task #home ⏰ 2026-12-01 08:00 ➕ 2026-11-01 📅 2026-12-01", TaskDecision.Someday(3)),
+            decide("- [ ] Task #home ⏰ 2026-12-01 08:00 ➕ 2026-11-01 📅 2026-12-01", TaskDecision.Someday.inMonths(3, today)),
         )
-        assertEquals("- [ ] Task #someday", decide("- [ ] Task", TaskDecision.Someday(0)))
-        assertEquals("- [ ] Task #someday ⏳ 2027-01-23", decide("- [ ] Task #someday ⏳ 2026-12-23", TaskDecision.Someday(1)))
-        assertEquals("- [ ] Task #someday ^abc", decide("- [ ] Task ^abc", TaskDecision.Someday(0)))
+        assertEquals("- [ ] Task #someday", decide("- [ ] Task", TaskDecision.Someday.inMonths(0, today)))
+        assertEquals("- [ ] Task #someday ⏳ 2027-01-23", decide("- [ ] Task #someday ⏳ 2026-12-23", TaskDecision.Someday.inMonths(1, today)))
+        assertEquals("- [ ] Task #someday ^abc", decide("- [ ] Task ^abc", TaskDecision.Someday.inMonths(0, today)))
+    }
+
+    @Test
+    fun somedayComesBackAfterWeeksOrMonths() {
+        val twoWeeks = TaskDecision.Someday(SomedayUnit.WEEKS.after(today, 2))
+        assertEquals("- [ ] Task #someday ⏳ 2027-01-06", decide("- [ ] Task", twoWeeks))
+        assertEquals(LocalDate.of(2027, 2, 28), SomedayUnit.MONTHS.after(LocalDate.of(2027, 1, 31), 1))
+        assertEquals(TaskDecision.Someday(null), TaskDecision.Someday.inMonths(0, today))
     }
 
     @Test

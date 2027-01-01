@@ -12,13 +12,31 @@ sealed interface TaskDecision {
     /** Plans the task for [day]. */
     data class MoveTo(val day: LocalDate) : TaskDecision
 
-    /** Puts the task off; it comes back after [months], or never with 0. */
-    data class Someday(val months: Int) : TaskDecision
+    /** Puts the task off; it comes back on [back], or never with null. */
+    data class Someday(val back: LocalDate?) : TaskDecision {
+        companion object {
+            /** Comes back [months] after [today], or never with 0. */
+            fun inMonths(months: Int, today: LocalDate) =
+                Someday(if (months > 0) SomedayUnit.MONTHS.after(today, months) else null)
+        }
+    }
     data class Done(val options: CompletionOptions = CompletionOptions()) : TaskDecision
     data object Delete : TaskDecision
 
     /** Not needed any more, or left out once. */
     data class Act(val action: TaskAction) : TaskDecision
+}
+
+/** What the time until a "someday" task comes back is counted in. */
+enum class SomedayUnit {
+    WEEKS,
+    MONTHS,
+    ;
+
+    fun after(today: LocalDate, count: Int): LocalDate = when (this) {
+        WEEKS -> today.plusWeeks(count.toLong())
+        MONTHS -> today.plusMonths(count.toLong())
+    }
 }
 
 /** Why a task needs a decision. */
@@ -113,8 +131,7 @@ object DecisionTasks {
         TaskDecision.Delete -> MarkdownParser.tryDeleteTodoWithSubtasks(lines, todo.lineIndex)
         is TaskDecision.MoveTo -> write(lines, todo, withoutSomeday(todo.text), movedTo(todo, decision.day, now), markers)
         is TaskDecision.Someday -> {
-            val back = decision.months.takeIf { it > 0 }?.let { now.toLocalDate().plusMonths(it.toLong()).toString() }
-            val meta = todo.toMeta().copy(dueDate = null, reminder = null, startDate = null, scheduledDate = back)
+            val meta = todo.toMeta().copy(dueDate = null, reminder = null, startDate = null, scheduledDate = decision.back?.toString())
             write(lines, todo, withSomeday(todo.text), meta, markers)
         }
     }

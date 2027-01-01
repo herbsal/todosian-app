@@ -20,16 +20,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,7 +40,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
@@ -62,7 +63,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -75,7 +75,7 @@ import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Category
 import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.ui.components.LocalVaultColors
-import com.isotjs.todosian.ui.components.NumberWheelDialog
+import com.isotjs.todosian.ui.components.SomedayDialog
 import com.isotjs.todosian.ui.components.TodoMetaLine
 import com.isotjs.todosian.ui.components.VaultDot
 import com.isotjs.todosian.ui.components.buildMetaItems
@@ -317,7 +317,6 @@ private fun DecisionPage(
 ) {
     val context = LocalContext.current
     val today = LocalDate.now()
-    val thisWeek = DecisionTasks.thisWeek(today)
     var askSomeday by remember { mutableStateOf(false) }
     val completer = rememberTaskCompleter()
     val canceller = rememberTaskCanceller()
@@ -330,14 +329,12 @@ private fun DecisionPage(
     val enabled = current && ready
 
     if (askSomeday) {
-        NumberWheelDialog(
-            title = stringResource(R.string.decision_someday_dialog_title),
-            text = stringResource(R.string.decision_someday_dialog_text),
-            initial = settings.somedayMonths,
-            range = 0..DecisionTasks.MAX_SOMEDAY_MONTHS,
-            unit = { monthsUnit(it) },
-            firstLabel = stringResource(R.string.decision_never),
-            onConfirm = { onDecide(TaskDecision.Someday(it)) },
+        SomedayDialog(
+            defaultMonths = settings.somedayMonths,
+            onConfirm = {
+                askSomeday = false
+                onDecide(it)
+            },
             onDismiss = { askSomeday = false },
         )
     }
@@ -367,115 +364,45 @@ private fun DecisionPage(
         }
         TaskCard(item, today, settings, definitions, tagDisplay, enabled, onOpenList, onShowNote)
 
-        ButtonRow {
-            DecisionButton(
-                icon = Icons.Filled.Today,
-                label = stringResource(R.string.date_today),
-                enabled = enabled,
-                primary = true,
-                modifier = Modifier.weight(1f),
-            ) { onDecide(TaskDecision.MoveTo(today)) }
-            DecisionButton(
-                icon = Icons.Filled.DateRange,
-                label = stringResource(R.string.decision_this_week),
-                detail = dayLabel(thisWeek, today),
-                enabled = enabled,
-                primary = true,
-                modifier = Modifier.weight(1f),
-            ) { onDecide(TaskDecision.MoveTo(thisWeek)) }
-        }
         // Someday would end the repetition of a repeating task.
         val repeats = !item.todo.recurrence.isNullOrBlank()
         val skipTo = remember(item.todo, today) { if (settings.enableTasksPluginSupport) SkipRepetition.target(item.todo, today) else null }
         ButtonRow {
-            DecisionButton(
-                icon = Icons.Filled.Event,
-                label = stringResource(R.string.decision_pick_date),
-                enabled = enabled,
-                primary = true,
-                modifier = Modifier.weight(1f),
-            ) {
+            DecisionButton(Icons.Filled.Today, stringResource(R.string.date_today), enabled, primary = true) {
+                onDecide(TaskDecision.MoveTo(today))
+            }
+            DecisionButton(Icons.Filled.Event, stringResource(R.string.decision_new_date), enabled, primary = true) {
                 showDatePicker(context, today.plusDays(1)) { picked ->
                     TodoDates.parseDate(picked)?.let { onDecide(TaskDecision.MoveTo(it)) }
                 }
             }
             if (!repeats) {
-                DecisionButton(
-                    icon = Icons.Filled.Bedtime,
-                    label = stringResource(R.string.decision_someday),
-                    detail = somedayLabel(settings.somedayMonths),
-                    enabled = enabled,
-                    primary = true,
-                    onLongClick = { askSomeday = true },
-                    onLongClickLabel = stringResource(R.string.decision_someday_dialog_title),
-                    modifier = Modifier.weight(1f),
-                ) { onDecide(TaskDecision.Someday(settings.somedayMonths)) }
+                DecisionButton(Icons.Filled.Bedtime, stringResource(R.string.decision_someday), enabled, primary = true) { askSomeday = true }
             } else if (skipTo != null) {
                 DecisionButton(
                     icon = Icons.Outlined.EventRepeat,
                     label = stringResource(R.string.skip_repetition),
-                    detail = "→ ${dayLabel(skipTo, today)}",
                     enabled = enabled,
+                    detail = "→ ${dayLabel(skipTo, today)}",
                     primary = true,
-                    modifier = Modifier.weight(1f),
                 ) { onDecide(TaskDecision.Act(TaskAction.Skip)) }
             }
         }
-        ButtonRow {
-            DecisionButton(
-                icon = Icons.AutoMirrored.Filled.CallSplit,
-                label = stringResource(R.string.decision_split),
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-                onClick = onSplit,
-            )
-            DecisionButton(
-                icon = Icons.Filled.Edit,
-                label = stringResource(R.string.decision_edit),
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-                onClick = onEdit,
-            )
-        }
-        ButtonRow {
-            DecisionButton(
-                icon = Icons.Filled.Check,
-                label = stringResource(R.string.decision_done),
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-            ) {
-                completer.toggle(item.todo, item.category.tree, settings.enableTasksPluginSupport) { onDecide(TaskDecision.Done(it)) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonRow {
+                DecisionButton(Icons.Filled.Check, stringResource(R.string.decision_done), enabled) {
+                    completer.toggle(item.todo, item.category.tree, settings.enableTasksPluginSupport) { onDecide(TaskDecision.Done(it)) }
+                }
+                DecisionButton(Icons.AutoMirrored.Filled.CallSplit, stringResource(R.string.decision_split), enabled, onClick = onSplit)
+                DecisionButton(Icons.Filled.Edit, stringResource(R.string.decision_edit), enabled, onClick = onEdit)
             }
-            DecisionButton(
-                icon = Icons.Outlined.Block,
-                label = stringResource(R.string.cancel_task),
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-            ) {
-                canceller.cancel(item.todo, item.category.tree, settings.enableTasksPluginSupport) { onDecide(TaskDecision.Act(it)) }
+            ButtonRow {
+                DecisionButton(Icons.Outlined.Block, stringResource(R.string.decision_not_needed), enabled) {
+                    canceller.cancel(item.todo, item.category.tree, settings.enableTasksPluginSupport) { onDecide(TaskDecision.Act(it)) }
+                }
+                DecisionButton(Icons.Filled.Delete, stringResource(R.string.decision_delete), enabled) { onDecide(TaskDecision.Delete) }
+                DecisionButton(Icons.Filled.SkipNext, stringResource(R.string.decision_skip), enabled, onClick = onSkip)
             }
-        }
-        ButtonRow {
-            DecisionButton(
-                icon = Icons.Filled.Delete,
-                label = stringResource(R.string.decision_delete),
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-            ) { onDecide(TaskDecision.Delete) }
-            DecisionButton(
-                icon = Icons.Filled.SkipNext,
-                label = stringResource(R.string.decision_skip),
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-                onClick = onSkip,
-            )
-        }
-        if (!repeats) {
-            Text(
-                text = stringResource(R.string.decision_someday_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -602,54 +529,47 @@ private fun RoundEnd(waiting: Int, round: DecisionRound, onContinue: () -> Unit)
     }
 }
 
+/** Buttons of the same width and height. */
 @Composable
-private fun ButtonRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth(), content = content)
+private fun ButtonRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        content = content,
+    )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DecisionButton(
+private fun RowScope.DecisionButton(
     icon: ImageVector,
     label: String,
     enabled: Boolean,
-    modifier: Modifier = Modifier,
     detail: String? = null,
     primary: Boolean = false,
-    onLongClick: (() -> Unit)? = null,
-    onLongClickLabel: String? = null,
     onClick: () -> Unit,
 ) {
-    val container: Color
-    val content: Color
-    if (primary) {
-        container = MaterialTheme.colorScheme.secondaryContainer
-        content = MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        container = MaterialTheme.colorScheme.surfaceContainerHigh
-        content = MaterialTheme.colorScheme.onSurface
-    }
-    Surface(shape = MaterialTheme.shapes.large, color = container, contentColor = content, modifier = modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (primary) colors.secondaryContainer else colors.surfaceContainerHigh,
+        contentColor = if (primary) colors.onSecondaryContainer else colors.onSurface,
+        modifier = Modifier.weight(1f).fillMaxHeight(),
+    ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             modifier = Modifier
-                .combinedClickable(
-                    enabled = enabled,
-                    role = Role.Button,
-                    onLongClickLabel = onLongClickLabel,
-                    onLongClick = onLongClick,
-                    onClick = onClick,
-                )
-                .fillMaxWidth()
-                .heightIn(min = if (primary) 84.dp else 64.dp)
-                .padding(8.dp),
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .heightIn(min = if (primary) 56.dp else 52.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
         ) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(text = label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-            if (detail != null) {
-                Text(text = detail, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-            }
+            Text(
+                text = label,
+                style = if (primary) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+            )
+            if (detail != null) Text(text = detail, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
     }
 }

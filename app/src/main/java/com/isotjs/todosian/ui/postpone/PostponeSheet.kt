@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettings
+import com.isotjs.todosian.ui.components.SomedayDialog
 import com.isotjs.todosian.ui.components.dayLabel
 import com.isotjs.todosian.ui.components.showDatePicker
 import com.isotjs.todosian.utils.DailyQuestion
@@ -73,12 +74,23 @@ internal fun PostponeSheet(
     onDismiss: () -> Unit,
 ) {
     var step by rememberSaveable { mutableStateOf(PostponeStep.REASONS) }
+    var askSomeday by rememberSaveable { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
     val context = LocalContext.current
     val pickDate = {
         showDatePicker(context, today.plusDays(1)) { picked ->
             TodoDates.parseDate(picked)?.let { onDecide(TaskDecision.MoveTo(it)) }
         }
+    }
+    if (askSomeday) {
+        SomedayDialog(
+            defaultMonths = settings.somedayMonths,
+            onConfirm = {
+                askSomeday = false
+                onDecide(it)
+            },
+            onDismiss = { askSomeday = false },
+        )
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         BackHandler(enabled = step != PostponeStep.REASONS) { step = PostponeStep.REASONS }
@@ -144,9 +156,7 @@ internal fun PostponeSheet(
                     Choice(Icons.Filled.Event, stringResource(R.string.decision_pick_date), onClick = pickDate)
                     // Someday would end the repetition of a repeating task.
                     if (todo.recurrence.isNullOrBlank()) {
-                        Choice(Icons.Filled.Bedtime, stringResource(R.string.decision_someday)) {
-                            onDecide(TaskDecision.Someday(settings.somedayMonths))
-                        }
+                        Choice(Icons.Filled.Bedtime, stringResource(R.string.decision_someday)) { askSomeday = true }
                     } else {
                         remember(todo) { SkipRepetition.target(todo, today) }?.let { day ->
                             Choice(Icons.Outlined.EventRepeat, stringResource(R.string.skip_repetition), dayLabel(day, today)) {

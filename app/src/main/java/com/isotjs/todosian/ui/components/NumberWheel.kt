@@ -32,13 +32,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
 import kotlinx.coroutines.launch
 
 /**
  * Scroll wheel for a number in [range]; the row in the middle is the chosen one. A tap on a
- * neighbour turns the wheel to it. [firstLabel] replaces the lowest number, e.g. "∞" for no limit.
+ * neighbour turns the wheel to it. [firstLabel] replaces the lowest number, e.g. "∞" for no limit;
+ * [label] replaces them all, for a wheel of words.
  */
 @Composable
 internal fun NumberWheel(
@@ -47,6 +49,8 @@ internal fun NumberWheel(
     onChange: (Int) -> Unit,
     firstLabel: String? = null,
     firstDescription: String? = firstLabel,
+    width: Dp = 72.dp,
+    label: @Composable (Int) -> String = { it.toString() },
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = value.coerceIn(range) - range.first)
     val rowHeightPx = with(LocalDensity.current) { WheelRowHeight.toPx() }
@@ -58,7 +62,7 @@ internal fun NumberWheel(
             .collect { currentOnChange(range.first + it) }
     }
 
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.width(72.dp)) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.width(width)) {
         Surface(
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -87,7 +91,8 @@ internal fun NumberWheel(
                         .selectable(selected = chosen, onClick = { scope.launch { state.animateScrollToItem(index) } }),
                 ) {
                     Text(
-                        text = special ?: number.toString(),
+                        text = special ?: label(number),
+                        maxLines = 1,
                         style = MaterialTheme.typography.titleMedium,
                         color = if (chosen) {
                             MaterialTheme.colorScheme.onSecondaryContainer
