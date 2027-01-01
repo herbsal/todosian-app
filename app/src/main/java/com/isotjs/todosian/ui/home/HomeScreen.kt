@@ -1,7 +1,7 @@
 package com.isotjs.todosian.ui.home
 
 import com.isotjs.todosian.data.model.Todo
-import com.isotjs.todosian.ui.components.CutLinkLines
+import com.isotjs.todosian.ui.components.CutLinkCards
 import com.isotjs.todosian.ui.components.LocalDependencies
 import com.isotjs.todosian.ui.components.LocalTaskSelection
 import com.isotjs.todosian.ui.components.SelectionBar
@@ -181,6 +181,8 @@ import com.isotjs.todosian.utils.edited
 import com.isotjs.todosian.utils.toMeta
 import com.isotjs.todosian.data.model.dependencies
 import com.isotjs.todosian.data.model.linked
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -569,14 +571,14 @@ fun HomeScreen(
             onDismissRequest = { deleteTarget = null },
             title = { Text(text = stringResource(R.string.home_delete_category_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.home_delete_category_body),
                         textAlign = TextAlign.Start,
                     )
                     if (freed.isNotEmpty()) {
                         Text(text = stringResource(R.string.link_delete_list))
-                        CutLinkLines(freed)
+                        CutLinkCards(freed)
                     }
                 }
             },

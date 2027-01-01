@@ -1,9 +1,7 @@
 package com.isotjs.todosian.utils
 
-import com.isotjs.todosian.data.model.Todo
-
 /** [waiter] no longer finds the open [blockers] it waits for, by their [ids]. */
-data class CutLink(val waiter: LinkedTask, val ids: Set<String>, val blockers: List<Todo>)
+data class CutLink(val waiter: LinkedTask, val ids: Set<String>, val blockers: List<LinkedTask>)
 
 /**
  * The "only after … is done" links that end when tasks go to another vault: of tasks that go along
@@ -26,7 +24,7 @@ data class CutLinks(val moved: List<CutLink>, val left: List<CutLink>) {
                 return waiters.mapNotNull { waiter ->
                     val ids = waiter.todo.dependsOn.filter { id -> (waiter.vault to id).let { it in byId && it !in kept } }.toSet()
                     if (ids.isEmpty()) null else {
-                        CutLink(waiter, ids, ids.flatMap { byId.getValue(waiter.vault to it) }.map { it.todo })
+                        CutLink(waiter, ids, ids.flatMap { byId.getValue(waiter.vault to it) })
                     }
                 }
             }

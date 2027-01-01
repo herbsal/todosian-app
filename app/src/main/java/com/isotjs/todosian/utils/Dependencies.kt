@@ -2,8 +2,8 @@ package com.isotjs.todosian.utils
 
 import com.isotjs.todosian.data.model.Todo
 
-/** A task with where it is: its [note] and the [vault] of that, both as URI strings. */
-data class LinkedTask(val vault: String, val note: String, val todo: Todo) {
+/** A task with where it is: its [note] and the [vault] of that, both as URI strings; [listName] only to show it. */
+data class LinkedTask(val vault: String, val note: String, val todo: Todo, val listName: String = "") {
     val key: TaskKey get() = TaskKey(note, todo.lineIndex)
 }
 

@@ -21,7 +21,7 @@ class CutLinksTest {
     fun linksInBothDirectionsEndInAnotherVault() {
         val cut = CutLinks.of(tasks, moving(1), "two")
         assertEquals(listOf(setOf("k1", "s1")), cut.moved.map { it.ids })
-        assertEquals(listOf("Regal kaufen", "Schrauben kaufen"), cut.moved.single().blockers.map { it.text })
+        assertEquals(listOf("Regal kaufen", "Schrauben kaufen"), cut.moved.single().blockers.map { it.todo.text })
         assertEquals(listOf("Regal einräumen"), cut.left.map { it.waiter.todo.text })
         val unlinked = CutLinks.removed(lines, cut.moved + cut.left)
         assertEquals("- [ ] Regal bauen 📅 2026-12-30 🆔 b1", unlinked[1])

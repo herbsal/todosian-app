@@ -1176,6 +1176,7 @@
     <string name="place_task_title">Change position</string>
     <string name="place_task_target">To “%1$s”</string>
     <string name="place_task_hint">Tap what the task should stand below, or drag it by its handle.</string>
+    <string name="place_tasks_hint">Tap what the tasks should stand below, or drag them by their handle.</string>
     <string name="place_task_start">Start of the note</string>
     <string name="place_task_below">Put the task below</string>
     <string name="place_task_former">Position so far</string>
@@ -1188,6 +1189,7 @@
     <string name="place_task_with_notes">Its notes come along</string>
     <string name="place_task_changed">The note was changed meanwhile and has been reloaded. Choose the position again.</string>
     <string name="place_task_gone">This task is no longer in the note as it was. Go back and try again.</string>
+    <string name="place_tasks_gone">These tasks are no longer in their notes as they were. Go back and try again.</string>
     <plurals name="place_task_with_subtasks">
         <item quantity="one">%1$d subtask comes along</item>
         <item quantity="other">%1$d subtasks come along</item>
@@ -1338,7 +1340,8 @@
     <string name="link_failed">The task was changed in the meantime. Please choose again.</string>
     <string name="link_cut_title">“Only after …” ends there</string>
     <string name="link_cut_message">“Only after … is done” does not reach into another vault. This concerns:</string>
-    <string name="link_cut_line">“%1$s” waits for “%2$s”</string>
+    <string name="link_cut_waits_for">waits for</string>
+    <string name="link_cut_list">List: %1$s</string>
     <string name="link_cut_move">Move and remove link</string>
     <string name="link_cut_copy">Copy without link</string>
     <string name="link_delete_list">Tasks in other lists wait for tasks in this one. They will no longer wait:</string>

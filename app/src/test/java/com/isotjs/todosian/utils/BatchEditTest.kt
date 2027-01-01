@@ -93,6 +93,10 @@ class BatchEditTest {
         assertEquals(3, taken.done)
         assertEquals(listOf(note[0], note[3], note[5]), taken.rest)
         assertEquals(listOf("- [ ] Old", note[1], note[2], note[4]), BatchEdit.put(listOf("- [ ] Old"), taken.blocks))
+        val target = listOf("# Garden", "- [ ] Old", "", "Some text")
+        assertEquals(listOf("# Garden", note[1], note[2], note[4], "- [ ] Old", "", "Some text"), BatchEdit.put(target, taken.blocks, gap = 1))
+        assertEquals(listOf("# Garden", "- [ ] Old", note[1], note[2], note[4], "", "Some text"), BatchEdit.put(target, taken.blocks, gap = 2))
+        assertEquals(listOf("Text", note[1], note[2], note[4], "", "More"), BatchEdit.put(listOf("Text", "", "More"), taken.blocks, gap = 1))
         assertEquals(listOf(listOf("- [ ] Find the broom")), BatchEdit.take(note, select("Find")).blocks)
     }
 

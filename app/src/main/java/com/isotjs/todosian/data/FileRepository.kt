@@ -194,11 +194,16 @@ interface FileRepository {
     suspend fun ensureTaskId(uri: Uri, todo: Todo, markers: TaskMarkers): Result<String> = Result.failure(UnsupportedOperationException())
 
     /**
-     * Moves tasks of several notes, each with what is below it, to the end of [targetUri]. Those that
-     * are there already or changed since they were read stay. Returns how many were moved.
+     * Moves tasks of several notes, each with what is below it, to [place] in [targetUri] or to its
+     * end. Those that are there already or changed since they were read stay. Returns how many were
+     * moved; fails with [NoteChangedException] when the target is not as it was when [place] was chosen.
      */
-    suspend fun moveTodos(selected: Map<Uri, List<Todo>>, targetUri: Uri, markers: TaskMarkers): Result<Int> =
-        Result.failure(UnsupportedOperationException())
+    suspend fun moveTodos(
+        selected: Map<Uri, List<Todo>>,
+        targetUri: Uri,
+        markers: TaskMarkers,
+        place: TaskPlace? = null,
+    ): Result<Int> = Result.failure(UnsupportedOperationException())
 
     /**
      * Fails with [TodoLineChangedException] when [expectedLine] is no longer in the source file, and with
@@ -747,7 +752,12 @@ class SafFileRepository(
         }
     }
 
-    override suspend fun moveTodos(selected: Map<Uri, List<Todo>>, targetUri: Uri, markers: TaskMarkers): Result<Int> {
+    override suspend fun moveTodos(
+        selected: Map<Uri, List<Todo>>,
+        targetUri: Uri,
+        markers: TaskMarkers,
+        place: TaskPlace?,
+    ): Result<Int> {
         if (!isCategoryUri(targetUri) || selected.keys.any { !isCategoryUri(it) }) return foreignUriError()
         val recorder = UndoRecorder.current()
         return withContext(Dispatchers.IO) {
@@ -761,7 +771,8 @@ class SafFileRepository(
                     if (sources.isEmpty()) return@withLock 0
                     // Target first, as for a single task: a failure leaves tasks twice, never lost.
                     val targetLines = readLinesInternal(targetUri)
-                    val writtenTarget = writeLinesInternal(targetUri, BatchEdit.put(targetLines, sources.flatMap { it.third.blocks }))
+                    if (place != null && place.lines != targetLines) throw NoteChangedException()
+                    val writtenTarget = writeLinesInternal(targetUri, BatchEdit.put(targetLines, sources.flatMap { it.third.blocks }, place?.gap))
                     recorder?.add(targetUri.toString(), targetLines, writtenTarget)
                     sources.sumOf { (uri, lines, taken) ->
                         recorder?.add(uri.toString(), lines, writeLinesInternal(uri, taken.rest))
