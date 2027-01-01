@@ -69,7 +69,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -1378,7 +1378,7 @@ fun SettingsScreen(
                         item {
                             SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
                                 SettingsSwitchRow(
-                                    icon = Icons.Filled.DateRange,
+                                    icon = Icons.Filled.History,
                                     title = stringResource(R.string.week_review_title),
                                     info = R.array.info_week_review,
                                     subtitle = if (settings.eveningMessage) stringResource(R.string.settings_in_evening_message) else {

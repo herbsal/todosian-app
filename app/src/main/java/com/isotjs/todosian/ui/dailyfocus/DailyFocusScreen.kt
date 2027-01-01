@@ -34,7 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -577,7 +577,7 @@ fun DailyFocusScreen(
                     {
                         IconButton(onClick = open) {
                             Icon(
-                                imageVector = Icons.Filled.DateRange,
+                                imageVector = Icons.Filled.History,
                                 contentDescription = stringResource(R.string.week_review_title),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
