@@ -221,9 +221,12 @@ class HomeViewModel(
         }
     }
 
-    /** Writes [todo] as it was edited; it stays to be decided on unless it has a day now. */
-    internal fun edit(categoryUri: Uri, todo: Todo, edit: TaskEdit) {
-        writeDecision(categoryUri, todo, UndoKind.EDIT, hide = false) { lines, tasksPlugin, markers ->
+    /**
+     * Writes [todo] as it was edited; it stays to be decided on unless it has a day now. [onWritten]
+     * gets the lines of the note once it is in there.
+     */
+    internal fun edit(categoryUri: Uri, todo: Todo, edit: TaskEdit, onWritten: (List<String>) -> Unit = {}) {
+        writeDecision(categoryUri, todo, UndoKind.EDIT, hide = false, onWritten = onWritten) { lines, tasksPlugin, markers ->
             SubtaskPlan.editTask(lines, todo, edit.text, edit.meta.takeIf { tasksPlugin }, edit.moves, edit.tagChange, markers)
         }
     }
@@ -234,6 +237,7 @@ class HomeViewModel(
         kind: UndoKind,
         /** The next task shows right away, before this one is written. */
         hide: Boolean = true,
+        onWritten: (List<String>) -> Unit = {},
         edit: (lines: List<String>, tasksPlugin: Boolean, markers: TaskMarkers) -> List<String>?,
     ) {
         val key = decisionKey(categoryUri, todo)
@@ -247,6 +251,7 @@ class HomeViewModel(
                     val result = recordUndo(kind, todo.text) {
                         fileRepository.updateLines(categoryUri) { lines -> edit(lines, settings.enableTasksPluginSupport, markers) }
                     }
+                    result.getOrNull()?.let(onWritten)
                     // Not awaited: the message would hold up the next decision.
                     when {
                         result.isFailure -> launch { _events.emit(Event.ShowMessage(R.string.error_write_failed)) }

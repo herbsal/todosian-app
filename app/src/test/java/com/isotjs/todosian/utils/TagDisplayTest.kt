@@ -75,4 +75,17 @@ class TagDisplayTest {
         assertEquals("Elternabend", result.title)
         assertEquals(listOf(TagBadge("👤", "Michael", true), TagBadge("👤", "Sam", true)), result.badges)
     }
+
+    @Test
+    fun groupsNotOfferedAreKeptApartFromHowTheyShow() {
+        val effort = definitions.groups.first { it.name == "Aufwand" }
+        val settings = TagDisplaySettings(otherTags = TagDisplayMode.CHIP)
+            .withGroup(effort, TagDisplayMode.TEXT)
+            .withOffered(effort, false)
+        val read = TagDisplaySettings.decode(settings.encode())
+        assertEquals(settings, read)
+        assertEquals(false, read.offers(effort))
+        assertEquals(TagDisplayMode.TEXT, read.modeFor(effort))
+        assertEquals(true, read.withOffered(effort, true).offers(effort))
+    }
 }

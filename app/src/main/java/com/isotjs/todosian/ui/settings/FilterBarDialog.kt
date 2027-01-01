@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.isotjs.todosian.R
@@ -102,13 +103,23 @@ private fun OrderSection(sources: FilterSources, settings: FilterBarSettings, on
             is FilterChipItem.Group -> filterGroupTitle(chip)
         }
         SettingLine(title) {
-            IconButton(onClick = { onChange(settings.move(chips, index, -1)) }, enabled = index > 0) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.settings_filter_bar_up, title))
-            }
-            IconButton(onClick = { onChange(settings.move(chips, index, 1)) }, enabled = index < chips.lastIndex) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.settings_filter_bar_down, title))
-            }
+            OrderButtons(
+                title = title,
+                onUp = { onChange(settings.move(chips, index, -1)) }.takeIf { index > 0 },
+                onDown = { onChange(settings.move(chips, index, 1)) }.takeIf { index < chips.lastIndex },
+            )
         }
+    }
+}
+
+/** Moves an entry of a list by one place; null where there is no further one. */
+@Composable
+internal fun OrderButtons(title: String, onUp: (() -> Unit)?, onDown: (() -> Unit)?) {
+    IconButton(onClick = { onUp?.invoke() }, enabled = onUp != null) {
+        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.settings_filter_bar_up, title))
+    }
+    IconButton(onClick = { onDown?.invoke() }, enabled = onDown != null) {
+        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.settings_filter_bar_down, title))
     }
 }
 
@@ -148,11 +159,15 @@ private fun FavoriteLine(title: String, favorite: Boolean, onToggle: () -> Unit)
 }
 
 @Composable
-private fun SettingLine(title: String, actions: @Composable () -> Unit) {
+internal fun SettingLine(
+    title: String,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    actions: @Composable () -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyMedium,
+            style = style,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

@@ -830,27 +830,17 @@ private fun StepPage(
             .partition { item -> state.parentItems.any { it.key == item.key } }
         StepTags(R.string.subtask_plan_from_above, given, step, state)
         StepTags(R.string.subtask_plan_own, own, step, state, forAll = state.steps.size > 1)
-        TagQuickPicker(
+        TaskFieldTiles(
+            settings = settings,
             definitions = state.definitions,
             text = step.openText,
             onTextChange = { text -> state.update(step.id) { it.withText(text, state.definitions) } },
+            meta = step.meta,
+            onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },
+            todo = step.existing,
+            place = place,
         )
         if (settings.enableTasksPluginSupport) {
-            TasksMetaEditor(
-                mode = TodoSheetMode.AddSubtask,
-                meta = step.meta,
-                onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },
-                useEmojisInUi = settings.tasksPluginUseEmojisInUi,
-            )
-            if (place != null) {
-                WaitForEditor(
-                    place = place,
-                    todo = step.existing,
-                    meta = step.meta,
-                    onMetaChange = { meta -> state.update(step.id) { it.copy(meta = meta) } },
-                    settings = settings,
-                )
-            }
             RoutineHistoryCard(
                 todo = step.existing,
                 tree = state.tree,

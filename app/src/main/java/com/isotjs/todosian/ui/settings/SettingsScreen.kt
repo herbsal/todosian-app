@@ -2206,6 +2206,20 @@ private fun TagDisplayDialog(
                         mode = settings.modeFor(group),
                         onModeChange = { update(settings.withGroup(group, it)) },
                     )
+                    val offered = settings.offers(group)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = offered, role = Role.Switch) { update(settings.withOffered(group, it)) },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_tag_display_offered),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(checked = offered, onCheckedChange = null)
+                    }
                 }
                 TagDisplayModeRow(
                     title = stringResource(R.string.settings_tag_display_other),

@@ -215,6 +215,48 @@ object TagText {
         return words + gap + tags.joinToString(" ")
     }
 
+    /**
+     * [text] with its words changed from [from] to [to], while its [tags] of [definitions] stay where
+     * they are. Where that is not possible, e.g. as the words around a tag are gone, they go to the end.
+     */
+    fun withWords(text: String, from: String, to: String, tags: List<String>, definitions: TagDefinitions): String {
+        if (from == to) return text
+        val atEnd = join(to, tags)
+        // The places of the words' characters in the text; a tag and its space belong to no word.
+        val split = split(text, 0, definitions)
+        if (split.words != from || split.tags != tags) return atEnd
+        val places = placesOfWords(text, definitions)
+        val start = from.commonPrefixWith(to).length
+        val end = from.commonSuffixWith(to).length.coerceAtMost(minOf(from.length, to.length) - start)
+        val removed = places.subList(start, from.length - end).toSet()
+        val at = when {
+            start > 0 -> places[start - 1] + 1
+            from.isNotEmpty() -> places[0]
+            else -> return atEnd
+        }
+        val result = buildString {
+            text.forEachIndexed { index, char ->
+                if (index == at) append(to, start, to.length - end)
+                if (index !in removed) append(char)
+            }
+            if (at == text.length) append(to, start, to.length - end)
+        }
+        val check = split(result, 0, definitions)
+        return if (check.words == to && check.tags == tags) result else atEnd
+    }
+
+    /** For each character of the words [split] gives, its index in [text]. */
+    private fun placesOfWords(text: String, definitions: TagDefinitions): List<Int> {
+        val places = text.indices.toMutableList()
+        tagRegex.findAll(text).filter { definitions.termFor(it.value) != null }.toList().asReversed().forEach { m ->
+            var start = m.range.first
+            var end = m.range.last + 1
+            if (start > 0 && text[places[start - 1]] == ' ') start-- else if (end < places.size && text[places[end]] == ' ') end++
+            places.subList(start, end).clear()
+        }
+        return places
+    }
+
     private fun removeTags(text: String, tags: List<String>): String =
         tags.fold(text) { acc, tag ->
             Regex("""(^|\s)${Regex.escape(tag)}(?=\s|$)""", RegexOption.IGNORE_CASE).replace(acc, "$1")
@@ -282,6 +324,40 @@ object TagNoteEdits {
     fun removeGroup(lines: List<String>, note: TagNote, group: TagNoteGroup): List<String>? {
         val targets = listOfNotNull(group.headingLine) + group.terms.map { it.line }
         return NoteLines.remove(lines, targets.map { it to note.lines[it] })
+    }
+
+    /**
+     * Moves [group] with everything below its heading past the next group, or the one before with
+     * [down] false. Null when there is none, or when the note is no longer as it was read: then the
+     * place of the group is not sure.
+     */
+    fun moveGroup(lines: List<String>, note: TagNote, group: TagNoteGroup, down: Boolean): List<String>? {
+        if (lines != note.lines) return null
+        val index = note.groups.indexOf(group)
+        val first = note.groups.getOrNull(if (down) index else index - 1)?.takeIf { it.name != null }?.headingLine ?: return null
+        val second = note.groups.getOrNull(if (down) index + 1 else index)?.takeIf { it.name != null }?.headingLine ?: return null
+        val end = note.groups.mapNotNull { it.headingLine }.filter { it > second }.minOrNull() ?: lines.size
+        val (upper, upperGap) = withoutBlankEnd(lines.subList(first, second))
+        val (lower, lowerGap) = withoutBlankEnd(lines.subList(second, end))
+        // The blank lines stay where they are, so the last group of the note does not get stuck to the next.
+        return lines.take(first) + lower + upperGap + upper + lowerGap + lines.drop(end)
+    }
+
+    /** Moves [term] past the next keyword of its [group], or the one before; null as for [moveGroup]. */
+    fun moveTerm(lines: List<String>, note: TagNote, group: TagNoteGroup, term: TagNoteTerm, down: Boolean): List<String>? {
+        if (lines != note.lines) return null
+        val index = group.terms.indexOf(term)
+        if (index < 0) return null
+        val other = group.terms.getOrNull(if (down) index + 1 else index - 1) ?: return null
+        return lines.toMutableList().apply {
+            set(term.line, lines[other.line])
+            set(other.line, lines[term.line])
+        }
+    }
+
+    private fun withoutBlankEnd(block: List<String>): Pair<List<String>, List<String>> {
+        val size = block.indexOfLast { it.isNotBlank() } + 1
+        return block.take(size) to block.drop(size)
     }
 
     /** Normalizes user input like `kurz, #5min  quick` to `#kurz`, `#5min`, `#quick`. */

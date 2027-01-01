@@ -618,12 +618,6 @@ private fun TodoSwipeBackground(
     }
 }
 
-sealed interface TodoSheetMode {
-    data object Add : TodoSheetMode
-    data class Edit(val todo: Todo) : TodoSheetMode
-    data object AddSubtask : TodoSheetMode
-}
-
 internal fun showDatePicker(
     context: android.content.Context,
     initial: LocalDate,

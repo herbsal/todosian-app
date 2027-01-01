@@ -3,9 +3,8 @@ package com.isotjs.todosian.ui.category
 import com.isotjs.todosian.utils.toMeta
 import com.isotjs.todosian.utils.TaskAction
 import com.isotjs.todosian.utils.TaskCompletion
-import com.isotjs.todosian.utils.ParentTagChange
-import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.SubtaskEdit
+import com.isotjs.todosian.ui.components.TaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.DateChecks
 import com.isotjs.todosian.utils.CompletionOptions
@@ -203,34 +202,28 @@ class CategoryViewModel(
     }
 
     /** Writes the subtasks of [parent] from the overview, all in one go. */
-    fun editSubtasks(parent: Todo, edit: SubtaskEdit, enableTasksPluginSupport: Boolean) {
-        editLines(undo = UndoKind.EDIT to (edit.parentText ?: parent.text)) { lines, markers ->
+    fun editSubtasks(parent: Todo, edit: SubtaskEdit, enableTasksPluginSupport: Boolean, onWritten: (List<String>) -> Unit = {}) {
+        editLines(undo = UndoKind.EDIT to (edit.parentText ?: parent.text), onWritten = onWritten) { lines, markers ->
             SubtaskPlan.write(lines, parent, edit, enableTasksPluginSupport, markers)
         }
     }
 
-    fun editTodo(
-        todo: Todo,
-        newText: String,
-        meta: MarkdownParser.TasksMeta?,
-        enableTasksPluginSupport: Boolean,
-        moves: RelatedMoves = RelatedMoves(),
-        /** Set when the open subtasks follow the task's new tags. */
-        tagChange: ParentTagChange? = null,
-    ) {
-        editTodoLine(todo, undo = UndoKind.EDIT to newText) { current, index, markers ->
-            val lines = if (tagChange == null) current else SubtaskPlan.applyTagChange(current, index, tagChange, markers)
+    /** Writes [todo] as it was edited; [onWritten] gets the lines of the note once it is in there. */
+    internal fun editTodo(todo: Todo, edit: TaskEdit, enableTasksPluginSupport: Boolean, onWritten: (List<String>) -> Unit = {}) {
+        editTodoLine(todo, undo = UndoKind.EDIT to edit.text, onWritten = onWritten) { current, index, markers ->
+            val change = edit.tagChange
+            val lines = if (change == null) current else SubtaskPlan.applyTagChange(current, index, change, markers)
             if (enableTasksPluginSupport) {
                 MarkdownParser.editTodo(
-                    lines = if (meta == null) lines else DateChecks.applyMoves(lines, index, todo.toMeta(), meta, moves, markers),
+                    lines = DateChecks.applyMoves(lines, index, todo.toMeta(), edit.meta, edit.moves, markers),
                     lineIndex = index,
-                    newText = newText,
-                    meta = meta,
+                    newText = edit.text,
+                    meta = edit.meta,
                     enableTasksPlugin = true,
                     markers = markers,
                 )
             } else {
-                MarkdownParser.tryEditTodoText(lines, index, newText, markers)
+                MarkdownParser.tryEditTodoText(lines, index, edit.text, markers)
             }
         }
     }
@@ -255,10 +248,11 @@ class CategoryViewModel(
     private fun editTodoLine(
         todo: Todo,
         undo: Pair<UndoKind, String>? = null,
+        onWritten: (List<String>) -> Unit = {},
         edit: (lines: List<String>, lineIndex: Int, markers: TaskMarkers) -> List<String>?,
     ) {
         val expectedLine = _uiState.value.lines.getOrNull(todo.lineIndex)
-        editLines(undo) { lines, markers ->
+        editLines(undo, onWritten) { lines, markers ->
             if (expectedLine == null) return@editLines null
             val index = MarkdownParser.locateTodoLine(lines, todo.lineIndex, expectedLine)
                 ?: return@editLines null
@@ -267,7 +261,11 @@ class CategoryViewModel(
     }
 
     /** [edit] returns null when it cannot be applied to the given lines; [undo] records it for "undo". */
-    private fun editLines(undo: Pair<UndoKind, String>? = null, edit: (lines: List<String>, markers: TaskMarkers) -> List<String>?) {
+    private fun editLines(
+        undo: Pair<UndoKind, String>? = null,
+        onWritten: (List<String>) -> Unit = {},
+        edit: (lines: List<String>, markers: TaskMarkers) -> List<String>?,
+    ) {
         viewModelScope.launch {
             val markers = currentMarkers()
             val previousLines = _uiState.value.lines
@@ -277,7 +275,10 @@ class CategoryViewModel(
                 refreshFromDisk(showLoading = false)
                 return@launch
             }
-            if (optimisticLines == previousLines) return@launch
+            if (optimisticLines == previousLines) {
+                onWritten(previousLines)
+                return@launch
+            }
 
             applyLines(optimisticLines, markers)
 
@@ -286,6 +287,7 @@ class CategoryViewModel(
                 val write = suspend { fileRepository.updateLines(categoryUri) { freshLines -> edit(freshLines, markers) } }
                 val result = if (undo != null) recordUndo(undo.first, undo.second) { write() } else write()
                 result.onSuccess { writtenLines ->
+                    if (writtenLines != null) onWritten(writtenLines)
                     when {
                         writtenLines == null -> {
                             _events.emit(Event.ShowMessage(R.string.error_todo_changed_externally))

@@ -18,7 +18,6 @@ import com.isotjs.todosian.data.VaultSettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,7 +55,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontStyle
@@ -110,7 +108,7 @@ internal suspend fun createInbox(fileRepository: FileRepository, vault: Uri?): U
 /**
  * "Add task", the same from everywhere: a list, the home screen or the daily focus.
  * With [quickCapture] (⚡ on the home screen, the widget) it starts small: the field, where the
- * task goes and the recognized words. Pulling it up or "All options" shows everything else in the
+ * task goes and the recognized words. Pulling it up or "All details" shows everything else in the
  * same sheet, so the words, the focus and the keyboard stay; the task still goes to the list
  * chosen for the vault (e.g. this month's) unless another list is chosen or named. The list can be changed here;
  * [initialListUri] is chosen at first (the list it was opened from, named [initialListName]), else a list named in
@@ -170,9 +168,11 @@ fun AddTaskSheet(
     val aiTags = remember { AiTagIdeasState() }
     val aiShown = aiCleanupShown(settings)
 
+    fun hasDraft() = draft.text.isNotBlank() || subtasks?.steps?.isNotEmpty() == true
+
     // Changes are not dropped by a swipe, a tap beside the sheet or Back: first ask.
     val confirmClose by rememberUpdatedState { value: SheetValue ->
-        if (value == SheetValue.Hidden && (draft.text.isNotBlank() || subtasks?.steps?.isNotEmpty() == true) && !closing) {
+        if (value == SheetValue.Hidden && hasDraft() && !closing) {
             // Only noted here: the question comes once the sheet is back up (see AskWhenSheetIsUp).
             if (!askDiscard) discardRequested = true
             false
@@ -408,21 +408,12 @@ fun AddTaskSheet(
         askDiscard = true
     }
     if (askDiscard) {
-        AlertDialog(
-            onDismissRequest = { askDiscard = false },
-            title = { Text(text = stringResource(R.string.category_discard_draft_title)) },
-            text = { Text(text = stringResource(R.string.category_discard_draft_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    askDiscard = false
-                    close()
-                }) { Text(text = stringResource(R.string.category_discard_draft_discard)) }
+        DiscardDraftDialog(
+            onDiscard = {
+                askDiscard = false
+                close()
             },
-            dismissButton = {
-                TextButton(onClick = { askDiscard = false }) {
-                    Text(text = stringResource(R.string.category_discard_draft_keep))
-                }
-            },
+            onKeep = { askDiscard = false },
         )
     }
 
@@ -488,10 +479,9 @@ fun AddTaskSheet(
         ) {
             FieldWithEdgeButtons(
                 title = {
-                    Text(
-                        text = stringResource(if (expanded) R.string.category_add_todo_title else R.string.quick_add_title),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
+                    TaskSheetTitle(stringResource(if (expanded) R.string.category_add_todo_title else R.string.quick_add_title)) {
+                        if (hasDraft()) askDiscard = true else close()
+                    }
                 },
                 hasLabel = false,
                 buttons = {
@@ -636,9 +626,10 @@ fun AddTaskSheet(
                     onPick = { day, time -> draft.pickDate(day, time) },
                 )
             }
-            // The task's tags with their symbol: those set in the text and those still in words.
+            // The task's tags with their symbol: those set in the text and those still in words. With all
+            // fields shown, the tiles say the same.
             val tagsSet = tagsSetIn(text, definitions)
-            if (recognition.tags.isNotEmpty() || tagsSet.isNotEmpty()) {
+            if (!expanded && (recognition.tags.isNotEmpty() || tagsSet.isNotEmpty())) {
                 Spacer(modifier = Modifier.height(8.dp))
                 RecognizedTagChips(
                     hits = recognition.tags,
@@ -663,49 +654,36 @@ fun AddTaskSheet(
             }
 
             if (expanded) {
-                if (!definitions.isEmpty) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TagQuickPicker(
-                        definitions = definitions,
-                        text = text,
-                        onTextChange = { setText(it) },
-                        recognized = recognition.tags,
-                        onOverride = { hit -> ignoredTags = ignoredTags + hit.term.primaryTag },
-                    )
+                Spacer(modifier = Modifier.height(12.dp))
+                // A date recognized in the words shows in the tiles right away. Changing a date there
+                // takes it over: its words leave the text and the tiles hold the date from then on.
+                val recognizedDate = recognition.date
+                val shownMeta = if (recognizedDate == null || !tasksPlugin) meta else {
+                    applyRecognizedDate(recognizedDate, text, meta, tasksPlugin = true, markers = markers).second
                 }
-
-                if (tasksPlugin) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    // A date recognized in the words shows in the date rows right away. Changing a row
-                    // takes it over: its words leave the text and the rows hold the date from then on.
-                    val recognizedDate = recognition.date
-                    val shownMeta = if (recognizedDate == null) meta else {
-                        applyRecognizedDate(recognizedDate, text, meta, tasksPlugin = true, markers = markers).second
-                    }
-                    TasksMetaEditor(
-                        mode = TodoSheetMode.Add,
-                        meta = shownMeta,
-                        onMetaChange = { changed ->
-                            if (recognizedDate != null) {
-                                // The date words leave the text (list words too; the list stays chosen).
-                                if (chosenList == null) chosenList = recognition.list?.let { byName[it.name] }
-                                setText(recognizedDate.text)
-                            }
+                TaskFieldTiles(
+                    settings = settings,
+                    definitions = definitions,
+                    text = text,
+                    onTextChange = { setText(it) },
+                    meta = shownMeta,
+                    onMetaChange = { changed ->
+                        if (recognizedDate != null && changed.copy(dependsOn = null) != shownMeta.copy(dependsOn = null)) {
+                            // The date words leave the text (list words too; the list stays chosen).
+                            if (chosenList == null) chosenList = recognition.list?.let { byName[it.name] }
+                            setText(recognizedDate.text)
                             meta = changed
-                        },
-                        useEmojisInUi = settings.tasksPluginUseEmojisInUi,
-                    )
+                        } else {
+                            // What the task waits for says nothing about the date: that stays in the words.
+                            meta = if (recognizedDate == null) changed else meta.copy(dependsOn = changed.dependsOn)
+                        }
+                    },
+                    recognized = recognition.tags,
+                    onOverride = { hit -> ignoredTags = ignoredTags + hit.term.primaryTag },
                     // For a list still to be created, any list of the vault stands for it.
-                    if (tagsFrom != null) {
-                        WaitForEditor(
-                            place = remember(tagsFrom) { TaskPlaceInVault(fileRepository, tagsFrom) },
-                            todo = null,
-                            meta = meta,
-                            onMetaChange = { meta = it },
-                            settings = settings,
-                        )
-                    }
-                }
+                    place = remember(tagsFrom) { tagsFrom?.let { TaskPlaceInVault(fileRepository, it) } },
+                    isNew = true,
+                )
             }
 
             // "Plan the party: invite guests, order drinks": a tap makes the parts subtasks.
@@ -754,18 +732,12 @@ fun AddTaskSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            TaskSheetFooter(saveEnabled = text.isNotBlank() && !saving, onSave = { save() }) {
                 if (!expanded) {
                     TextButton(onClick = expand) {
                         Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null)
                         Text(text = stringResource(R.string.quick_add_all_options))
                     }
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = { close() }) { Text(text = stringResource(R.string.action_cancel)) }
-                TextButton(onClick = { save() }, enabled = text.isNotBlank() && !saving) {
-                    Text(text = stringResource(R.string.action_save))
                 }
             }
         }
