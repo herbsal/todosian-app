@@ -59,7 +59,7 @@ private const val MAX_CHOICES = 100
 
 /**
  * "Only after … is done": the tasks this one waits for, with a search to add more, and those that
- * wait for it. Shows nothing when the note is in none of the vaults.
+ * wait for it. Says so when that is not possible, as the note is in none of the vaults.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -71,21 +71,30 @@ internal fun WaitForEditor(
     onMetaChange: (MarkdownParser.TasksMeta) -> Unit,
     settings: AppSettings,
     modifier: Modifier = Modifier,
+    /** Opens the search right away. */
+    chooseAtOnce: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reads by remember { mutableIntStateOf(0) }
-    var choosing by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(chooseAtOnce) }
     // The id is written first; by then other fields may have been changed.
     val currentMeta by rememberUpdatedState(meta)
     val changeMeta by rememberUpdatedState(onMetaChange)
     val read by produceState<List<Category>?>(null, reads) {
         value = place.fileRepository.getIndexedCategories(settings.toTaskMarkers())
     }
-    // The chip is there while the lists are read, so the sheet does not grow as it slides in.
     val categories = read.orEmpty()
     val own = categories.firstOrNull { it.uri == place.noteUri }
-    if (read != null && own == null) return
+    if (read != null && own == null) {
+        Text(
+            text = stringResource(R.string.link_not_here),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier.padding(vertical = 8.dp),
+        )
+        return
+    }
     val links = remember(categories) { categories.dependencies(tasksPlugin = true) }
     val byId = remember(categories, own?.vault) {
         categories.filter { it.vault == own?.vault }.flatMap { it.todos }

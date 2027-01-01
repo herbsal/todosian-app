@@ -6,9 +6,8 @@ import com.isotjs.todosian.utils.toMeta
 import com.isotjs.todosian.utils.TaskTree
 import com.isotjs.todosian.utils.TaskAction
 import com.isotjs.todosian.utils.TaskCompletion
-import com.isotjs.todosian.utils.ParentTagChange
-import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.SubtaskEdit
+import com.isotjs.todosian.ui.components.TaskEdit
 import com.isotjs.todosian.utils.SubtaskPlan
 import com.isotjs.todosian.utils.DateChecks
 import com.isotjs.todosian.utils.CompletionOptions
@@ -161,34 +160,29 @@ class DailyFocusViewModel(
         }
     }
 
-    fun editTodo(
-        task: DailyFocusTask,
-        newText: String,
-        meta: MarkdownParser.TasksMeta?,
-        moves: RelatedMoves = RelatedMoves(),
-        /** Set when the open subtasks follow the task's new tags. */
-        tagChange: ParentTagChange? = null,
-    ) {
-        editTaskLine(task, UndoKind.EDIT to newText) { current, index, markers ->
-            val lines = if (tagChange == null) current else SubtaskPlan.applyTagChange(current, index, tagChange, markers)
+    /** Writes [task] as it was edited; [onWritten] gets the lines of its note once it is in there. */
+    internal fun editTodo(task: DailyFocusTask, edit: TaskEdit, onWritten: (List<String>) -> Unit = {}) {
+        editTaskLine(task, UndoKind.EDIT to edit.text, onWritten) { current, index, markers ->
+            val change = edit.tagChange
+            val lines = if (change == null) current else SubtaskPlan.applyTagChange(current, index, change, markers)
             if (enableTasksPluginSupport) {
                 MarkdownParser.editTodo(
-                    lines = if (meta == null) lines else DateChecks.applyMoves(lines, index, task.todo.toMeta(), meta, moves, markers),
+                    lines = DateChecks.applyMoves(lines, index, task.todo.toMeta(), edit.meta, edit.moves, markers),
                     lineIndex = index,
-                    newText = newText,
-                    meta = meta,
+                    newText = edit.text,
+                    meta = edit.meta,
                     enableTasksPlugin = true,
                     markers = markers,
                 )
             } else {
-                MarkdownParser.tryEditTodoText(lines, index, newText, markers)
+                MarkdownParser.tryEditTodoText(lines, index, edit.text, markers)
             }
         }
     }
 
     /** Writes the subtasks of [task] from the overview, all in one go. */
-    fun editSubtasks(task: DailyFocusTask, edit: SubtaskEdit) {
-        editTaskLine(task, UndoKind.EDIT to (edit.parentText ?: task.todo.text)) { lines, _, markers ->
+    fun editSubtasks(task: DailyFocusTask, edit: SubtaskEdit, onWritten: (List<String>) -> Unit = {}) {
+        editTaskLine(task, UndoKind.EDIT to (edit.parentText ?: task.todo.text), onWritten) { lines, _, markers ->
             SubtaskPlan.write(lines, task.todo, edit, enableTasksPluginSupport, markers)
         }
     }
@@ -215,6 +209,7 @@ class DailyFocusViewModel(
     private fun editTaskLine(
         task: DailyFocusTask,
         undo: Pair<UndoKind, String>,
+        onWritten: (List<String>) -> Unit = {},
         edit: (lines: List<String>, lineIndex: Int, markers: TaskMarkers) -> List<String>?,
     ) {
         viewModelScope.launch {
@@ -234,7 +229,10 @@ class DailyFocusViewModel(
                 refreshFromDisk(showLoading = false)
                 return@launch
             }
-            if (optimisticLines == previousLines) return@launch
+            if (optimisticLines == previousLines) {
+                onWritten(previousLines)
+                return@launch
+            }
 
             applyLines(task.categoryUri, optimisticLines, markers)
 
@@ -244,6 +242,7 @@ class DailyFocusViewModel(
                     fileRepository.updateLines(task.categoryUri) { freshLines -> editOf(freshLines) }
                 }
                 result.onSuccess { writtenLines ->
+                    if (writtenLines != null) onWritten(writtenLines)
                     when {
                         writtenLines == null -> {
                             _events.emit(Event.ShowMessage(R.string.error_todo_changed_externally))

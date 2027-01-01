@@ -2,26 +2,22 @@ package com.isotjs.todosian.ui.category
 
 import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.TaskTree
-import com.isotjs.todosian.utils.RelatedMoves
 import com.isotjs.todosian.utils.ListRow
 import com.isotjs.todosian.utils.ListBlocks
 import com.isotjs.todosian.utils.DateChecks
-import com.isotjs.todosian.ui.components.AskWhenSheetIsUp
 import com.isotjs.todosian.ui.components.LocalTaskSelection
 import com.isotjs.todosian.ui.components.SelectionBar
 import com.isotjs.todosian.ui.components.SelectionSource
-import com.isotjs.todosian.ui.components.TaskEndActions
+import com.isotjs.todosian.ui.components.TaskEdit
+import com.isotjs.todosian.ui.components.TaskEditSheet
 import com.isotjs.todosian.ui.components.TaskItem
 import com.isotjs.todosian.ui.components.TaskPlaceInVault
 import com.isotjs.todosian.ui.components.TaskSelection
-import com.isotjs.todosian.ui.components.WaitForEditor
 import com.isotjs.todosian.ui.components.linkNote
-import com.isotjs.todosian.ui.components.RoutineHistoryCard
 import com.isotjs.todosian.ui.components.lastDoneOf
 import com.isotjs.todosian.ui.components.rememberDependencies
 import com.isotjs.todosian.ui.components.subtaskBadge
 import com.isotjs.todosian.ui.components.rememberTaskCompleter
-import com.isotjs.todosian.ui.components.DateCheckHints
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListScope
 import com.isotjs.todosian.utils.TagDisplaySettings
@@ -30,10 +26,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,12 +39,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Article
@@ -67,7 +56,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -86,7 +74,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,7 +88,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.isotjs.todosian.R
 import com.isotjs.todosian.ui.components.UndoSnackbarEffect
 import com.isotjs.todosian.ui.preview.NotePreviewSheet
-import com.isotjs.todosian.ui.preview.ShowInNoteButton
 import com.isotjs.todosian.data.FileRepository
 import com.isotjs.todosian.data.model.Todo
 import com.isotjs.todosian.data.settings.AppSettingsRepository
@@ -117,38 +103,18 @@ import com.isotjs.todosian.utils.SavedViews
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.isotjs.todosian.ui.components.TagQuickPicker
-import com.isotjs.todosian.ui.components.AiCleanupButton
-import com.isotjs.todosian.ui.components.AiCleanupNotice
-import com.isotjs.todosian.ui.components.AiCleanupState
-import com.isotjs.todosian.ui.components.FieldWithEdgeButtons
-import com.isotjs.todosian.ui.components.aiCleanupShown
-import com.isotjs.todosian.ui.components.fieldValueFor
-import com.isotjs.todosian.ui.components.clearFocusOnTap
-import com.isotjs.todosian.ui.components.KeyboardFirstBackHandler
 import com.isotjs.todosian.ui.components.AddTaskSheet
-import com.isotjs.todosian.ui.components.AiTagIdeas
-import com.isotjs.todosian.ui.components.AiTagIdeasState
 import com.isotjs.todosian.ui.components.OpenSubtaskPlan
 import com.isotjs.todosian.ui.components.PlaceTaskDialog
 import com.isotjs.todosian.ui.components.PlacedTask
 import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
-import com.isotjs.todosian.ui.components.SubtaskTagChangeDialog
-import com.isotjs.todosian.ui.components.SubtasksButton
 import com.isotjs.todosian.data.model.Category
 import androidx.compose.runtime.produceState
-import com.isotjs.todosian.ui.components.oneLineValue
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.runtime.SideEffect
-import androidx.compose.material3.SheetValue
-import com.isotjs.todosian.ui.components.TaskTextField
-import com.isotjs.todosian.ui.components.TasksMetaEditor
 import com.isotjs.todosian.ui.components.TodoRow
 import com.isotjs.todosian.ui.components.TodoSortMenu
 import com.isotjs.todosian.ui.components.groupedRowShape
 import com.isotjs.todosian.utils.TodoSorting
-import com.isotjs.todosian.ui.components.TodoSheetMode
 import com.isotjs.todosian.ui.components.TodosianDimens
 import com.isotjs.todosian.ui.components.TodosianEmptyState
 import com.isotjs.todosian.ui.components.TodosianLoadingIndicator
@@ -156,15 +122,10 @@ import com.isotjs.todosian.ui.components.TodosianPullToRefreshBox
 import com.isotjs.todosian.ui.components.TodosianSectionHeader
 import com.isotjs.todosian.ui.components.todosianFabShape
 import com.isotjs.todosian.utils.MarkdownParser
-import com.isotjs.todosian.utils.ParentTagChange
 import com.isotjs.todosian.utils.SubtaskPlan
-import com.isotjs.todosian.utils.TagDisplay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import java.time.LocalDate
-import com.isotjs.todosian.utils.toMeta
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -222,29 +183,10 @@ fun CategoryScreen(
     }
 
     val scope = rememberCoroutineScope()
-    // A draft with changes is not dropped by a swipe, a tap beside the sheet or Back: first ask.
-    var askDiscardDraft by remember { mutableStateOf(false) }
-    var discardRequested by remember { mutableStateOf(false) }
-    var draftChanged by remember { mutableStateOf(false) }
-    var closingSheet by remember { mutableStateOf(false) }
-    val todoSheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { value ->
-            if (value == SheetValue.Hidden && draftChanged && !closingSheet) {
-                // Only noted here: the question comes once the sheet is back up (see AskWhenSheetIsUp).
-                if (!askDiscardDraft) discardRequested = true
-                false
-            } else {
-                true
-            }
-        },
-    )
     val moveSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var sheetMode by remember { mutableStateOf<TodoSheetMode.Edit?>(null) }
-    var sheetText by remember { mutableStateOf("") }
-    var sheetMeta by remember { mutableStateOf(MarkdownParser.TasksMeta()) }
-    var sheetMoves by remember { mutableStateOf(RelatedMoves()) }
+    var editedTodo by remember { mutableStateOf<Todo?>(null) }
+    var editChanged by remember { mutableStateOf(false) }
     val completer = rememberTaskCompleter()
     var deleteTodoTarget by remember { mutableStateOf<Todo?>(null) }
     var deleteTodoHasSubtasks by remember { mutableStateOf(false) }
@@ -253,15 +195,15 @@ fun CategoryScreen(
     var placeTask by remember { mutableStateOf<PlacedTask?>(null) }
     val sheetTree = remember(uiState.activeTodos, uiState.completedTodos) { TaskTree(uiState.activeTodos + uiState.completedTodos) }
     var subtaskPlan by remember { mutableStateOf<OpenSubtaskPlan?>(null) }
+    // The task as it was edited when its subtasks were opened from there.
+    var editDraft by remember { mutableStateOf<TaskEdit?>(null) }
     fun openEdit(todo: Todo) {
         // With others above or below it, all of them are edited together.
         OpenSubtaskPlan.forEdit(settings, todo, sheetTree, uiState.tagDefinitions)?.let {
             subtaskPlan = it
             return
         }
-        sheetMode = TodoSheetMode.Edit(todo)
-        sheetText = todo.text
-        sheetMeta = todo.toMeta()
+        editedTodo = todo
     }
     // A task tapped in the widget opens for editing once the list is read: found by its line and text.
     var openedFromWidget by rememberSaveable { mutableStateOf(false) }
@@ -275,44 +217,6 @@ fun CategoryScreen(
         openedFromWidget = true
         openEdit(todo)
     }
-    // What the sheet held when it opened, to tell whether the draft has changed since.
-    val sheetOpened = remember(sheetMode) { sheetText to sheetMeta }
-    val changed = sheetMode != null && (sheetText to sheetMeta) != sheetOpened
-    SideEffect { draftChanged = changed }
-    val closeSheet: () -> Unit = {
-        closingSheet = false
-        sheetMode = null
-        sheetText = ""
-        sheetMeta = MarkdownParser.TasksMeta()
-        sheetMoves = RelatedMoves()
-    }
-    AskWhenSheetIsUp(todoSheetState, discardRequested) {
-        discardRequested = false
-        askDiscardDraft = true
-    }
-    if (askDiscardDraft) {
-        AlertDialog(
-            onDismissRequest = { askDiscardDraft = false },
-            title = { Text(text = stringResource(R.string.category_discard_draft_title)) },
-            text = { Text(text = stringResource(R.string.category_discard_draft_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    askDiscardDraft = false
-                    scope.launch {
-                        closingSheet = true
-                        todoSheetState.hide()
-                        closeSheet()
-                    }
-                }) { Text(text = stringResource(R.string.category_discard_draft_discard)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { askDiscardDraft = false }) {
-                    Text(text = stringResource(R.string.category_discard_draft_keep))
-                }
-            },
-        )
-    }
-
     // New tasks: the same "Add task" sheet as everywhere, with this list chosen and changeable.
     var addTaskText by remember { mutableStateOf<String?>(null) }
     // A task shown in its note; while it is being edited, above the sheet, so the draft stays.
@@ -368,7 +272,7 @@ fun CategoryScreen(
             title = if (plan.isEdit) R.string.category_edit_todo_title else R.string.subtask_plan_title,
             initialStep = plan.openStep,
             onShowNote = { previewTodo = it },
-            onAction = if (sheetMode != null) null else {
+            onAction = if (editedTodo != null) null else {
                 { todo, action ->
                     subtaskPlan = null
                     viewModel.act(todo, action, settings.enableTasksPluginSupport)
@@ -376,232 +280,48 @@ fun CategoryScreen(
             },
             onDismiss = { subtaskPlan = null },
             onDone = {
-                if (plan.isChanged) {
-                    viewModel.editSubtasks(plan.task, plan.edit(settings.enableTasksPluginSupport), settings.enableTasksPluginSupport)
+                val draft = editDraft.takeIf { editedTodo != null }
+                if (plan.isChanged || draft?.moveTo != null) {
+                    viewModel.editSubtasks(plan.task, plan.edit(settings.enableTasksPluginSupport), settings.enableTasksPluginSupport) { written ->
+                        draft?.placed(categoryUri, plan.task, written, settings.toTaskMarkers())?.let { placeTask = it }
+                    }
                 }
                 subtaskPlan = null
-                if (sheetMode != null) {
-                    scope.launch {
-                        closingSheet = true
-                        todoSheetState.hide()
-                        closeSheet()
-                    }
-                }
+                editedTodo = null
             },
         )
     }
 
-    fun saveEdit(todo: Todo, tagChange: ParentTagChange?) {
-        viewModel.editTodo(
+    editedTodo?.let { todo ->
+        TaskEditSheet(
             todo = todo,
-            newText = sheetText,
-            meta = if (settings.enableTasksPluginSupport) sheetMeta else null,
-            enableTasksPluginSupport = settings.enableTasksPluginSupport,
-            moves = sheetMoves,
-            tagChange = tagChange,
-        )
-        scope.launch {
-            closingSheet = true
-            todoSheetState.hide()
-            closeSheet()
-        }
-    }
-    var askTagChange by remember { mutableStateOf<ParentTagChange?>(null) }
-    askTagChange?.let { change ->
-        val todo = sheetMode?.todo ?: return@let
-        SubtaskTagChangeDialog(
-            title = TagDisplay.split(sheetText, uiState.tagDefinitions, TagDisplaySettings()).title,
-            change = change,
-            affected = SubtaskPlan.affected(sheetTree, todo, change),
-            onAnswer = { follow ->
-                askTagChange = null
-                saveEdit(todo, change.takeIf { follow })
+            tree = sheetTree,
+            definitions = uiState.tagDefinitions,
+            settings = settings,
+            appSettingsRepository = appSettingsRepository,
+            affected = { SubtaskPlan.affected(sheetTree, todo, it) },
+            onDismiss = { editedTodo = null },
+            onSave = { edit ->
+                editedTodo = null
+                viewModel.editTodo(todo, edit, settings.enableTasksPluginSupport) { written ->
+                    edit.placed(categoryUri, todo, written, settings.toTaskMarkers())?.let { placeTask = it }
+                }
             },
-            onDismiss = { askTagChange = null },
+            onAction = { action ->
+                editedTodo = null
+                viewModel.act(todo, action, settings.enableTasksPluginSupport)
+            },
+            place = remember(categoryUri) { TaskPlaceInVault(fileRepository, categoryUri) },
+            listName = uiState.title.substringAfterLast('/'),
+            onShowNote = { previewTodo = todo },
+            onSubtasks = { draft ->
+                editDraft = draft
+                subtaskPlan = OpenSubtaskPlan.forDraft(
+                    settings, todo, sheetTree, uiState.tagDefinitions, uiState.lines, draft.text, draft.meta, draft.moves,
+                )
+            },
+            onChanged = { editChanged = it },
         )
-    }
-
-    sheetMode?.let { mode ->
-        ModalBottomSheet(
-            onDismissRequest = closeSheet,
-            sheetState = todoSheetState,
-        ) {
-            KeyboardFirstBackHandler()
-            val scrollState = rememberScrollState()
-            var sheetField by remember(mode) { mutableStateOf(TextFieldValue()) }
-            val aiCleanup = remember(mode) { AiCleanupState<String>() }
-            val aiTags = remember(mode) { AiTagIdeasState() }
-            val aiShown = aiCleanupShown(settings)
-            val todoTextBringIntoView = remember { BringIntoViewRequester() }
-            val recurrenceBringIntoView = remember { BringIntoViewRequester() }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .windowInsetsPadding(WindowInsets.ime)
-                    .padding(bottom = 16.dp)
-                    .verticalScroll(scrollState)
-                    .clearFocusOnTap(),
-            ) {
-                FieldWithEdgeButtons(
-                    title = { Text(text = stringResource(R.string.category_edit_todo_title), style = MaterialTheme.typography.titleLarge) },
-                    buttons = {
-                        ShowInNoteButton(onClick = { previewTodo = mode.todo })
-                        if (aiShown) {
-                            AiCleanupButton(
-                                state = aiCleanup,
-                                settings = settings,
-                                appSettingsRepository = appSettingsRepository,
-                                currentText = { sheetText },
-                                snapshot = { sheetText },
-                                onCleaned = { cleaned ->
-                                    sheetField = TextFieldValue(cleaned, TextRange(cleaned.length))
-                                    sheetText = cleaned
-                                },
-                                markers = settings.toTaskMarkers(),
-                                onAnswered = { aiTags.ask(sheetText, uiState.tagDefinitions) },
-                            )
-                        }
-                        if (!mode.todo.isDone) {
-                            SubtasksButton(
-                                count = sheetTree.openSubtasksOf(mode.todo).size,
-                                enabled = sheetText.isNotBlank(),
-                                onClick = {
-                                    subtaskPlan = OpenSubtaskPlan.forDraft(
-                                        settings, mode.todo, sheetTree, uiState.tagDefinitions, uiState.lines, sheetText, sheetMeta, sheetMoves,
-                                    )
-                                },
-                            )
-                        }
-                    },
-                ) {
-                OutlinedTextField(
-                    value = fieldValueFor(sheetField, sheetText),
-                    onValueChange = { typed ->
-                        val value = oneLineValue(typed)
-                        sheetField = value
-                        sheetText = value.text
-                    },
-                    maxLines = TaskTextField.MAX_LINES,
-                    keyboardOptions = TaskTextField.keyboardOptions,
-                    label = { Text(text = stringResource(R.string.category_edit_todo_hint)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bringIntoViewRequester(todoTextBringIntoView)
-                        .onFocusEvent { focusState ->
-                            if (focusState.isFocused) {
-                                scope.launch { todoTextBringIntoView.bringIntoView() }
-                            }
-                        },
-                )
-                }
-                AiCleanupNotice(
-                    state = aiCleanup,
-                    currentText = sheetText,
-                    snapshot = sheetText,
-                    onRestore = { restored ->
-                        sheetField = TextFieldValue(restored, TextRange(restored.length))
-                        sheetText = restored
-                    },
-                )
-                AiTagIdeas(aiTags, sheetText, uiState.tagDefinitions) { tagged ->
-                    aiCleanup.taken(sheetText)
-                    sheetText = tagged
-                }
-                if (!uiState.tagDefinitions.isEmpty) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TagQuickPicker(
-                        definitions = uiState.tagDefinitions,
-                        text = sheetText,
-                        onTextChange = { sheetText = it },
-                    )
-                }
-
-                if (settings.enableTasksPluginSupport) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    TasksMetaEditor(
-                        mode = mode,
-                        meta = sheetMeta,
-                        onMetaChange = { sheetMeta = it },
-                        useEmojisInUi = settings.tasksPluginUseEmojisInUi,
-                        modifier = Modifier
-                            .bringIntoViewRequester(recurrenceBringIntoView)
-                            .onFocusEvent { focusState ->
-                                if (focusState.isFocused) {
-                                    scope.launch { recurrenceBringIntoView.bringIntoView() }
-                                }
-                            },
-                    )
-                    if (!mode.todo.isDone) {
-                        WaitForEditor(
-                            place = remember(categoryUri) { TaskPlaceInVault(fileRepository, categoryUri) },
-                            todo = mode.todo,
-                            meta = sheetMeta,
-                            onMetaChange = { sheetMeta = it },
-                            settings = settings,
-                        )
-                    }
-                    RoutineHistoryCard(todo = mode.todo, tree = sheetTree, meta = sheetMeta, onMetaChange = { sheetMeta = it }, settings = settings)
-                    DateCheckHints(
-                        meta = sheetMeta,
-                        onMetaChange = { sheetMeta = it },
-                        todo = mode.todo,
-                        tree = sheetTree,
-                        parent = sheetTree.parentOf(mode.todo),
-                        moves = sheetMoves,
-                        onMovesChange = { sheetMoves = it },
-                    )
-                }
-                TaskEndActions(
-                    todo = mode.todo,
-                    tree = sheetTree,
-                    enableTasksPlugin = settings.enableTasksPluginSupport,
-                    enabled = !changed,
-                    onAction = { action ->
-                        viewModel.act(mode.todo, action, settings.enableTasksPluginSupport)
-                        scope.launch {
-                            closingSheet = true
-                            todoSheetState.hide()
-                            closeSheet()
-                        }
-                    },
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                closingSheet = true
-                                todoSheetState.hide()
-                                closeSheet()
-                            }
-                        },
-                    ) {
-                        Text(text = stringResource(R.string.action_cancel))
-                    }
-                    TextButton(
-                        onClick = {
-                            // Its subtasks may be meant to follow, e.g. to another person.
-                            val change = SubtaskPlan.tagChange(
-                                mode.todo.text,
-                                sheetText,
-                                uiState.tagDefinitions,
-                                SubtaskPlan.decodeChoices(settings.subtaskTagChoices),
-                            )?.takeIf { SubtaskPlan.affected(sheetTree, mode.todo, it).isNotEmpty() }
-                            if (change != null) askTagChange = change else saveEdit(mode.todo, null)
-                        },
-                        enabled = sheetText.trim().isNotEmpty(),
-                    ) {
-                        Text(text = stringResource(R.string.action_save))
-                    }
-                }
-            }
-        }
     }
 
     if (deleteTodoTarget != null) {
@@ -747,9 +467,9 @@ fun CategoryScreen(
                 previewTodo = null
             },
             // Not over an unsaved draft: it is about the note as it is now.
-            onPlaced = if (changed || subtaskPlan?.isChanged == true) null else {
+            onPlaced = if ((editedTodo != null && editChanged) || subtaskPlan?.isChanged == true) null else {
                 {
-                    closeSheet()
+                    editedTodo = null
                     subtaskPlan = null
                     viewModel.refreshFromDisk(showLoading = false)
                 }

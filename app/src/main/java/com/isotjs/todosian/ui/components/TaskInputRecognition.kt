@@ -387,10 +387,6 @@ internal class TaskDraft(initial: String) {
     }
 }
 
-/** The field's value for [text]: the typed one with its cursor, or [text] with the cursor at the end. */
-internal fun fieldValueFor(field: TextFieldValue, text: String): TextFieldValue =
-    if (field.text == text) field else TextFieldValue(text, TextRange(text.length))
-
 /** A typed change in a task's text field, kept on one line. */
 internal fun oneLineValue(typed: TextFieldValue): TextFieldValue {
     val oneLine = TaskTextField.oneLine(typed.text)

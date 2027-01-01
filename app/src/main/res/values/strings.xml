@@ -119,7 +119,6 @@
     <!-- Common actions -->
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
-    <string name="action_set">Set</string>
     <string name="action_clear">Clear</string>
 
     <!-- Content descriptions -->
@@ -369,6 +368,9 @@
     <string name="keyword_editor_no_folder">Choose a folder first.</string>
     <string name="keyword_editor_save_failed">Could not save the note.</string>
     <string name="keyword_editor_keywords">Tags</string>
+    <string name="keyword_editor_order">Change order</string>
+    <string name="keyword_editor_order_done">Done</string>
+    <string name="keyword_editor_order_hint">The order is kept in the tag note, so it applies to everyone who uses this folder.</string>
     <string name="keyword_editor_ungrouped">Without group</string>
     <string name="keyword_editor_group_exclusive">Only one at a time</string>
     <string name="keyword_editor_group_free">Any combination</string>
@@ -481,12 +483,13 @@
     <string name="keyword_editor_help_icon">A symbol before a group name, e.g. “⏱ Effort”, is shown on the tasks. Without one, the app picks a symbol that fits the name.</string>
     <string name="settings_tag_display">Show tags</string>
     <string name="settings_tag_display_subtitle">Symbols instead of #tags, per group</string>
-    <string name="settings_tag_display_hint">Applies to this device only. Symbol: the tag appears as a small badge below the task, e.g. ⏱ 5 min. Text: the #tag stays in the title. Hide: not shown. The note itself is never changed.</string>
+    <string name="settings_tag_display_hint">Applies to this device only. Symbol: the tag appears as a small badge below the task, e.g. ⏱ 5 min. Text: the #tag stays in the title. Hide: not shown. If a group is not offered when adding and editing, it still appears there on tasks that have one of its tags. The note itself is never changed.</string>
     <string name="settings_tag_display_ungrouped">Without group</string>
     <string name="settings_tag_display_other">🏷 Other tags (not in the tag note)</string>
     <string name="settings_tag_display_chip">Symbol</string>
     <string name="settings_tag_display_text">Text</string>
     <string name="settings_tag_display_hidden">Hide</string>
+    <string name="settings_tag_display_offered">Offer when adding and editing</string>
     <string name="settings_tag_recognition">Recognize tags in new tasks</string>
     <string name="settings_tag_recognition_subtitle">Words like “5 minutes”, “low energy” or a person’s name become tags from the Tags note. Also with ✨ next to the text field.</string>
     <string name="settings_tag_recognition_remove">Remove recognized words from the title</string>
@@ -494,7 +497,7 @@
     <string name="recognition_toggle_on">Tag recognition on, tap to turn off</string>
     <string name="recognition_toggle_off">Tag recognition off, tap to turn on</string>
     <string name="quick_add_title">Quick capture</string>
-    <string name="quick_add_all_options">All options</string>
+    <string name="quick_add_all_options">All details</string>
     <string name="quick_add_hint">e.g. Buy milk tomorrow 5 pm @Shopping</string>
     <string name="quick_add_list_chip">📥 %1$s</string>
     <string name="quick_add_list_not_recognized">Ignore the list in the text</string>
@@ -745,8 +748,13 @@
     <string name="settings_ai_model_rewrite">Gemini Nano · Shorten</string>
     <string name="settings_ai_model_rewrite_short">Shorten</string>
     <string name="settings_ai_model_rewrite_description">Google\'s ready-made shorten function: a small add-on to the Gemini Nano that AICore may already hold</string>
-    <string name="category_tasks_more">More</string>
     <string name="category_tasks_remove_value">Remove %1$s</string>
+    <string name="tile_change">Change</string>
+    <string name="tile_tags">Tags</string>
+    <plurals name="tile_waits_for">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
     <string name="recurrence_title">Repeat</string>
     <string name="recurrence_none">None</string>
     <string name="recurrence_daily">Daily</string>
@@ -1347,6 +1355,7 @@
     <string name="link_missing">Task not found</string>
     <string name="link_waiting_for_this">Waiting for this: %1$s</string>
     <string name="link_failed">The task was changed in the meantime. Please choose again.</string>
+    <string name="link_not_here">Not possible here: this list is not in one of your vaults.</string>
     <string name="link_cut_title">“Only after …” ends there</string>
     <string name="link_cut_message">“Only after … is done” does not reach into another vault. This concerns:</string>
     <string name="link_cut_waits_for">waits for</string>

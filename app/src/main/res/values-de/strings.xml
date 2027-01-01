@@ -119,7 +119,6 @@
     <!-- Common actions -->
     <string name="action_save">Speichern</string>
     <string name="action_cancel">Abbrechen</string>
-    <string name="action_set">Festlegen</string>
     <string name="action_clear">Entfernen</string>
 
     <!-- Content descriptions -->
@@ -369,6 +368,9 @@
     <string name="keyword_editor_no_folder">Wähle zuerst einen Ordner.</string>
     <string name="keyword_editor_save_failed">Die Notiz konnte nicht gespeichert werden.</string>
     <string name="keyword_editor_keywords">Tags</string>
+    <string name="keyword_editor_order">Reihenfolge ändern</string>
+    <string name="keyword_editor_order_done">Fertig</string>
+    <string name="keyword_editor_order_hint">Die Reihenfolge steht in der Tags-Notiz und gilt damit für alle, die diesen Ordner nutzen.</string>
     <string name="keyword_editor_ungrouped">Ohne Gruppe</string>
     <string name="keyword_editor_group_exclusive">Immer nur eins</string>
     <string name="keyword_editor_group_free">Beliebig kombinierbar</string>
@@ -481,12 +483,13 @@
     <string name="keyword_editor_help_icon">Ein Symbol vor dem Gruppennamen, z. B. „⏱ Aufwand“, erscheint an den Aufgaben. Ohne Symbol wählt die App eines passend zum Namen.</string>
     <string name="settings_tag_display">Tags anzeigen</string>
     <string name="settings_tag_display_subtitle">Symbole statt #Tags, pro Gruppe</string>
-    <string name="settings_tag_display_hint">Gilt nur auf diesem Gerät. Symbol: Das Tag erscheint als kleines Abzeichen unter der Aufgabe, z. B. ⏱ 5 Min. Text: Der #Tag bleibt im Titel. Ausblenden: wird nicht angezeigt. Die Notiz selbst wird nie geändert.</string>
+    <string name="settings_tag_display_hint">Gilt nur auf diesem Gerät. Symbol: Das Tag erscheint als kleines Abzeichen unter der Aufgabe, z. B. ⏱ 5 Min. Text: Der #Tag bleibt im Titel. Ausblenden: wird nicht angezeigt. Wird eine Gruppe beim Erfassen und Bearbeiten nicht angeboten, erscheint sie dort trotzdem bei Aufgaben, die schon ein Tag daraus haben. Die Notiz selbst wird nie geändert.</string>
     <string name="settings_tag_display_ungrouped">Ohne Gruppe</string>
     <string name="settings_tag_display_other">🏷 Andere Tags (nicht in der Tags-Notiz)</string>
     <string name="settings_tag_display_chip">Symbol</string>
     <string name="settings_tag_display_text">Text</string>
     <string name="settings_tag_display_hidden">Ausblenden</string>
+    <string name="settings_tag_display_offered">Beim Erfassen und Bearbeiten anbieten</string>
     <string name="settings_tag_recognition">Tags in neuen Aufgaben erkennen</string>
     <string name="settings_tag_recognition_subtitle">Wörter wie „5 Minuten“, „wenig Energie“ oder ein Name werden zu Tags aus der Tags-Notiz. Auch mit ✨ am Textfeld.</string>
     <string name="settings_tag_recognition_remove">Erkannte Wörter aus dem Titel entfernen</string>
@@ -494,7 +497,7 @@
     <string name="recognition_toggle_on">Tag-Erkennung an, tippen zum Ausschalten</string>
     <string name="recognition_toggle_off">Tag-Erkennung aus, tippen zum Einschalten</string>
     <string name="quick_add_title">Schnell erfassen</string>
-    <string name="quick_add_all_options">Alle Optionen</string>
+    <string name="quick_add_all_options">Alle Angaben</string>
     <string name="quick_add_hint">z. B. Milch kaufen morgen 17 Uhr auf die Einkaufsliste</string>
     <string name="quick_add_list_chip">📥 %1$s</string>
     <string name="quick_add_list_not_recognized">Liste im Text ignorieren</string>
@@ -745,8 +748,13 @@
     <string name="settings_ai_model_rewrite">Gemini Nano · Kürzen</string>
     <string name="settings_ai_model_rewrite_short">Kürzen</string>
     <string name="settings_ai_model_rewrite_description">Fertige Kürzen-Funktion von Google: kleiner Zusatz zum Gemini Nano, den AICore evtl. schon hält</string>
-    <string name="category_tasks_more">Mehr</string>
     <string name="category_tasks_remove_value">%1$s entfernen</string>
+    <string name="tile_change">Ändern</string>
+    <string name="tile_tags">Tags</string>
+    <plurals name="tile_waits_for">
+        <item quantity="one">%1$d Aufgabe</item>
+        <item quantity="other">%1$d Aufgaben</item>
+    </plurals>
     <string name="recurrence_title">Wiederholung</string>
     <string name="recurrence_none">Keine</string>
     <string name="recurrence_daily">Täglich</string>
@@ -1347,6 +1355,7 @@
     <string name="link_missing">Aufgabe nicht gefunden</string>
     <string name="link_waiting_for_this">Darauf wartet: %1$s</string>
     <string name="link_failed">Die Aufgabe wurde inzwischen geändert. Bitte wähle noch einmal.</string>
+    <string name="link_not_here">Hier nicht möglich: Diese Liste liegt in keinem deiner Vaults.</string>
     <string name="link_cut_title">„Erst wenn …“ gilt dort nicht</string>
     <string name="link_cut_message">„Erst wenn … erledigt ist“ gilt nicht über Vaults hinweg. Das betrifft:</string>
     <string name="link_cut_waits_for">wartet auf</string>

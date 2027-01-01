@@ -148,6 +148,8 @@ import com.isotjs.todosian.ui.components.ChangelogBottomSheet
 import com.isotjs.todosian.ui.components.OpenSubtaskPlan
 import com.isotjs.todosian.ui.components.SubtaskOverviewDialog
 import com.isotjs.todosian.ui.components.SubtaskPlanState
+import com.isotjs.todosian.ui.components.PlaceTaskDialog
+import com.isotjs.todosian.ui.components.PlacedTask
 import com.isotjs.todosian.ui.components.TaskEditSheet
 import com.isotjs.todosian.ui.components.TodosianDimens
 import com.isotjs.todosian.ui.components.TodosianEmptyState
@@ -293,6 +295,8 @@ fun HomeScreen(
     var splitItem by remember { mutableStateOf<Pair<DecisionItem, SubtaskPlanState>?>(null) }
     /** The task of the "Decide" tab that is being edited. */
     var editItem by remember { mutableStateOf<DecisionItem?>(null) }
+    var editChanged by remember { mutableStateOf(false) }
+    var placeTask by remember { mutableStateOf<PlacedTask?>(null) }
     /** The same with the tasks above and below it. */
     var editFamily by remember { mutableStateOf<Pair<DecisionItem, OpenSubtaskPlan>?>(null) }
     var decisionRound by rememberSaveable(shownVault?.toString()) { mutableStateOf(DecisionRound()) }
@@ -628,9 +632,10 @@ fun HomeScreen(
             markers = settings.toTaskMarkers(),
             onDismiss = { preview = null },
             // Not over an unsaved draft: it is about the note as it is now.
-            onPlaced = if (editFamily?.second?.isChanged == true) null else {
+            onPlaced = if (editFamily?.second?.isChanged == true || (editItem != null && editChanged)) null else {
                 {
                     editFamily = null
+                    editItem = null
                     viewModel.refresh(showLoading = false)
                 }
             },
@@ -951,7 +956,9 @@ fun HomeScreen(
                     onSave = { edit ->
                         editItem = null
                         if (!item.waitsAs(edit.text, edit.meta, settings)) decisionRound = decisionRound.copy(decided = decisionRound.decided + 1)
-                        viewModel.edit(item.category.uri, item.todo, edit)
+                        viewModel.edit(item.category.uri, item.todo, edit) { written ->
+                            edit.placed(item.category.uri, item.todo, written, settings.toTaskMarkers())?.let { placeTask = it }
+                        }
                     },
                     onAction = { action ->
                         editItem = null
@@ -959,6 +966,19 @@ fun HomeScreen(
                         viewModel.decide(item.category.uri, item.todo, TaskDecision.Act(action))
                     },
                     place = remember(item) { TaskPlaceInVault(fileRepository, item.category.uri) },
+                    listName = item.category.pathInVault.substringAfterLast('/'),
+                    onShowNote = { preview = NotePreviewRequest(item.category.uri, item.todo) },
+                    onChanged = { editChanged = it },
+                )
+            }
+            placeTask?.let { task ->
+                PlaceTaskDialog(
+                    task = task,
+                    onDismiss = { placeTask = null },
+                    onPlaced = {
+                        placeTask = null
+                        viewModel.refresh(showLoading = false)
+                    },
                 )
             }
             // A tapped question is shown on its card, also when the tab was left as a list.

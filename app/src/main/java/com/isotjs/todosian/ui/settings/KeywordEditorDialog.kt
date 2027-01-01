@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -323,6 +324,8 @@ internal fun KeywordEditorDialog(
                             onEditGroup = { prompt = EditorPrompt.RenameGroup(note, it) },
                             onEditTerm = { group, term -> prompt = EditorPrompt.Term(note, group, term) },
                             onAddGroup = { prompt = EditorPrompt.NewGroup },
+                            onMoveGroup = { group, down -> editTags { TagNoteEdits.moveGroup(it, note, group, down) } },
+                            onMoveTerm = { group, term, down -> editTags { TagNoteEdits.moveTerm(it, note, group, term, down) } },
                         )
                         HorizontalDivider()
                         ViewSection(
@@ -628,9 +631,27 @@ private fun KeywordSection(
     onEditGroup: (TagNoteGroup) -> Unit,
     onEditTerm: (group: TagNoteGroup?, term: TagNoteTerm?) -> Unit,
     onAddGroup: () -> Unit,
+    onMoveGroup: (group: TagNoteGroup, down: Boolean) -> Unit,
+    onMoveTerm: (group: TagNoteGroup, term: TagNoteTerm, down: Boolean) -> Unit,
 ) {
-    Text(text = stringResource(R.string.keyword_editor_keywords), style = MaterialTheme.typography.titleMedium)
+    var ordering by rememberSaveable { mutableStateOf(false) }
     val groups = note.editableGroups
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.keyword_editor_keywords),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        if (groups.isNotEmpty()) {
+            TextButton(onClick = { ordering = !ordering }) {
+                Text(text = stringResource(if (ordering) R.string.keyword_editor_order_done else R.string.keyword_editor_order))
+            }
+        }
+    }
+    if (ordering) {
+        KeywordOrder(note, groups, onMoveGroup, onMoveTerm)
+        return
+    }
     if (groups.none { it.name == null }) {
         // No ungrouped keywords yet: the first one goes below the note's title.
         TextButton(onClick = { onEditTerm(null, null) }) {
@@ -682,6 +703,48 @@ private fun KeywordSection(
     TextButton(onClick = onAddGroup) {
         Icon(Icons.Filled.Add, contentDescription = null)
         Text(text = stringResource(R.string.keyword_editor_add_group), modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/** The groups and their tags with arrows: the order of the note, which the app and Obsidian show. */
+@Composable
+private fun KeywordOrder(
+    note: TagNote,
+    groups: List<TagNoteGroup>,
+    onMoveGroup: (group: TagNoteGroup, down: Boolean) -> Unit,
+    onMoveTerm: (group: TagNoteGroup, term: TagNoteTerm, down: Boolean) -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.keyword_editor_order_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    groups.forEach { group ->
+        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp)) {
+                val name = group.name ?: stringResource(R.string.keyword_editor_ungrouped)
+                SettingLine(name, style = MaterialTheme.typography.titleSmall) {
+                    if (group.name != null) {
+                        OrderButtons(
+                            title = name,
+                            onUp = { onMoveGroup(group, false) }.takeIf { TagNoteEdits.moveGroup(note.lines, note, group, down = false) != null },
+                            onDown = { onMoveGroup(group, true) }.takeIf { TagNoteEdits.moveGroup(note.lines, note, group, down = true) != null },
+                        )
+                    }
+                }
+                group.terms.forEachIndexed { index, term ->
+                    Row(modifier = Modifier.padding(start = 16.dp)) {
+                        SettingLine(term.term.label) {
+                            OrderButtons(
+                                title = term.term.label,
+                                onUp = { onMoveTerm(group, term, false) }.takeIf { index > 0 },
+                                onDown = { onMoveTerm(group, term, true) }.takeIf { index < group.terms.lastIndex },
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

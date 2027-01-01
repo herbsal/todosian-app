@@ -12,22 +12,35 @@ data class TagDisplayResult(val title: String, val badges: List<TagBadge>)
 /**
  * Per-device choice how tags appear: per keyword group (by name, case-insensitive) and for tags
  * not defined in the keyword note. Defined keywords default to badges, other tags stay text.
+ * [notOffered] are the groups left out where a task is added or edited, independent of its row.
  */
 data class TagDisplaySettings(
     val groups: Map<String, TagDisplayMode> = emptyMap(),
     val otherTags: TagDisplayMode = TagDisplayMode.TEXT,
+    val notOffered: Set<String> = emptySet(),
 ) {
     fun modeFor(group: TagGroup): TagDisplayMode = groups[keyOf(group)] ?: TagDisplayMode.CHIP
 
     fun withGroup(group: TagGroup, mode: TagDisplayMode): TagDisplaySettings = copy(groups = groups + (keyOf(group) to mode))
 
+    /** Whether the tags of [group] are offered when a task is added or edited. */
+    fun offers(group: TagGroup): Boolean = keyOf(group) !in notOffered
+
+    fun withOffered(group: TagGroup, offered: Boolean): TagDisplaySettings =
+        copy(notOffered = if (offered) notOffered - keyOf(group) else notOffered + keyOf(group))
+
     fun encode(): String =
-        (groups.map { (key, mode) -> "$key=$mode" } + "$OTHER_KEY=$otherTags").joinToString(SEPARATOR.toString())
+        (
+            groups.map { (key, mode) -> "$key=$mode" } +
+                notOffered.map { "$NOT_OFFERED_PREFIX$it=${TagDisplayMode.HIDDEN}" } +
+                "$OTHER_KEY=$otherTags"
+            ).joinToString(SEPARATOR.toString())
 
     companion object {
         private const val SEPARATOR = '\u001F'
         private const val OTHER_KEY = "\u0000other"
         private const val UNGROUPED_KEY = "\u0000ungrouped"
+        private const val NOT_OFFERED_PREFIX = "\u0000form:"
 
         fun keyOf(group: TagGroup): String = group.name?.lowercase() ?: UNGROUPED_KEY
 
@@ -35,12 +48,17 @@ data class TagDisplaySettings(
             if (raw.isNullOrEmpty()) return TagDisplaySettings()
             var other = TagDisplayMode.TEXT
             val groups = mutableMapOf<String, TagDisplayMode>()
+            val notOffered = mutableSetOf<String>()
             raw.split(SEPARATOR).forEach { entry ->
                 val key = entry.substringBeforeLast('=', "")
                 val mode = runCatching { TagDisplayMode.valueOf(entry.substringAfterLast('=')) }.getOrNull() ?: return@forEach
-                if (key == OTHER_KEY) other = mode else if (key.isNotEmpty()) groups[key] = mode
+                when {
+                    key == OTHER_KEY -> other = mode
+                    key.startsWith(NOT_OFFERED_PREFIX) -> notOffered += key.removePrefix(NOT_OFFERED_PREFIX)
+                    key.isNotEmpty() -> groups[key] = mode
+                }
             }
-            return TagDisplaySettings(groups, other)
+            return TagDisplaySettings(groups, other, notOffered)
         }
     }
 }
