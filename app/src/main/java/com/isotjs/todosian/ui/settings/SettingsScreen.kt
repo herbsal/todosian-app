@@ -69,7 +69,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -96,7 +96,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterListOff
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Today
@@ -1378,7 +1378,7 @@ fun SettingsScreen(
                         item {
                             SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
                                 SettingsSwitchRow(
-                                    icon = Icons.Filled.DateRange,
+                                    icon = Icons.Filled.History,
                                     title = stringResource(R.string.week_review_title),
                                     info = R.array.info_week_review,
                                     subtitle = if (settings.eveningMessage) stringResource(R.string.settings_in_evening_message) else {
@@ -1441,7 +1441,7 @@ fun SettingsScreen(
                         item {
                             SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
                                 SettingsSwitchRow(
-                                    icon = Icons.Filled.History,
+                                    icon = Icons.Filled.EventAvailable,
                                     title = stringResource(R.string.settings_last_done),
                                     info = R.array.info_last_done,
                                     subtitle = stringResource(R.string.settings_last_done_subtitle),

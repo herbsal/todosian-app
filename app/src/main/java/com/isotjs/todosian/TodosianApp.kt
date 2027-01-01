@@ -346,6 +346,7 @@ fun TodosianApp(
                 fileRepository = fileRepository,
                 appSettingsRepository = appSettingsRepository,
                 onBack = { navController.popBackStack() },
+                onOpenList = { uri -> navController.navigate(Routes.category(uri)) },
             )
         }
 
@@ -368,6 +369,7 @@ fun TodosianApp(
                 fileRepository = fileRepository,
                 appSettingsRepository = appSettingsRepository,
                 onBack = { navController.popBackStack() },
+                onOpenList = { uri -> navController.navigate(Routes.category(uri)) },
                 viewFolder = backStackEntry.arguments?.getString(Routes.ARG_VIEW_FOLDER),
                 viewName = backStackEntry.arguments?.getString(Routes.ARG_VIEW_NAME),
             )
