@@ -15,6 +15,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.isotjs.todosian.data.VaultSettings
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,6 +74,7 @@ import com.isotjs.todosian.data.settings.AppSettings
 import com.isotjs.todosian.data.settings.AppSettingsRepository
 import com.isotjs.todosian.data.settings.NewTodoFilePosition
 import com.isotjs.todosian.utils.BatchEdit
+import com.isotjs.todosian.utils.LinkedTask
 import com.isotjs.todosian.utils.MarkdownParser
 import com.isotjs.todosian.utils.People
 import com.isotjs.todosian.utils.SubtaskEdit
@@ -85,6 +87,7 @@ import com.isotjs.todosian.utils.TagText
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import com.isotjs.todosian.data.model.linked
 
 /** Name of the list new tasks go to when no list is named or chosen and no default list is set. */
 internal const val INBOX_LIST_NAME = "Inbox"
@@ -159,7 +162,7 @@ fun AddTaskSheet(
     var saving by remember { mutableStateOf(false) }
     var askDiscard by remember { mutableStateOf(false) }
     // The vault to change to, while asking what becomes of the tasks this one waits for.
-    var askVault by remember { mutableStateOf<Uri?>(null) }
+    var askVault by remember { mutableStateOf<Pair<Uri?, List<LinkedTask>>?>(null) }
     var discardRequested by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -428,11 +431,16 @@ fun AddTaskSheet(
         chosenList = null
     }
 
-    askVault?.let { picked ->
+    askVault?.let { (picked, blockers) ->
         AlertDialog(
             onDismissRequest = { askVault = null },
             title = { Text(text = stringResource(R.string.link_change_vault_title)) },
-            text = { Text(text = stringResource(R.string.link_change_vault_message)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = stringResource(R.string.link_change_vault_message))
+                    if (blockers.isNotEmpty()) BlockerCard(blockers)
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     askVault = null
@@ -597,7 +605,14 @@ fun AddTaskSheet(
                 vault = currentVault,
                 onVaultChange = { picked ->
                     // Links do not reach into another vault.
-                    if (picked != currentVault && !meta.dependsOn.isNullOrEmpty()) askVault = picked else changeVault(picked)
+                    val ids = meta.dependsOn.orEmpty()
+                    if (picked == currentVault || ids.isEmpty()) changeVault(picked) else {
+                        scope.launch {
+                            val open = fileRepository.getIndexedCategories(markers).filter { it.vault == currentVault }
+                                .flatMap { list -> list.openTodos.filter { it.taskId in ids }.map { list.linked(it) } }
+                            askVault = picked to open
+                        }
+                    }
                 },
                 lists = vaultLists,
                 target = target,

@@ -1176,6 +1176,7 @@
     <string name="place_task_title">Position ändern</string>
     <string name="place_task_target">Nach „%1$s“</string>
     <string name="place_task_hint">Tippe an, worunter die Aufgabe stehen soll, oder zieh sie am Griff.</string>
+    <string name="place_tasks_hint">Tippe an, worunter die Aufgaben stehen sollen, oder zieh sie am Griff.</string>
     <string name="place_task_start">Anfang der Notiz</string>
     <string name="place_task_below">Aufgabe darunter setzen</string>
     <string name="place_task_former">Bisherige Position</string>
@@ -1188,6 +1189,7 @@
     <string name="place_task_with_notes">Ihre Notizen kommen mit</string>
     <string name="place_task_changed">Die Notiz wurde inzwischen geändert und neu geladen. Wähle die Position noch einmal.</string>
     <string name="place_task_gone">Diese Aufgabe steht nicht mehr so in der Notiz. Geh zurück und versuche es noch einmal.</string>
+    <string name="place_tasks_gone">Diese Aufgaben stehen nicht mehr so in ihren Notizen. Geh zurück und versuche es noch einmal.</string>
     <plurals name="place_task_with_subtasks">
         <item quantity="one">%1$d Unteraufgabe kommt mit</item>
         <item quantity="other">%1$d Unteraufgaben kommen mit</item>
@@ -1338,7 +1340,8 @@
     <string name="link_failed">Die Aufgabe wurde inzwischen geändert. Bitte wähle noch einmal.</string>
     <string name="link_cut_title">„Erst wenn …“ gilt dort nicht</string>
     <string name="link_cut_message">„Erst wenn … erledigt ist“ gilt nicht über Vaults hinweg. Das betrifft:</string>
-    <string name="link_cut_line">„%1$s“ wartet auf „%2$s“</string>
+    <string name="link_cut_waits_for">wartet auf</string>
+    <string name="link_cut_list">Liste: %1$s</string>
     <string name="link_cut_move">Verschieben und Verweis entfernen</string>
     <string name="link_cut_copy">Ohne Verweis kopieren</string>
     <string name="link_delete_list">Aufgaben in anderen Listen warten auf Aufgaben in dieser. Sie warten dann nicht mehr:</string>

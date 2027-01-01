@@ -68,10 +68,10 @@ object BatchEdit {
         return BatchTaken(rest, blocks, if (blocks.size == tops.size) located.size else blocks.size)
     }
 
-    /** [blocks] at the end of the note, in their order. */
-    fun put(lines: List<String>, blocks: List<List<String>>): List<String> = blocks.fold(lines) { note, block ->
-        val places = NotePlaces(note)
-        places.inserted(places.blocks.size, block)
+    /** [blocks] in their order in [gap] of the note, see [NotePlaces]; at its end without one. */
+    fun put(lines: List<String>, blocks: List<List<String>>, gap: Int? = null): List<String> {
+        val places = NotePlaces(lines)
+        return places.inserted(gap ?: places.blocks.size, blocks.flatten())
     }
 
     /** The lines the [selected] tasks are on now; each line stands for one of them. */

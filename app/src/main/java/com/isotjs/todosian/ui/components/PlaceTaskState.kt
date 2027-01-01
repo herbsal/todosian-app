@@ -13,6 +13,7 @@ import com.isotjs.todosian.utils.TagDefinitions
 import com.isotjs.todosian.utils.TagDisplay
 import com.isotjs.todosian.utils.TagDisplaySettings
 import com.isotjs.todosian.utils.TaskMarkers
+import com.isotjs.todosian.data.model.Todo
 
 /** A task to put somewhere in the note [target], which can be the one it is in. */
 internal data class PlacedTask(
@@ -26,6 +27,9 @@ internal data class PlacedTask(
 ) {
     val staysInNote: Boolean get() = source == target
 }
+
+/** The [selected] tasks, by their notes, to put together somewhere in the note [target]. */
+internal data class PlacedTasks(val selected: Map<Uri, List<Todo>>, val target: Uri, val targetName: String)
 
 /** The note [lines] while the place of a task in it is chosen; [ownLine] is its line when it is in there already. */
 @Stable
